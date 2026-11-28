@@ -58,6 +58,16 @@
     "H_PHONE_TIME":"telefon saati; portala %s ulaştı",
     "NOT_EDITABLE_INFO":"Personel yola çıktığı için görevin firması, günü ve personeli değiştirilemez.",
 
+    "ST_MISSED":"Missed",
+    "AUTO_CLOSED":"Auto",
+    "AUTO_CLOSED_TIP":"Done was not pressed; closed by the system at day end (end = planned end)",
+    "H_AUTO_CLOSED":"Closed automatically at day end",
+    "H_MISSED":"Marked missed at day end",
+    "SRC_SYSTEM":"System (day end)",
+    "BTN_MAKEUP":"Open make-up task",
+    "MISSED_INFO":"This task was closed as <b>Missed</b> at day end.",
+    "MAKEUP_INFO":"Make-up task prepared: pick the date and time, then save with <b>Add</b>.",
+    "MAKEUP_DESC":"Make-up: missed visit of %s (task no %s)",
     "ST_NEW":"Atanmadı",
     "ST_ASSIGNED":"Atandı",
     "ST_ON_THE_WAY":"Yolda",
@@ -78,5 +88,10 @@
     "ERR_END_BEFORE_START":"Bitiş saati başlangıçtan sonra olmalı.",
     "ERR_PERSONEL_ID":"Seçilen personel aktif değil.",
     "ERR_NOT_EDITABLE":"Personel yola çıktığı için görev değiştirilemez. Gerekirse iptal edip yenisini açın.",
-    "ERR_ALREADY_FINISHED":"Görev zaten tamamlanmış ya da iptal edilmiş."
+    "ERR_ALREADY_FINISHED":"Görev zaten tamamlanmış ya da iptal edilmiş.",
+    "OFFS_PENDING":"Off-site · waiting approval",
+    "OFFS_APPROVED":"Off-site · approved",
+    "OFFS_REJECTED":"Off-site · rejected",
+    "H_OFFSITE_OK":"Off-site arrival approved",
+    "H_OFFSITE_NO":"Off-site arrival rejected"
 }

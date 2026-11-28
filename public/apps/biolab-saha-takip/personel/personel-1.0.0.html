@@ -140,7 +140,8 @@
                     </div>
                     <div class="card-footer text-right">
                         <button type="button" class="btn btn-sm btn-warning float-left" id="btnRevokeTokens"><i class="fas fa-mobile-alt"></i> <span data-tr="BTN_REVOKE_TOKENS">Telefon oturumlarını kapat</span></button>
-                        <button type="button" class="btn btn-sm btn-success btn-new" id="btnNewPersonel"><i class="fas fa-file"></i> <span data-tr="BTN_NEW_TEXT">Yeni</span></button>
+                        <!-- Yeni / Ekle gizli: hesaplar Planlama → KATİP dökümü → KATİP personeli listesinden açılır (elle personel tanımlanmaz) -->
+                        <button type="button" class="btn btn-sm btn-success btn-new" id="btnNewPersonel" hidden><i class="fas fa-file"></i> <span data-tr="BTN_NEW_TEXT">Yeni</span></button>
                         <button type="button" class="btn btn-sm btn-default btn-cancel" id="btnCancelPersonel"><i class="fas fa-ban"></i> <span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
                         <button type="button" class="btn btn-sm btn-danger btn-delete" id="btnDeletePersonel"><i class="fas fa-trash-alt"></i> <span data-tr="BTN_DELETE_TEXT">Sil</span></button>
                         <!-- Kaydet: seçili personeli günceller (seçili yoksa ekler) · Ekle: her zaman yeni personel ekler -->
@@ -149,7 +150,7 @@
                                 <i class="fas fa-save"></i>
                                 <span data-tr="BTN_SAVE_TEXT">Kaydet</span>
                             </button>
-                            <div class="btn-group" role="group">
+                            <div class="btn-group" role="group" hidden>
                                 <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="btnAddTogglePersonel">
                                     <span class="caret"></span>
                                     <span class="sr-only">Toggle Dropdown</span>

@@ -3,7 +3,6 @@
     "LIST_TITLE":"Firmalar",
     "FORM_TITLE":"Firma bilgisi",
     "PH_GRID_SEARCH_FIELD":"Ad, adres, il/ilçe ya da İSG-KATİP no",
-
     "CUSTOMER_NAME":"Firma adı",
     "ADDRESS":"Adres",
     "CITY":"İl / ilçe",
@@ -24,8 +23,25 @@
     "HAS_LOCATION":"Konum",
     "OPEN_TASKS":"Açık görev",
     "NO_LOCATION":"Yok",
-
     "ERR_CUSTOMER_NAME":"Firma adını girin (en fazla 200 karakter).",
     "ERR_LOCATION":"Konum geçersiz. Haritadan seçin ya da \"enlem, boylam\" biçiminde yazın.",
-    "ERR_HAS_OPEN_TASKS":"Firmanın bitmemiş %d görevi var. Önce görevleri tamamlayın ya da iptal edin."
+    "ERR_HAS_OPEN_TASKS":"Firmanın bitmemiş %d görevi var. Önce görevleri tamamlayın ya da iptal edin.",
+    "LOC_F_ALL":"Konum: tümü",
+    "LOC_F_CHECK":"Konum kontrol listesi",
+    "LOC_F_NONE":"Konumu yok",
+    "CONF_STRONG":"Güçlü",
+    "CONF_CHECK":"Kontrol",
+    "CONF_WEAK":"Zayıf",
+    "CONF_DISTRICT":"Semt merkezi",
+    "CONF_CONFIRMED":"Onaylı",
+    "CONF_MANUAL":"Elle girildi",
+    "CONF_NONE":"Konum yok",
+    "BTN_CONFIRM_LOC":"Konum doğru",
+    "GOOGLE_MAPS":"Google Haritalar'da ara",
+    "EMPLOYEES":"çalışan",
+    "HZ_AZ":"Az tehlikeli",
+    "HZ_T":"Tehlikeli",
+    "HZ_CT":"Çok tehlikeli",
+    "INF_LOC_CONFIRMED":"Konum onaylandı; kontrol listesinden çıktı.",
+    "ERR_CONFIRM_NO_LOC":"Konum yok: önce haritada yerini seçip kaydedin."
 }

@@ -5,6 +5,7 @@
  *   hizmet grubu, maliyet yöntemi, birim ve arama postData ile gider (reloadGrid).
  * - Satıra tıklayınca kayıt getSelectedId ile alınır ve form açılır.
  * - Kod, ad, hizmet grubu, birim Tenay'dan gelir: mevcut testte kilitli, yalnızca "Test ekle"de girilir.
+ *   Tenay kodu zorunlu değil (bazı testlerin kodu yok); kodu olmayan teste kod sonradan girilebilir.
  * - Seçim kutuları $.fn.slb ile dolar (initX → getX); select id'si alan adıdır.
  * - Kısa kodlu malzemeler (patolojide TK, L, LM…; Biolab'ta N.LAM, LAMEL22, PASTÖR…) hasta başı adetle girilir; kayıtta
  *   reçeteye yazılır (SHORT_CODE_MATERIALS). Malzeme seçim kutusundan (getSHORT_MATERIAL_ID) adetle eklenir. Hesaplamalı testte gizlidir.
@@ -171,7 +172,7 @@ $.DLNFrame = {
         const esc = function (v) { return $('<span>').text(v === null || v === undefined ? '' : v).html(); };
 
         function codeFormatter(cellvalue) {
-            return '<span class="ts-mono">' + esc(cellvalue) + '</span>';
+            return cellvalue ? '<span class="ts-mono">' + esc(cellvalue) + '</span>' : '<span class="text-muted">—</span>';
         }
         // Ad + birleşik testte bileşen sayısı
         function nameFormatter(cellvalue, options, rowObject) {
@@ -288,11 +289,12 @@ $.DLNFrame = {
 
     openTest: function (t) {
         const isNew = !t;
-        $('#modalTestTitle').text(isNew ? 'Yeni test' : t.testCode + ' · ' + t.testName);
+        $('#modalTestTitle').text(isNew ? 'Yeni test' : (t.testCode ? t.testCode + ' · ' : '') + t.testName);
         $('#TEST_ID').val(isNew ? '' : t.testId);
 
-        // Tenay alanları: yeni testte girilir, mevcut testte kilitli
-        $('#TEST_CODE').val(isNew ? '' : t.testCode).prop('readonly', !isNew);
+        // Tenay alanları: yeni testte girilir, mevcut testte kilitli (kodu olmayan teste kod sonradan girilebilir)
+        $('#TEST_CODE').val(isNew ? '' : (t.testCode || '')).prop('readonly', !isNew && !!t.testCode)
+            .attr('placeholder', 'Kodu yoksa boş bırakın');
         $('#TEST_NAME').val(isNew ? '' : t.testName).prop('readonly', !isNew);
         $('#SERVICE_GROUP_ID').val(isNew ? '' : String(t.serviceGroupId)).change().prop('disabled', !isNew);
         $('#LAB_UNIT').val(isNew ? 'BIOLAB' : t.labUnit).change().prop('disabled', !isNew);
@@ -344,7 +346,6 @@ $.DLNFrame = {
         const msg = function (text) { $('#testMsg').text(text).prop('hidden', false); };
 
         if (isNew) {
-            if (!$.trim($('#TEST_CODE').val())) { msg('Tenay test kodunu girin.'); return; }
             if (!$.trim($('#TEST_NAME').val())) { msg('Test adını girin.'); return; }
             if (!$('#SERVICE_GROUP_ID').val()) { msg('Hizmet grubu seçin.'); return; }
         }

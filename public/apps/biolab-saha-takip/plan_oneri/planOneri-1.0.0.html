@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Öneriler</title>
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+    <style>
+        .so-wrap { padding: 16px 18px 28px; max-width: 1400px; margin: 0 auto; font-size: 13px; }
+        .so-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+        .so-head h1 { font-size: 20px; font-weight: 700; margin: 0; color: #0f172a; }
+        .so-head p { margin: 0; color: #64748b; font-size: 12.5px; flex-basis: 100%; }
+        .so-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #fef3c7; color: #92400e; }
+        .so-tabs { display: inline-flex; background: #f1f5f9; padding: 3px; border-radius: 10px; gap: 2px; margin-bottom: 14px; }
+        .so-tab { border: 0; background: transparent; border-radius: 8px; padding: 6px 14px; font-weight: 600; color: #475569; }
+        .so-tab.on { background: #fff; color: #1f4e79; box-shadow: 0 1px 3px rgba(16,24,40,.14); }
+        .so-card { background: #fff; border: 1px solid #e5e9f0; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+        .so-card h2 { font-size: 15px; font-weight: 700; margin: 0 0 10px; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+        .so-card h2 i { color: #1f4e79; }
+        .so-off { text-align: center; padding: 40px 10px; color: #64748b; }
+        .so-off i { font-size: 30px; color: #cbd5e1; display: block; margin-bottom: 8px; }
+        /* Yeni firma formu */
+        .so-form { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1.6fr auto; gap: 10px; align-items: end; }
+        .so-form label { font-size: 11.5px; font-weight: 600; color: #475569; margin: 0 0 3px; display: block; }
+        .so-form .form-control { height: 36px; border-radius: 9px; font-size: 13px; }
+        .so-form .btn { height: 36px; border-radius: 9px; font-weight: 600; }
+        .so-need { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 2px; font-size: 12px; color: #475569; }
+        .so-need span { background: #f1f5f9; border-radius: 8px; padding: 3px 9px; }
+        .so-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+        .so-role h3 { font-size: 14px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+        .so-role h3 i { width: 30px; height: 30px; border-radius: 50%; background: #e8f0f7; color: #1f4e79; display: inline-flex; align-items: center; justify-content: center; }
+        .so-role .so-sub { color: #64748b; font-size: 12px; margin: 4px 0 10px; }
+        .so-cand { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border: 1px solid #eef1f5; border-radius: 10px; margin-bottom: 6px; }
+        .so-cand.ok.first { border-color: #86efac; background: #f0fdf4; }
+        .so-cand.no { opacity: .75; }
+        .so-rank { width: 24px; height: 24px; border-radius: 50%; background: #e2e8f0; color: #334155; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+        .so-cand.ok .so-rank { background: #16a34a; color: #fff; }
+        .so-name { font-weight: 700; color: #0f172a; }
+        .so-meta { font-size: 11.5px; color: #64748b; }
+        .so-cap { height: 5px; border-radius: 99px; background: #eef2f6; margin-top: 4px; overflow: hidden; width: 160px; }
+        .so-cap span { display: block; height: 100%; background: #16a34a; }
+        .so-cap span.short { background: #dc2626; }
+        .so-why { font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+        .so-why.ok { background: #dcfce7; color: #166534; }
+        .so-why.no { background: #fee2e2; color: #991b1b; }
+        .so-accept { margin-top: 8px; }
+        .so-transfer { margin-top: 10px; border: 1px dashed #f59e0b; background: #fffbeb; border-radius: 10px; padding: 10px 12px; }
+        .so-transfer b { color: #92400e; }
+        .so-transfer ul { margin: 6px 0 0; padding-left: 18px; }
+        .so-session { margin-top: 12px; font-size: 12px; color: #475569; }
+        .so-session .btn { padding: 0 8px; font-size: 11.5px; }
+        /* Verim tablosu */
+        .so-eff-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+        .so-load { width: 220px; height: 8px; background: #eef2f6; border-radius: 99px; overflow: hidden; }
+        .so-load span { display: block; height: 100%; }
+        .so-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .so-tbl th { text-align: left; font-size: 11px; color: #64748b; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid #e5e9f0; background: #f8fafc; }
+        .so-tbl td { padding: 7px 8px; border-bottom: 1px solid #f1f4f8; vertical-align: middle; }
+        .so-tbl td.n { text-align: right; font-variant-numeric: tabular-nums; }
+        .so-chip { font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+        .so-chip.TO_B { background: #dbeafe; color: #1e40af; }
+        .so-chip.KEEP_A { background: #f1f5f9; color: #475569; }
+        .so-chip.LOCKED { background: #fef3c7; color: #92400e; }
+        .so-hz { font-weight: 700; font-size: 11px; }
+        .so-hz.CT { color: #b91c1c; } .so-hz.T { color: #b45309; } .so-hz.AZ { color: #15803d; }
+        .so-count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 99px; background: #0d9488; color: #fff; font-size: 11px; }
+        .so-count:empty { display: none; }
+        .so-inbox-head { display: flex; align-items: center; gap: 10px; color: #64748b; font-size: 12.5px; margin-bottom: 10px; }
+        .so-inbox-head .btn { margin-left: auto; white-space: nowrap; }
+        .so-sug { display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; align-items: start; margin-bottom: 10px; }
+        .so-sug-ic { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .so-sug-ic.NEED { background: #dbeafe; color: #1d4ed8; } .so-sug-ic.CLASS { background: #fee2e2; color: #b91c1c; } .so-sug-ic.OVERLOAD { background: #fef3c7; color: #b45309; }
+        .so-sug-t { font-weight: 700; color: #0f172a; font-size: 13.5px; }
+        .so-sug-b { color: #475569; font-size: 12.5px; margin-top: 2px; }
+        .so-sug-d { margin-top: 8px; font-size: 12px; color: #334155; }
+        .so-sug-d ol { margin: 4px 0 0; padding-left: 18px; }
+        .so-sug-d li { margin: 2px 0; }
+        .so-sug-act { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+        .so-sug-act textarea { font-size: 12px; border: 1px solid #e5e9f0; border-radius: 8px; padding: 4px 8px; resize: vertical; min-height: 30px; }
+        .so-sug-act .btn { font-size: 12px; font-weight: 600; }
+        .so-sug-meta { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+        .so-other { margin-top: 16px; }
+        .so-other h3 { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; }
+        .so-other li { font-size: 12px; color: #475569; margin: 3px 0; }
+        .so-st { font-size: 10.5px; font-weight: 700; border-radius: 99px; padding: 0 7px; }
+        .so-st.ACCEPTED { background: #dcfce7; color: #166534; } .so-st.REJECTED { background: #fee2e2; color: #991b1b; } .so-st.SNOOZED { background: #f1f5f9; color: #475569; }
+        @media (max-width: 1000px) { .so-form { grid-template-columns: 1fr 1fr; } .so-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+<div class="so-wrap">
+    <div class="so-head">
+        <h1 data-tr="PAGE_TITLE">Öneriler</h1>
+        <span class="so-badge" data-tr="BADGE">Yalnız öneri · kayıt değişmez</span>
+        <p data-tr="INTRO"></p>
+    </div>
+    <div id="off" class="so-card so-off" hidden><i class="fas fa-toggle-off"></i><span data-tr="OFF"></span></div>
+    <div id="on" hidden>
+        <div class="so-tabs">
+            <button type="button" class="so-tab on" data-tab="inbox"><i class="fas fa-inbox"></i> <span data-tr="TAB_INBOX">Bekleyen öneriler</span> <b class="so-count" id="inboxCount"></b></button>
+            <button type="button" class="so-tab" data-tab="new"><i class="fas fa-building"></i> <span data-tr="TAB_NEW">Yeni firma</span></button>
+            <button type="button" class="so-tab" data-tab="eff"><i class="fas fa-exchange-alt"></i> <span data-tr="TAB_EFF">Sınıfa göre verim / devir</span></button>
+        </div>
+
+        <section id="tabInbox">
+            <div class="so-inbox-head"><span data-tr="INBOX_INTRO"></span>
+                <button type="button" class="btn btn-sm btn-light" id="btnRescan"><i class="fas fa-sync-alt"></i> <span data-tr="RESCAN">Şimdi tara</span></button></div>
+            <div id="inbox"></div>
+            <div id="inboxOther"></div>
+        </section>
+
+        <section id="tabNew" hidden>
+            <div class="so-card">
+                <h2><i class="fas fa-plus-circle"></i> <span data-tr="NEW_TITLE">Yeni firma için personel önerisi</span></h2>
+                <div class="so-form">
+                    <div><label data-tr="F_NAME">Firma (isteğe bağlı)</label><input type="text" id="fName" class="form-control" maxlength="120"></div>
+                    <div><label data-tr="F_HAZARD">Tehlike sınıfı</label>
+                        <select id="fHazard" class="form-control">
+                            <option value="AZ" data-tr="HZ_AZ">Az tehlikeli</option>
+                            <option value="T" data-tr="HZ_T" selected>Tehlikeli</option>
+                            <option value="CT" data-tr="HZ_CT">Çok tehlikeli</option>
+                        </select></div>
+                    <div><label data-tr="F_EMP">Çalışan sayısı</label><input type="number" id="fEmp" class="form-control" min="1" value="50"></div>
+                    <div><label data-tr="F_LOC">Konum (enlem, boylam)</label><input type="text" id="fLoc" class="form-control" placeholder="38.4604, 27.3931"></div>
+                    <div><button type="button" class="btn btn-primary" id="btnSuggest"><i class="fas fa-magic"></i> <span data-tr="BTN_SUGGEST">Öner</span></button></div>
+                </div>
+                <div class="so-need" id="need"></div>
+            </div>
+            <div class="so-grid" id="result"></div>
+            <div class="so-session" id="session"></div>
+        </section>
+
+        <section id="tabEff" hidden>
+            <div id="eff"></div>
+        </section>
+    </div>
+</div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planOneri-1.0.0.js?v=1.1.0"></script>
+</body>
+</html>

@@ -54,7 +54,7 @@ class SampleReport
     private ?string $hba2Value = null;             // HBA2_VALUE
 
     #[ORM\Column(type: 'decimal', precision: 5, scale: 1, nullable: true)]
-    private ?string $hbfValue = null;              // HBF_VALUE (cihaz "< 0.8" verdiyse 0.8)
+    private ?string $hbfValue = null;              // HBF_VALUE (cihaz "< 0.8" verdiyse 0.8; hiç vermediyse NULL → "SAPTANMADI")
 
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $hbfDeviceValue = null;        // HBF_DEVICE_VALUE (cihazın ham değeri)
@@ -143,11 +143,15 @@ class SampleReport
         return $this;
     }
 
-    public function getHba2Value(): ?string                 { return $this->hba2Value; }
-    public function getHbfValue(): ?string                  { return $this->hbfValue; }
+    // SQL Server ondalığı "0.8" yerine ".8" döndürür: değerler her zaman tek ondalıklı yazılır
+    private static function dec(?string $v): ?string        { return $v === null ? null : number_format((float) $v, 1, '.', ''); }
+    public function getHba2Value(): ?string                 { return self::dec($this->hba2Value); }
+    public function getHbfValue(): ?string                  { return self::dec($this->hbfValue); }
     public function getHbfDeviceValue(): ?string            { return $this->hbfDeviceValue; }
-    public function getHbaValue(): ?string                  { return $this->hbaValue; }
-    public function getHbaCalculated(): ?string             { return $this->hbaCalculated; }
+    // Raporda görünen HbF: değer yoksa cihaz HbF vermemiştir (uzman kararı 24.11.2026)
+    public function getHbfText(): string                    { return self::dec($this->hbfValue) ?? \Biolab\Core\Hb\HbReportRules::HBF_NOT_DETECTED; }
+    public function getHbaValue(): ?string                  { return self::dec($this->hbaValue); }
+    public function getHbaCalculated(): ?string             { return self::dec($this->hbaCalculated); }
     public function isHbaManual(): bool                     { return $this->hbaManualFl === 'Y'; }
     public function getA0Value(): ?string                   { return $this->a0Value; }
 

@@ -55,16 +55,41 @@ final class TraccarClient
         ]);
     }
 
+    /** uniqueId (= personel kodu) ile cihaz; yoksa null */
+    public function deviceByUniqueId(string $uniqueId): ?array
+    {
+        foreach ($this->get('/api/devices', ['uniqueId' => $uniqueId]) as $d) {
+            if (strcasecmp((string) ($d['uniqueId'] ?? ''), $uniqueId) === 0) { return $d; }
+        }
+        return null;
+    }
+
+    /**
+     * Yeni cihaz (Traccar → Cihazlar → Ekle ile aynı). Token'ın cihaz ekleme yetkisi olmalı (yönetici hesabı).
+     * @return array<string, mixed> oluşan cihaz (id, name, uniqueId…)
+     */
+    public function createDevice(string $name, string $uniqueId): array
+    {
+        return $this->request('POST', '/api/devices', [], ['name' => $name, 'uniqueId' => $uniqueId]);
+    }
+
+    private function get(string $path, array $query = []): array
+    {
+        return $this->request('GET', $path, $query);
+    }
+
     /**
      * PHP'nin kendi HTTP desteğiyle (curl eklentisi gerekmez; Apache'deki PHP'de curl yüklü değil).
      * @param array<string, scalar> $query
      */
-    private function get(string $path, array $query = []): array
+    private function request(string $method, string $path, array $query = [], ?array $json = null): array
     {
         $url = $this->baseUrl . $path . ($query ? '?' . http_build_query($query) : '');
         $context = stream_context_create(['http' => [
-            'method'        => 'GET',
-            'header'        => "Accept: application/json\r\nAuthorization: Bearer " . $this->token . "\r\n",
+            'method'        => $method,
+            'header'        => "Accept: application/json\r\nAuthorization: Bearer " . $this->token . "\r\n"
+                             . ($json !== null ? "Content-Type: application/json\r\n" : ''),
+            'content'       => $json !== null ? json_encode($json, JSON_UNESCAPED_UNICODE) : null,
             'timeout'       => self::TIMEOUT_SECONDS,
             'ignore_errors' => true,   // 4xx/5xx'te de gövdeyi ve durum kodunu al
         ]]);
@@ -79,8 +104,11 @@ final class TraccarClient
         if ($status === 401) {
             throw new \RuntimeException('Traccar anahtarı (token) geçersiz. config.php → traccar.token kontrol edin.');
         }
+        if ($status === 403) {
+            throw new \RuntimeException('Traccar anahtarının bu işleme yetkisi yok (HTTP 403). Yönetici hesabının token\'ı gerekli.');
+        }
         if ($status >= 400) {
-            throw new \RuntimeException('Traccar hata döndü (HTTP ' . $status . ').');
+            throw new \RuntimeException('Traccar hata döndü (HTTP ' . $status . '): ' . mb_substr(trim((string) $body), 0, 200));
         }
         $data = json_decode((string) $body, true);
         if (!is_array($data)) {

@@ -1,0 +1,74 @@
+/* Saha Takip — üst bardaki bildirim zili, açılır liste ve köşe uyarıları (js/sht-alerts.js) */
+.sa-wrap { position: relative; margin-right: 6px; }
+.sa-bell {
+    position: relative; width: 38px; height: 38px; border-radius: 50%;
+    border: 0; background: transparent; color: #fff; font-size: 18px; cursor: pointer;
+}
+.sa-bell:hover, .sa-bell[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
+.sa-bell.has-unread .fa-bell { animation: sa-ring 1.2s ease-in-out 2; transform-origin: 50% 10%; }
+.sa-count {
+    position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: #e5383b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+    box-shadow: 0 0 0 2px var(--hb-header, #0b3a5b);
+}
+@keyframes sa-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+
+.sa-panel {
+    position: absolute; top: 46px; right: -60px; z-index: 1200; width: 380px; max-width: calc(100vw - 24px);
+    background: #fff; color: #1f2937; border-radius: 12px; box-shadow: 0 12px 32px rgba(16, 24, 40, .22);
+    font-size: 13px; overflow: hidden;
+}
+.sa-panel[hidden] { display: none; }
+.sa-head { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid #eef0f3; font-size: 14px; }
+.sa-gear { margin-left: auto; border: 0; background: transparent; color: #667085; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.sa-gear:hover { background: #f2f4f7; color: #1f2937; }
+.sa-list { max-height: 60vh; overflow-y: auto; }
+.sa-item {
+    display: flex; gap: 10px; width: 100%; text-align: left; padding: 9px 12px;
+    border: 0; border-bottom: 1px solid #f2f4f7; background: #fff; cursor: pointer; font: inherit; color: inherit;
+}
+.sa-item:hover { background: #f6f9fc; }
+.sa-item.unread { background: #eef5fd; }
+.sa-item.unread:hover { background: #e3eefb; }
+.sa-ico { flex: 0 0 18px; margin-top: 3px; text-align: center; }
+.sa-txt { display: flex; flex-direction: column; min-width: 0; }
+.sa-txt b { font-weight: 600; }
+.sa-txt span { color: #475467; }
+.sa-txt small { color: #98a2b3; margin-top: 2px; }
+.req .sa-ico, i.req { color: #1f6f9f; }
+.late .sa-ico, i.late { color: #dc6803; }
+.noloc .sa-ico, i.noloc { color: #d92d20; }
+.offs .sa-ico, i.offs { color: #7c3aed; }
+.sug .sa-ico, i.sug { color: #0d9488; }
+.early .sa-ico, i.early { color: #b54708; }
+.auto .sa-ico, i.auto { color: #475467; }
+.miss .sa-ico, i.miss { color: #b42318; }
+.sa-empty { padding: 28px 12px; text-align: center; color: #98a2b3; }
+.sa-empty .fa-bell-slash { font-size: 22px; margin-bottom: 6px; }
+
+.sa-settings { padding: 8px 12px 10px; background: #f9fafb; border-bottom: 1px solid #eef0f3; }
+.sa-set-cap { font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: #667085; margin: 6px 0 4px; }
+.sa-chk { display: block; margin: 0 0 4px; font-weight: 400; cursor: pointer; }
+.sa-chk i { width: 16px; text-align: center; }
+.sa-desk small { color: #475467; display: block; }
+.sa-set-note { margin-top: 8px; font-size: 11.5px; color: #98a2b3; }
+
+/* Köşe uyarıları (sağ alt) */
+.sa-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; width: 360px; max-width: calc(100vw - 32px); }
+.sa-toast {
+    display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #fff; color: #1f2937; font-size: 13px;
+    box-shadow: 0 10px 28px rgba(16, 24, 40, .22); border-left: 4px solid #1f6f9f; cursor: pointer;
+    animation: sa-in .25s ease-out; transition: opacity .3s, transform .3s;
+}
+.sa-toast.late { border-left-color: #dc6803; }
+.sa-toast.noloc { border-left-color: #d92d20; }
+.sa-toast.offs { border-left-color: #7c3aed; }
+.sa-toast.early { border-left-color: #b54708; }
+.sa-toast.miss { border-left-color: #b42318; }
+.sa-toast.out { opacity: 0; transform: translateX(20px); }
+.sa-toast .sa-x { margin-left: auto; align-self: flex-start; border: 0; background: transparent; color: #98a2b3; font-size: 18px; line-height: 1; cursor: pointer; }
+@keyframes sa-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 575px) {
+    .sa-panel { position: fixed; top: 60px; right: 12px; left: 12px; width: auto; }
+}

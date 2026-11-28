@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Özel kurallar</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .pk-intro { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
+        .pk-filters label { font-size: 12px; margin-bottom: 2px; }
+        .pk-type { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .pk-STAFF_OFF_DAY, .pk-STAFF_HOURS { background: #eef4ff; color: #3538cd; }
+        .pk-FIRM_FIXED_DAY, .pk-FIRM_INTERVAL, .pk-FIRM_DURATION { background: #e6f6f4; color: #00564f; }
+        .pk-FIRM_NO_TRANSFER { background: #f4f3ff; color: #6941c6; }
+        .pk-state { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600; margin-left: 4px; }
+        .pk-state-ACTIVE { background: #e3f4e9; color: #1e6b3a; }
+        .pk-state-FUTURE { background: #eef4ff; color: #3538cd; }
+        .pk-state-PAST   { background: #eceff3; color: #667085; }
+        .pk-apply-N { color: #98a2b3; }
+        .pk-sug { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600; background: #fff1d6; color: #9a6200; margin-left: 4px; }
+        .pk-help { font-size: 12px; color: #475467; background: #f8fafb; border: 1px solid #e4e7ec; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+        .pk-info { font-size: 12px; color: #667085; }
+        .pk-alert { font-size: 12px; padding: 6px 10px; border-radius: 8px; background: #fff1d6; color: #9a6200; margin-bottom: 10px; }
+        .pk-target { font-size: 12px; line-height: 1.3; }
+        .pk-target small { display: block; color: #667085; }
+        @media (max-width: 991px){ .pk-col-form{ margin-top: 16px; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="pk-intro" data-tr="INTRO"></div>
+        <div class="row">
+
+            <!-- Sol: kural listesi -->
+            <div class="col-lg-7">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="LIST_TITLE"></h3></div>
+                    <div class="card-body">
+                        <div class="row pk-filters">
+                            <div class="col-sm-4 form-group mb-2">
+                                <label for="FILTER_TYPE" data-tr="FILTER_TYPE"></label>
+                                <select id="FILTER_TYPE" class="form-control form-control-sm">
+                                    <option value="" data-tr="ALL"></option>
+                                    <option value="STAFF_OFF_DAY" data-tr="T_STAFF_OFF_DAY"></option>
+                                    <option value="STAFF_HOURS" data-tr="T_STAFF_HOURS"></option>
+                                    <option value="FIRM_FIXED_DAY" data-tr="T_FIRM_FIXED_DAY"></option>
+                                    <option value="FIRM_INTERVAL" data-tr="T_FIRM_INTERVAL"></option>
+                                    <option value="FIRM_DURATION" data-tr="T_FIRM_DURATION"></option>
+                                    <option value="FIRM_NO_TRANSFER" data-tr="T_FIRM_NO_TRANSFER"></option>
+                                </select>
+                            </div>
+                            <div class="col-sm-4 form-group mb-2">
+                                <label for="FILTER_STATE" data-tr="FILTER_STATE"></label>
+                                <select id="FILTER_STATE" class="form-control form-control-sm">
+                                    <option value="ACTIVE" data-tr="STATE_ACTIVE"></option>
+                                    <option value="FUTURE" data-tr="STATE_FUTURE"></option>
+                                    <option value="PAST" data-tr="STATE_PAST"></option>
+                                    <option value="ALL" data-tr="ALL"></option>
+                                </select>
+                            </div>
+                            <div class="col-sm-4 form-group mb-2">
+                                <label for="FILTER_APPLY" data-tr="FILTER_APPLY"></label>
+                                <select id="FILTER_APPLY" class="form-control form-control-sm">
+                                    <option value="ALL" data-tr="ALL"></option>
+                                    <option value="Y" data-tr="APPLY_Y"></option>
+                                    <option value="N" data-tr="APPLY_N"></option>
+                                    <option value="SUG" data-tr="APPLY_SUG"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="input-group input-group-sm mb-1">
+                            <input type="text" id="gridSearchField" class="form-control form-control-sm" data-trph="PH_GRID_SEARCH_FIELD" placeholder="" autocomplete="off">
+                            <div class="input-group-append">
+                                <button class="btn btn-default btn-sm" type="button" data-tr="BTN_SEARCH_TEXT" id="btnGridSearch"></button>
+                            </div>
+                        </div>
+                        <table id="jqGrid"></table>
+                        <div id="jqGridPager"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ: kural formu -->
+            <div class="col-lg-5 pk-col-form">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="FORM_TITLE"></h3></div>
+                    <div class="card-body">
+                        <form id="editFormKural" class="form-horizontal" method="post" action="javascript:" autocomplete="off" novalidate>
+                            <input type="hidden" id="RULE_ID" name="RULE_ID"/>
+                            <input type="hidden" id="RULE_VALUE" name="RULE_VALUE"/>
+
+                            <div class="pk-alert" id="suggestedInfo" data-tr="SUGGESTED_INFO" hidden></div>
+
+                            <div class="form-group">
+                                <label for="RULE_TYPE" data-tr="RULE_TYPE" class="col-form-label-sm"></label>
+                                <select id="RULE_TYPE" name="RULE_TYPE" class="form-control form-control-sm">
+                                    <option value="STAFF_OFF_DAY" data-tr="T_STAFF_OFF_DAY"></option>
+                                    <option value="STAFF_HOURS" data-tr="T_STAFF_HOURS"></option>
+                                    <option value="FIRM_FIXED_DAY" data-tr="T_FIRM_FIXED_DAY"></option>
+                                    <option value="FIRM_INTERVAL" data-tr="T_FIRM_INTERVAL"></option>
+                                    <option value="FIRM_DURATION" data-tr="T_FIRM_DURATION"></option>
+                                    <option value="FIRM_NO_TRANSFER" data-tr="T_FIRM_NO_TRANSFER"></option>
+                                </select>
+                            </div>
+                            <div class="pk-help" id="typeHelp"></div>
+
+                            <div class="form-group" id="grpCustomer">
+                                <label for="CUSTOMER_ID" data-tr="CUSTOMER_ID" class="col-form-label-sm"></label>
+                                <select id="CUSTOMER_ID" name="CUSTOMER_ID" class="form-control form-control-sm"></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="PERSONEL_ID" class="col-form-label-sm" id="lblPersonel"></label>
+                                <select id="PERSONEL_ID" name="PERSONEL_ID" class="form-control form-control-sm"></select>
+                            </div>
+
+                            <!-- Değer: türe göre biri görünür; seçilen değer RULE_VALUE'ya yazılır -->
+                            <div class="form-group" id="grpValue">
+                                <label class="col-form-label-sm" data-tr="RULE_VALUE"></label>
+                                <select id="V_DAY" class="form-control form-control-sm pk-v">
+                                    <option value="1" data-tr="DAY_1"></option>
+                                    <option value="2" data-tr="DAY_2"></option>
+                                    <option value="3" data-tr="DAY_3"></option>
+                                    <option value="4" data-tr="DAY_4"></option>
+                                    <option value="5" data-tr="DAY_5"></option>
+                                    <option value="6" data-tr="DAY_6"></option>
+                                    <option value="7" data-tr="DAY_7"></option>
+                                </select>
+                                <div class="row pk-v" id="V_HOURS">
+                                    <div class="col-6"><input type="time" id="V_FROM" class="form-control form-control-sm" value="09:00"></div>
+                                    <div class="col-6"><input type="time" id="V_TO" class="form-control form-control-sm" value="17:00"></div>
+                                </div>
+                                <div class="input-group input-group-sm pk-v" id="V_NUM_GROUP">
+                                    <input type="number" id="V_NUM" class="form-control form-control-sm" min="1">
+                                    <div class="input-group-append"><span class="input-group-text" id="V_UNIT"></span></div>
+                                </div>
+                                <div class="pk-info pk-v" id="V_NONE" data-tr="NO_VALUE"></div>
+                                <div class="pk-info mt-1" id="V_HINT"></div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="SOURCE" data-tr="SOURCE" class="col-form-label-sm"></label>
+                                <input type="text" id="SOURCE" name="SOURCE" class="form-control form-control-sm" maxlength="200" data-trph="PH_SOURCE" placeholder=""/>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-4"><div class="form-group">
+                                    <label for="START_DATE" data-tr="START_DATE" class="col-form-label-sm"></label>
+                                    <input type="date" id="START_DATE" name="START_DATE" class="form-control form-control-sm"/>
+                                </div></div>
+                                <div class="col-sm-4"><div class="form-group">
+                                    <label for="END_DATE" data-tr="END_DATE" class="col-form-label-sm"></label>
+                                    <input type="date" id="END_DATE" name="END_DATE" class="form-control form-control-sm" data-trph="PH_END" placeholder=""/>
+                                </div></div>
+                                <div class="col-sm-4"><div class="form-group">
+                                    <label for="APPLY_FL" data-tr="APPLY_FL" class="col-form-label-sm"></label>
+                                    <select id="APPLY_FL" name="APPLY_FL" class="form-control form-control-sm">
+                                        <option value="Y" data-tr="FL_YES_TEXT"></option>
+                                        <option value="N" data-tr="FL_NO_TEXT"></option>
+                                    </select>
+                                </div></div>
+                            </div>
+                            <div class="form-group">
+                                <label for="NOTE" data-tr="NOTE" class="col-form-label-sm"></label>
+                                <textarea id="NOTE" name="NOTE" class="form-control form-control-sm" rows="2" maxlength="500"></textarea>
+                            </div>
+                            <div class="pk-info" id="changedInfo"></div>
+                        </form>
+                    </div>
+                    <div class="card-footer text-right">
+                        <button type="button" class="btn btn-sm btn-success" id="btnNew"><i class="fas fa-file"></i> <span data-tr="BTN_NEW_TEXT">Yeni</span></button>
+                        <button type="button" class="btn btn-sm btn-danger" id="btnDelete"><i class="fas fa-trash-alt"></i> <span data-tr="BTN_DELETE_TEXT">Sil</span></button>
+                        <button type="button" class="btn btn-sm btn-primary" id="btnSave"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planKural-1.0.0.js?v=1.0.0"></script>
+</body>
+</html>

@@ -219,6 +219,12 @@ class SampleAcceptance
         return $diff->y * 12 + $diff->m;
     }
 
+    // Kabul tarihindeki yaşın takvim ayından artan günü: "12 ay + 0 gün" / "12 ay + 1 gün" sınırları için (getAgeInMonths ile birlikte)
+    public function getAgeRemainderDays(?\DateTimeImmutable $at = null): int
+    {
+        return $this->birthDate->diff($at ?? $this->acceptedAt)->d;
+    }
+
     // Kabul tarihindeki yaş (gün); ilk ayın HbF aralığı (0–30 gün) için
     public function getAgeInDays(?\DateTimeImmutable $at = null): int
     {

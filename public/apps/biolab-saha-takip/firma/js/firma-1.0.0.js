@@ -5,6 +5,8 @@
  * - Satır seçilince form dolar; firmanın konumu sağdaki küçük haritada iğneyle gösterilir.
  * - Konum: haritaya tıkla ya da iğneyi sürükle; ya da "enlem, boylam" yapıştır (Google Haritalar'dan kopyalanan).
  * - Kaydet / Ekle / Sil. Bitmemiş görevi olan firma silinemez.
+ * - Konum kontrol listesi (A3): "Konum" süzgeci → Kontrol listesi. Güven rozeti (planlama Excel'inden: güçlü / kontrol / zayıf /
+ *   semt merkezi). Konum doğruysa "Konum doğru" (onaylar); yanlışsa iğneyi taşıyıp Kaydet (taşınan konum kendiliğinden onaylı olur).
  * Sunucu tarafı: php/firma-1.0.0.php · Ortak yardımcılar: ../common/sht-common.js ($.SHT)
  */
 const modulePath = 'app=../../../apps/biolab-saha-takip/firma/php/firma-1.0.0@';
@@ -49,6 +51,8 @@ $.DLNFrame = {
         $('#btnDelete').click($t.remove);
         $('#btnGridSearch').click($t.reload);
         $('#gridSearchField').keyup($t.reload);
+        $('#locFilter').change($t.reload);
+        $('#locState').on('click', '#btnConfirmLoc', $t.confirmLocation);
         $('#btnClearLocation').click(function () { $t.setLocation(null); });
 
         // Adres / yer arama: yazdıkça (400 ms bekleyip) öneri; Enter → ilk öneri; Esc → kapat
@@ -248,8 +252,9 @@ $.DLNFrame = {
                 { label: $d.lang['CUSTOMER_NAME'], name: 'mt_customerName', index: 'mt.customerName', width: 200 },
                 { label: $d.lang['CITY'],          name: 'mt_city',         index: 'mt.city',         width: 100 },
                 { label: $d.lang['ISG_KATIP_NO'],  name: 'mt_isgKatipNo',   index: 'mt.isgKatipNo',   width: 90 },
-                { label: $d.lang['HAS_LOCATION'],  name: 'mt_lat',          index: 'mt.lat',          width: 60, align: 'center', sortable: false,
-                    formatter: function (v) { return v ? '<i class="fas fa-map-marker-alt text-success"></i>' : '<span class="st-badge st-badge-warn">' + $d.lang['NO_LOCATION'] + '</span>'; } },
+                { label: $d.lang['HAS_LOCATION'],  name: 'mt_lat',          index: 'mt.lat',          width: 70, align: 'center', sortable: false,
+                    formatter: function (v, o, row) { return $t.confBadge(v ? (row['mt_locConfidence'] || 'MANUAL') : 'NONE'); } },
+                { name: 'mt_locConfidence', hidden: true }, { name: 'mt_sgkNo', hidden: true },
                 { label: $d.lang['OPEN_TASKS'],    name: 'openTasks',       index: 'openTasks',       width: 70, align: 'right', sortable: false },
                 { label: $d.lang['ACTIVE_FL'],     name: 'mt_activeFl',     index: 'mt.activeFl',     width: 60,
                     formatter: function (v) { return '<span class="st-badge ' + (v === 'Y' ? 'st-badge-on' : 'st-badge-off') + '">' + (v === 'Y' ? $d.lang['FL_YES_TEXT'] : $d.lang['FL_NO_TEXT']) + '</span>'; } },
@@ -267,7 +272,7 @@ $.DLNFrame = {
     },
 
     reload: function () {
-        $('#jqGrid').jqGrid('setGridParam', { page: 1, datatype: 'json', postData: { Q: $('#gridSearchField').val() } }).trigger('reloadGrid');
+        $('#jqGrid').jqGrid('setGridParam', { page: 1, datatype: 'json', postData: { Q: $('#gridSearchField').val(), LOC: $('#locFilter').val() } }).trigger('reloadGrid');
     },
 
     // ---------- Form ----------
@@ -293,7 +298,44 @@ $.DLNFrame = {
             });
             $(f + ' #ACTIVE_FL').val(r['mt_activeFl']).change();
             $t.setLocation(r['mt_lat'] ? [parseFloat(r['mt_lat']), parseFloat(r['mt_lon'])] : null, true);
+            $t.showLocState(r);
             $t.setButtons(true);
+        });
+    },
+
+    /** Konum güveni rozeti: STRONG / CHECK / WEAK / DISTRICT / CONFIRMED / MANUAL (elle girilmiş) / NONE (konum yok) */
+    confBadge: function (c) {
+        const L_ = $.DLNFrame.data.lang;
+        return '<span class="st-conf st-conf-' + c + '">' + (L_['CONF_' + c] || c) + '</span>';
+    },
+
+    /** Formun konum satırı: güven rozeti, SGK / tehlike / çalışan, kontrol bekliyorsa "Konum doğru" ve Google Haritalar bağlantısı */
+    showLocState: function (r) {
+        const $t = $.DLNFrame;
+        const L_ = $t.data.lang;
+        const $s = $('#locState').empty();
+        if (!r) { $s.prop('hidden', true); return; }
+        const conf = r['mt_lat'] ? (r['mt_locConfidence'] || 'MANUAL') : 'NONE';
+        $s.append($t.confBadge(conf));
+        if (r['mt_sgkNo']) {
+            $s.append($('<span class="st-sgk">').text('SGK ' + r['mt_sgkNo'] + (r['mt_hazard'] ? ' · ' + (L_['HZ_' + r['mt_hazard']] || r['mt_hazard']) : '')
+                + (r['mt_staffCount'] != null ? ' · ' + r['mt_staffCount'] + ' ' + L_['EMPLOYEES'] : '')));
+        }
+        if (['CHECK', 'WEAK', 'DISTRICT'].indexOf(conf) >= 0) {
+            $s.append('<button type="button" class="btn btn-xs btn-primary" id="btnConfirmLoc"><i class="fas fa-check"></i> ' + L_['BTN_CONFIRM_LOC'] + '</button>');
+        }
+        const q = [r['mt_customerName'], r['mt_city']].filter(Boolean).join(' ');
+        $s.append($('<a target="_blank" rel="noopener" class="small">').attr('href', 'https://www.google.com/maps/search/' + encodeURIComponent(q))
+            .html('<i class="fas fa-external-link-alt"></i> ' + L_['GOOGLE_MAPS']));
+        $s.prop('hidden', false);
+    },
+
+    confirmLocation: function () {
+        const $t = $.DLNFrame;
+        $.SHT.post(modulePath, 'setConfirmLocation', { CUSTOMER_ID: $('#CUSTOMER_ID').val() }, function (result) {
+            $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+            $t.reload();
+            $t.load();
         });
     },
 
@@ -337,5 +379,6 @@ $.DLNFrame = {
         $('#jqGrid').jqGrid('resetSelection');
         $t.data.selectedId = null;
         $t.setLocation(null);
+        $t.showLocState(null);
     }
 };

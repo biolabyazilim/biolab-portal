@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Ziyaret planı</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .pz-intro { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
+        .pz-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+        .pz-bar label { font-size: 11.5px; color: #667085; margin: 0 0 2px; display: block; }
+        .pz-bar input[type=date] { width: 160px; }
+        .pz-bar input[type=number] { width: 80px; }
+        .pz-plans { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .pz-plan { border: 1px solid #e4e7ec; border-radius: 16px; padding: 3px 10px; font-size: 12px; cursor: pointer; background: #fff; }
+        .pz-plan.active { border-color: #1f6f9f; background: #eaf2fb; }
+        .pz-st { font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 0 6px; margin-right: 4px; }
+        .pz-st.DRAFT { background: #fffaeb; color: #b54708; }
+        .pz-st.APPROVED { background: #ecfdf3; color: #067647; }
+        .pz-st.ARCHIVED { background: #f2f4f7; color: #475467; }
+        .pz-info { font-size: 12px; color: #475467; margin-bottom: 8px; }
+        .pz-actions { margin-left: auto; display: flex; gap: 6px; }
+        .pz-src { font-size: 10.5px; border-radius: 8px; padding: 0 6px; margin-left: 4px; background: #ecfdf3; color: #067647; }
+        .pz-report { border: 1px solid #e4e7ec; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 12px; background: #fcfcfd; }
+        .pz-report:empty { display: none; }
+        .pz-report h5 { font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+        .pz-report ul { margin: 0; padding-left: 18px; }
+        .pz-report li { margin: 2px 0; }
+        .pz-report .w { color: #b54708; }
+        .pz-report details { margin-top: 2px; color: #344054; }
+        .pz-report summary { cursor: pointer; color: #1f6f9f; }
+        .pz-report table { font-size: 11.5px; margin: 4px 0 0; }
+        .pz-report td { padding: 2px 10px 2px 0; vertical-align: top; }
+
+        .pz-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+        .pz-tile { border: 1px solid #e4e7ec; border-radius: 10px; padding: 8px 10px; background: #fff; }
+        .pz-tile .n { font-size: 18px; font-weight: 700; color: #101828; line-height: 1.2; }
+        .pz-tile .l { font-size: 11.5px; color: #667085; }
+        .pz-tile.warn .n { color: #b54708; }
+        .pz-tile[title] { cursor: help; }
+        .pz-months { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 11.5px; }
+        .pz-month { border: 1px solid #e4e7ec; border-radius: 8px; padding: 3px 8px; background: #fff; }
+        .pz-month b { color: #101828; }
+        .pz-month .o { color: #b54708; }
+        .pz-month .pub { color: #067647; font-weight: 600; }
+        .pz-month .btn { padding: 0 6px; font-size: 11px; line-height: 18px; margin-left: 4px; }
+        .pz-pubnote { font-size: 11.5px; color: #475467; margin-top: 6px; }
+
+        /* Personel listesi */
+        .pz-staff { max-height: calc(100vh - 220px); min-height: 300px; overflow-y: auto; border: 1px solid #e4e7ec; border-radius: 8px; }
+        .pz-p { padding: 7px 10px; border-bottom: 1px solid #f1f3f5; cursor: pointer; font-size: 12px; }
+        .pz-p:hover { background: #f6f9fb; }
+        .pz-p.active { background: #eaf2fb; border-left: 3px solid #1f6f9f; padding-left: 7px; }
+        .pz-p .nm { font-weight: 600; color: #1f2937; display: flex; gap: 6px; align-items: baseline; }
+        .pz-p .nm .ld { margin-left: auto; font-weight: 700; }
+        .pz-p .sub { color: #667085; font-size: 11px; }
+        .pz-ov { font-size: 10.5px; border-radius: 8px; padding: 0 6px; background: #fff4e5; color: #b54708; font-weight: 600; }
+        .pz-lbar { height: 6px; background: #eef0f3; border-radius: 3px; margin: 4px 0 2px; overflow: hidden; }
+        .pz-lbar i { display: block; height: 100%; background: #16a34a; }
+        .pz-lbar i.mid { background: #ea7a0c; } .pz-lbar i.hi { background: #d92d20; }
+        .ld-hi { color: #b42318; } .ld-mid { color: #b54708; } .ld-ok { color: #067647; }
+        .pz-legend { font-size: 11px; color: #667085; margin-top: 6px; }
+
+        /* Haftalık program */
+        .pz-weeknav { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+        .pz-weeknav select { width: auto; }
+        .pz-regions { font-size: 11.5px; color: #475467; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+        .pz-regions b { color: #1f2937; }
+        .pz-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+        .pz-day { border: 1px solid #e4e7ec; border-radius: 8px; background: #fff; min-height: 120px; display: flex; flex-direction: column; }
+        .pz-day.HOLIDAY, .pz-day.OUT { background: repeating-linear-gradient(45deg, #f9fafb, #f9fafb 6px, #f2f4f7 6px, #f2f4f7 12px); }
+        .pz-dh { padding: 6px 8px; border-bottom: 1px solid #f1f3f5; font-size: 12px; font-weight: 600; color: #1f2937; }
+        .pz-dh small { display: block; font-weight: 400; color: #667085; }
+        .pz-dh .tag { font-size: 10.5px; font-weight: 600; color: #b54708; }
+        .pz-dt { padding: 4px 8px; font-size: 11px; color: #667085; border-top: 1px solid #f1f3f5; margin-top: auto; }
+        .pz-dt.over { color: #b42318; font-weight: 600; }
+        .pz-v { margin: 6px 6px 0; padding: 5px 7px; border-radius: 6px; border-left: 3px solid #1f6f9f; background: #f6f9fb; font-size: 11.5px; }
+        .pz-v .tm { font-weight: 700; color: #1f2937; }
+        .pz-v .fm { color: #1f2937; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .pz-v .mt { color: #667085; font-size: 10.5px; }
+        .pz-v.OVER { border-left-color: #ea7a0c; background: #fff4e5; }
+        .pz-tr { font-size: 10px; color: #98a2b3; margin: 2px 8px 0; }
+        .pz-f { display: inline-block; font-size: 10px; border-radius: 6px; padding: 0 5px; margin: 1px 2px 0 0; cursor: help; }
+        .pz-f.OVER { background: #fef3f2; color: #b42318; }
+        .pz-f.MOVED { background: #eff8ff; color: #175cd3; }
+        .pz-f.HOLIDAY { background: #f4f3ff; color: #5925dc; }
+        .pz-f.FIXED { background: #f2f4f7; color: #475467; }
+        .pz-f.ON_HOLIDAY { background: #fef3f2; color: #b42318; }
+        .pz-f.NEW { background: #ecfdf3; color: #067647; }
+        .pz-f.CHANGED { background: #fffaeb; color: #b54708; }
+        .pz-v.ON_HOLIDAY { border-left-color: #d92d20; }
+        .pz-empty { color: #98a2b3; font-size: 12px; padding: 30px 10px; text-align: center; }
+        @media (max-width: 1199px){ .pz-week { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } }
+        @media (max-width: 991px){ .pz-side { margin-bottom: 16px; } .pz-staff { max-height: 260px; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title" data-tr="PAGE_TITLE"></h3>
+                <button type="button" class="btn btn-xs btn-default ml-auto" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH"></span></button>
+            </div>
+            <div class="card-body">
+                <div class="pz-intro" data-tr="INTRO"></div>
+                <div class="pz-bar">
+                    <div><label for="startDate" data-tr="L_START"></label><input type="date" class="form-control form-control-sm" id="startDate"></div>
+                    <div><label for="weeks" data-tr="L_WEEKS"></label><input type="number" class="form-control form-control-sm" id="weeks" min="4" max="52"></div>
+                    <button type="button" class="btn btn-sm btn-primary" id="btnImport"><i class="fas fa-file-excel"></i> <span data-tr="BTN_IMPORT"></span></button>
+                    <input type="file" id="importFile" accept=".xlsx" hidden>
+                    <button type="button" class="btn btn-sm btn-default" id="btnGenerate"><i class="fas fa-cogs"></i> <span data-tr="BTN_GENERATE"></span></button>
+                    <div class="pz-actions">
+                        <button type="button" class="btn btn-sm btn-warning" id="btnFix" hidden><i class="fas fa-magic"></i> <span data-tr="BTN_FIX"></span></button>
+                        <button type="button" class="btn btn-sm btn-success" id="btnApprove" hidden><i class="fas fa-check"></i> <span data-tr="BTN_APPROVE"></span></button>
+                        <button type="button" class="btn btn-sm btn-default" id="btnDelete" hidden><i class="fas fa-trash-alt"></i> <span data-tr="BTN_DELETE"></span></button>
+                    </div>
+                </div>
+                <div class="pz-plans" id="plans"></div>
+                <div class="pz-info" id="planInfo"></div>
+                <div class="pz-report" id="report"></div>
+                <div class="pz-tiles" id="tiles"></div>
+                <div class="pz-months" id="months"></div>
+            </div>
+        </div>
+
+        <div class="row" id="detail" hidden>
+            <div class="col-lg-3 pz-side">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="STAFF_TITLE"></h3></div>
+                    <div class="card-body p-2">
+                        <div class="pz-staff" id="staff"></div>
+                        <div class="pz-legend" data-tr="STAFF_LEGEND"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-9">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" id="weekTitle"></h3></div>
+                    <div class="card-body p-2">
+                        <div class="pz-weeknav">
+                            <button type="button" class="btn btn-xs btn-default" id="btnPrev"><i class="fas fa-chevron-left"></i></button>
+                            <select class="form-control form-control-sm" id="weekSel"></select>
+                            <button type="button" class="btn btn-xs btn-default" id="btnNext"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                        <div class="pz-regions" id="regions"></div>
+                        <div id="week"><div class="pz-empty" data-tr="PICK_STAFF"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planZiyaret-1.0.0.js?v=1.3.0"></script>
+</body>
+</html>

@@ -673,13 +673,14 @@ function wlSuggestBlock(SampleAcceptance $s, array $run, int $runCount): ?array
     if (!$run["reportFetched"]) return null;
     $ev = HbReportRules::evaluate(array(
         "ageDays"   => $s->getAgeInDays(),
+        "ageRemDays" => $s->getAgeRemainderDays(),
         "ageMonths" => $s->getAgeInMonths(),
         "a2"        => $run["a2"],
         "f"         => $run["f"],
         "peaks"     => $run["unknownPeaks"],
         "runCount"  => $runCount,
     ));
-    $manual = $ev["ageBlock"]["code"] === null || ($ev["hasVariant"] && $ev["vBlock"]["code"] === null);
+    $manual = $ev["mainBlock"] === null;
     return array(
         "text" => $ev["suggestedBlocks"] ?? "",
         "kind" => $manual ? "manual" : "suggested",

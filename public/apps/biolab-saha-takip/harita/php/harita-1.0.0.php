@@ -4,6 +4,8 @@
  *
  *   getLive   → şirketin aktif saha personeli + Traccar'daki son konumları (harita işaretleri ve soldaki liste)
  *   getRoute  → seçilen personelin seçilen gündeki rotası (Traccar konum geçmişi) ve özet (mesafe, ilk/son konum)
+ *   getPersonDay → canlı haritada seçilen kişinin bugünü: mesai başlangıcı, bugünkü görevler (durak), bugün gidilen yol
+ *   getAddress   → son konumun okunur adresi (Biolab\Core\Sht\GeocodeClient, önbellekli)
  *
  * Konum verisi SQL Server'a kopyalanmaz; her istekte sunucu tarafında Traccar API'sinden okunur (Biolab\Core\Sht\TraccarClient).
  * Tarayıcı Traccar'a bağlanmaz, Traccar anahtarı tarayıcıya gitmez.
@@ -14,6 +16,7 @@
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi (global $resourceFile) onu görmez
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
+use Biolab\Core\Sht\GeocodeClient;
 use Biolab\Core\Sht\RouteClient;
 use Biolab\Core\Sht\TaskHistory;
 use Biolab\Core\Sht\TraccarClient;
@@ -184,8 +187,18 @@ switch ($query) {
                 $dtResponse[] = $row;
             }
 
-            $resObject = array("serverTime" => $now->format("Y-m-d H:i:s"), "onlineMinutes" => SHT_ONLINE_MINUTES);
-            if (count($dtResponse) > 0) {
+            // Planlanan KATİP personelinden uygulama hesabı olmayanlar (ya da hesabı pasif): listede gri, haritada yok
+            $noAccount = $db->createQuery("
+                SELECT s.staffId, s.fullName, s.role, s.uzmanClass
+                  FROM BIO\SHT\Staff s LEFT JOIN s.personel p
+                 WHERE IDENTITY(s.company) = :COMPANY_ID AND s.recordFl > 0 AND s.planStatus IN ('PLAN', 'FULL_TIME')
+                   AND (p.personelId IS NULL OR p.recordFl <= 0 OR p.activeFl <> 'Y')
+                 ORDER BY s.fullName
+            ")->setParameter("COMPANY_ID", $companyId)->getArrayResult();
+
+            $resObject = array("serverTime" => $now->format("Y-m-d H:i:s"), "onlineMinutes" => SHT_ONLINE_MINUTES,
+                               "noAccount" => $noAccount);
+            if (count($dtResponse) > 0 || count($noAccount) > 0) {
                 $resCode = 0;
                 $resMsg = "Ok";
             } else {
@@ -205,7 +218,7 @@ switch ($query) {
         try{
             $customers = $db->createQuery("
                 SELECT c.customerId, c.customerName, c.address, c.city, c.lat, c.lon,
-                       c.contactName, c.phone, c.isgKatipNo
+                       c.contactName, c.phone, c.isgKatipNo, c.sgkNo
                   FROM BIO\SHT\Customer c
                  WHERE IDENTITY(c.company) = :COMPANY_ID AND c.recordFl > 0 AND c.activeFl = 'Y'
                  ORDER BY c.customerName
@@ -248,6 +261,7 @@ switch ($query) {
                     "contactName"  => $c["contactName"],
                     "phone"        => $c["phone"],
                     "isgKatipNo"   => $c["isgKatipNo"],
+                    "sgkNo"        => $c["sgkNo"],
                     "tasks"        => $list,
                     "state"        => in_array("ON_SITE", $statuses, true) ? "ON_SITE" : ($list ? "WAITING" : "NONE"),
                 );
@@ -430,6 +444,94 @@ switch ($query) {
             $resMsg = count($points) > 0 ? "Ok" : $lang["NO_ROUTE"];
         }catch(Exception $exMain){
             $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getMessage();
+        }
+        break;
+
+    // Son konumun okunur adresi (seçilen kişi: alt şerit + işaret kutusu). LAT, LON → "Cadde, Mahalle, İlçe / İl" ya da null.
+    // GeocodeClient: önbellekli (~20 m), servise yalnız koordinat gider.
+    case "getAddress":
+        $execType = ET_DEFAULT;
+        try{
+            $lat = $_POST["LAT"] ?? null;
+            $lon = $_POST["LON"] ?? null;
+            if (!is_numeric($lat) || !is_numeric($lon)) { $resCode = 1; $resMsg = "LAT / LON"; break; }
+            $resObject = array("address" => GeocodeClient::fromConfig()->address((float) $lat, (float) $lon));
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getMessage();
+        }
+        break;
+
+    // Canlı haritada seçilen kişinin BUGÜNÜ (alt zaman şeridi + haritada numaralı duraklar):
+    //   başlangıç (bugünkü ilk mesai: saat, konum), bugünkü görevler (iptal hariç; plan saati, varış / bitiş, durum, konum dışı),
+    //   bugün gidilen yol (Traccar; en çok 400 nokta, seyreltilmiş). Traccar yoksa / cihaz yoksa yol boş döner.
+    case "getPersonDay":
+        $execType = ET_DEFAULT;
+        try{
+            $tz = new \DateTimeZone(SHT_TZ);
+            $now = new \DateTimeImmutable("now", $tz);
+            $day = $now->setTime(0, 0);
+            $personel = $db->getRepository(Personel::class)->findOneBy(array("personelId" => (int) ($_POST["PERSONEL_ID"] ?? 0), "company" => $companyId));
+            if ($personel === null || $personel->isDeleted()) { $resCode = 21; $resMsg = $lang["NO_RECORDS_FOUND"]; break; }
+            $conn = $db->getConnection();
+            $hm = function ($v) { return $v === null ? null : substr((string) $v, 11, 5); };
+
+            $shift = $conn->fetchAssociative("SELECT TOP 1 STARTED_AT, ENDED_AT, START_LAT, START_LON FROM sht_shift
+                                               WHERE PERSONEL_ID = ? AND RECORD_FL > 0 AND STARTED_AT >= ? ORDER BY STARTED_AT",
+                                              array($personel->getPersonelId(), $day->format("Y-m-d H:i:s")));
+            $tasks = array();
+            foreach ($conn->fetchAllAssociative("
+                SELECT t.TASK_ID, t.TITLE, t.STATUS, t.PLANNED_AT, t.PLANNED_END_AT, t.ON_THE_WAY_AT, t.ARRIVED_AT, t.DONE_AT,
+                       t.OFFSITE_STATUS, t.ARRIVE_DISTANCE_M, c.CUSTOMER_NAME, c.CITY, CAST(c.LAT AS FLOAT) LAT, CAST(c.LON AS FLOAT) LON
+                  FROM sht_task t JOIN sht_customer c ON c.CUSTOMER_ID = t.CUSTOMER_ID
+                 WHERE t.PERSONEL_ID = ? AND t.COMPANY_ID = ? AND t.RECORD_FL > 0 AND t.STATUS <> 'CANCELLED'
+                   AND t.PLANNED_AT >= ? AND t.PLANNED_AT < ?
+                 ORDER BY t.PLANNED_AT, t.TASK_ID",
+                array($personel->getPersonelId(), $companyId, $day->format("Y-m-d H:i:s"), $day->modify("+1 day")->format("Y-m-d H:i:s"))) as $r) {
+                $late = in_array($r["STATUS"], array("ASSIGNED", "ON_THE_WAY", "NEW"), true) && $r["PLANNED_END_AT"] !== null
+                        && new \DateTimeImmutable((string) $r["PLANNED_END_AT"], $tz) < $now;
+                $tasks[] = array(
+                    "taskId" => (int) $r["TASK_ID"], "title" => $r["TITLE"], "status" => $r["STATUS"], "late" => $late,
+                    "customerName" => $r["CUSTOMER_NAME"], "city" => $r["CITY"],
+                    "lat" => $r["LAT"] !== null ? (float) $r["LAT"] : null, "lon" => $r["LON"] !== null ? (float) $r["LON"] : null,
+                    "start" => $hm($r["PLANNED_AT"]), "end" => $hm($r["PLANNED_END_AT"]),
+                    "onTheWayAt" => $hm($r["ON_THE_WAY_AT"]), "arrivedAt" => $hm($r["ARRIVED_AT"]), "doneAt" => $hm($r["DONE_AT"]),
+                    "offsite" => $r["OFFSITE_STATUS"], "distanceM" => $r["ARRIVE_DISTANCE_M"] !== null ? (int) $r["ARRIVE_DISTANCE_M"] : null,
+                );
+            }
+
+            // Bugün gidilen yol (mesai başlangıcından şimdiye)
+            $path = array();
+            $traccar = TraccarClient::fromConfig();
+            $deviceId = $personel->getTraccarDeviceId();
+            if ($traccar !== null && $deviceId !== null) {
+                $from = $shift ? new \DateTimeImmutable((string) $shift["STARTED_AT"], $tz) : $day;
+                $pts = array();
+                foreach ($traccar->route((int) $deviceId, $from, $now) as $p) {
+                    $lat = (float) $p["latitude"]; $lon = (float) $p["longitude"];
+                    if (abs($lat) < 0.0001 && abs($lon) < 0.0001) { continue; }
+                    $pts[] = array(round($lat, 6), round($lon, 6));
+                }
+                $step = max(1, (int) ceil(count($pts) / 400));
+                foreach ($pts as $i => $pt) { if ($i % $step === 0 || $i === count($pts) - 1) { $path[] = $pt; } }
+            }
+
+            $resObject = array(
+                "personelId" => $personel->getPersonelId(),
+                "start" => $shift ? array("time" => $hm($shift["STARTED_AT"]), "end" => $hm($shift["ENDED_AT"]),
+                                          "lat" => $shift["START_LAT"] !== null ? (float) $shift["START_LAT"] : ($path ? $path[0][0] : null),
+                                          "lon" => $shift["START_LON"] !== null ? (float) $shift["START_LON"] : ($path ? $path[0][1] : null)) : null,
+                "tasks" => $tasks,
+                "path" => $path,
+                "now" => $now->format("H:i"),
+            );
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;
             $resMsg = $exMain->getMessage();
         }
         break;

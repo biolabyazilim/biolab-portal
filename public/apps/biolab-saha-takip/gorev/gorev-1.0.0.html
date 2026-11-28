@@ -24,6 +24,9 @@
         .st-ON_SITE    { background: #e9e2fb; color: #5b2bb5; }
         .st-DONE       { background: #e3f4e9; color: #1e6b3a; }
         .st-CANCELLED  { background: #fde8e8; color: #9b1c1c; text-decoration: line-through; }
+        .st-MISSED     { background: #fde2e2; color: #b42318; }
+        .st-auto { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 600;
+            background: #eceff3; color: #475467; cursor: help; }
         .st-steps { font-size: 11.5px; white-space: nowrap; }
         .st-warn { color: #b54708; }
         .st-filters .form-group { margin-bottom: 6px; }
@@ -49,6 +52,11 @@
         .th-meta { color: #667085; font-size: 11.5px; }
         .th-note { color: #344054; font-size: 11.5px; }
         .th-empty { color: #98a2b3; font-size: 12px; padding: 8px 0; }
+            /* Konum dışı Vardım (kural 8): durumun altında; onay Bugün ekranında */
+        .st-offsite { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 700; border-radius: 6px; padding: 0 6px; width: fit-content; }
+        .st-offsite-PENDING  { background: #EDE9FE; color: #6D28D9; }
+        .st-offsite-APPROVED { background: #ECFDF3; color: #067647; }
+        .st-offsite-REJECTED { background: #FEF3F2; color: #B42318; }
     </style>
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
     <!-- Modern görünüm katmanı (yalnız tasarım; HTML / JS değişmez): en son yüklenir -->
@@ -91,6 +99,7 @@
                                     <option value="ON_THE_WAY" data-tr="ST_ON_THE_WAY"></option>
                                     <option value="ON_SITE" data-tr="ST_ON_SITE"></option>
                                     <option value="DONE" data-tr="ST_DONE"></option>
+                                    <option value="MISSED" data-tr="ST_MISSED"></option>
                                     <option value="CANCELLED" data-tr="ST_CANCELLED"></option>
                                 </select>
                             </div></div>
@@ -115,6 +124,13 @@
                         <div class="alert alert-warning py-1 px-2 small" id="notEditable" data-tr="NOT_EDITABLE_INFO" hidden></div>
                         <!-- İptal edilmiş görev: kim, ne zaman -->
                         <div class="alert alert-danger py-1 px-2 small" id="cancelledInfo" hidden></div>
+                        <!-- Gün sonunda "Yapılmadı": telafi görevi -->
+                        <div class="alert alert-danger py-1 px-2 small" id="missedInfo" hidden>
+                            <span data-tr="MISSED_INFO"></span>
+                            <button type="button" class="btn btn-xs btn-danger ml-1" id="btnMakeup"><i class="fas fa-redo"></i> <span data-tr="BTN_MAKEUP">Telafi görevi aç</span></button>
+                        </div>
+                        <!-- Telafi formu hazırlandı: tarih seçilip Ekle -->
+                        <div class="alert alert-info py-1 px-2 small" id="makeupInfo" data-tr="MAKEUP_INFO" hidden></div>
                         <form id="editFormGorev" class="form-horizontal" method="post" action="javascript:" autocomplete="off" novalidate>
                             <input type="hidden" id="TASK_ID" name="TASK_ID"/>
 
@@ -202,6 +218,6 @@
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../common/sht-common.js?v=1.0.0"></script>
-<script src="js/gorev-1.0.0.js?v=1.3.0"></script>
+<script src="js/gorev-1.0.0.js?v=1.5.0"></script>
 </body>
 </html>

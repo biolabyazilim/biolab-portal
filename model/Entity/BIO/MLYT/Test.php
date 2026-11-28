@@ -44,8 +44,8 @@ class Test
     #[ORM\JoinColumn(name: 'COMPANY_ID', referencedColumnName: 'COMPANY_ID', nullable: false)]
     private ?Company $company = null;              // COMPANY_ID → mng_company
 
-    #[ORM\Column(length: 20)]
-    private string $testCode;                      // TEST_CODE (Tenay kodu: PAT09, M08, B20)
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $testCode;                     // TEST_CODE (Tenay kodu: PAT09, M08, B20); bazı testlerin kodu yok → NULL
 
     #[ORM\Column(length: 500, options: ['collation' => 'Turkish_CI_AS'])]
     private string $testName;                      // TEST_NAME
@@ -103,9 +103,9 @@ class Test
     #[ORM\Column(length: 2000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $costNote = null;              // COST_NOTE
 
-    public function __construct(string $testCode, string $testName, ServiceGroup $serviceGroup)
+    public function __construct(?string $testCode, string $testName, ServiceGroup $serviceGroup)
     {
-        $this->testCode     = $testCode;
+        $this->testCode     = ($testCode === null || trim($testCode) === '') ? null : $testCode;
         $this->testName     = $testName;
         $this->serviceGroup = $serviceGroup;
     }
@@ -113,7 +113,9 @@ class Test
     public function getTestId(): ?int                     { return $this->testId; }
     public function getCompany(): ?Company                { return $this->company; }
     public function setCompany(Company $company): self    { $this->company = $company; return $this; }
-    public function getTestCode(): string                 { return $this->testCode; }
+    public function getTestCode(): string                 { return $this->testCode ?? ''; }   // kodsuz test → ''
+    public function hasTestCode(): bool                   { return $this->testCode !== null; }
+    public function setTestCode(?string $v): self         { $this->testCode = ($v === null || trim($v) === '') ? null : $v; return $this; }
 
     public function getTestName(): string                 { return $this->testName; }
     public function setTestName(string $v): self          { $this->testName = $v; return $this; }

@@ -22,6 +22,13 @@
     function renderUser(user) {
         $('.js-user-fullname').text(user.fullName);
         $('.js-user-username').text(user.username);
+        // Giriş yapılan şirket: kullanıcı varsayılan şirketine girer (test hesabı → Biolab Saha Test)
+        var company = String(user.companyName || '');
+        var $c = $('.js-user-company').prop('hidden', company === '');
+        $c.find('.hb-company-name').text(company);
+        $c.find('.hb-company-test').prop('hidden', !/\btest\b/i.test(company));
+        $c.toggleClass('is-test', /\btest\b/i.test(company));
+        document.title = (/\btest\b/i.test(company) ? '[TEST] ' : '') + document.title.replace(/^\[TEST\] /, '');
         document.body.hidden = false;
     }
 
@@ -94,6 +101,9 @@
                 return;
             }
             openPage(res.first);
+            // Üst bardaki bildirim zili (js/sht-alerts.js): yalnız menüsü açılan (yetkili) kullanıcıda
+            window.hbMenuHas = function (url) { return !!(menu && menu.has(url)); };
+            if (window.ShtAlerts) { window.ShtAlerts.start(); }
         }).catch(showServerError);
     }
 

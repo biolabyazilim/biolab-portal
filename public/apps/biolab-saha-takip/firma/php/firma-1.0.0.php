@@ -2,12 +2,16 @@
 /**
  * Saha Takip — Firmalar veri kaynağı (personelin ziyaret ettiği müşteri işyerleri)
  *
- *   getGridList    → firma listesi (jqGrid; arama Q: ad, adres, il/ilçe, İSG-KATİP no)
+ *   getGridList    → firma listesi (jqGrid; arama Q: ad, adres, il/ilçe, İSG-KATİP no, SGK no;
+ *                    LOC = CHECK: konum kontrol listesi — planlanan personelin aktif görevi olan, konumu yok ya da güveni
+ *                    kontrol / zayıf / semt merkezi olan firmalar; LOC = NONE: konumu olmayanlar)
+ *   setConfirmLocation → konumu onayla (güven = CONFIRMED; kontrol listesinden çıkar)
  *   getSelectedId  → seçilen firma (formu doldurur)
  *   setSave        → firma ekle / güncelle
  *   setAdd         → formdaki bilgilerle her zaman yeni firma ekler
  *   setDelete      → firmayı siler (RECORD_FL = 0). Açık (bitmemiş) görevi olan firma silinemez.
  *
+ * Konum elle değiştirilince güven CONFIRMED olur (planlama Excel'i bir daha ezmez).
  * Konum (LAT / LON) haritadan seçilir; zorunlu değil ama yoksa "Vardım" mesafesi ve en yakın personel hesaplanamaz.
  * Bütün kayıtlar oturumdaki şirkete göredir. C_BY/U_BY/D_BY ve tarihler AuditListener ile dolar.
  */
@@ -16,6 +20,7 @@
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
 use BIO\SHT\Customer;
+use BIO\SHT\Staff;
 
 $db = $dbm->getDB();
 $resourceFile = "sht_firma/firma-1.0.0.json";
@@ -35,8 +40,17 @@ switch ($query) {
             $params = array("COMPANY_ID" => $companyId);
             $q = trim((string) ($_POST["Q"] ?? ""));
             if ($q !== "") {
-                $whereClause .= " AND (mt.customerName LIKE :Q_LIKE OR mt.address LIKE :Q_LIKE OR mt.city LIKE :Q_LIKE OR mt.isgKatipNo LIKE :Q_LIKE)";
+                $whereClause .= " AND (mt.customerName LIKE :Q_LIKE OR mt.address LIKE :Q_LIKE OR mt.city LIKE :Q_LIKE OR mt.isgKatipNo LIKE :Q_LIKE OR mt.sgkNo LIKE :Q_LIKE)";
                 $params["Q_LIKE"] = "%" . $q . "%";
+            }
+            $loc = (string) ($_POST["LOC"] ?? "");
+            if ($loc === "CHECK") {
+                $whereClause .= " AND (mt.lat IS NULL OR mt.locConfidence IN (:TO_CHECK)) AND EXISTS (
+                    SELECT 1 FROM BIO\SHT\Assignment a JOIN a.staff s WHERE a.customer = mt AND a.endFile IS NULL AND s.planStatus = :PLAN)";
+                $params["TO_CHECK"] = Customer::LOC_TO_CHECK;
+                $params["PLAN"] = Staff::PLAN;
+            } elseif ($loc === "NONE") {
+                $whereClause .= " AND mt.lat IS NULL";
             }
 
             $from = "
@@ -62,6 +76,8 @@ switch ($query) {
                        mt.address mt_address,
                        mt.isgKatipNo mt_isgKatipNo,
                        mt.lat mt_lat,
+                       mt.locConfidence mt_locConfidence,
+                       mt.sgkNo mt_sgkNo,
                        mt.activeFl mt_activeFl,
                        (SELECT COUNT(t.taskId) FROM BIO\SHT\Task t
                          WHERE t.customer = mt AND t.recordFl > 0 AND t.status NOT IN ('DONE', 'CANCELLED')) openTasks
@@ -90,7 +106,8 @@ switch ($query) {
             $dtResponse = $db->createQuery("
                 SELECT mt.customerId mt_customerId, mt.customerName mt_customerName, mt.address mt_address,
                        mt.city mt_city, mt.lat mt_lat, mt.lon mt_lon, mt.contactName mt_contactName,
-                       mt.phone mt_phone, mt.isgKatipNo mt_isgKatipNo, mt.note mt_note, mt.activeFl mt_activeFl
+                       mt.phone mt_phone, mt.isgKatipNo mt_isgKatipNo, mt.note mt_note, mt.activeFl mt_activeFl,
+                       mt.locConfidence mt_locConfidence, mt.sgkNo mt_sgkNo, mt.hazard mt_hazard, mt.staffCount mt_staffCount
                   FROM BIO\SHT\Customer mt
                  WHERE IDENTITY(mt.company) = :COMPANY_ID
                    AND mt.customerId = :CUSTOMER_ID
@@ -150,6 +167,14 @@ switch ($query) {
                 $customer->setCustomerName($name);
                 $resMsg = $lang["RECORD_IS_CHANGED"];
             }
+            // Konum elle değişti → onaylı (kontrol listesinden çıkar, planlama Excel'i ezmez); silindi → güven boş
+            $newLat = $latRaw !== "" ? round((float) $latRaw, 6) : null;
+            $newLon = $lonRaw !== "" ? round((float) $lonRaw, 6) : null;
+            $oldLat = $customer->getLat();
+            $oldLon = $customer->getLon();
+            $moved = $newLat === null ? $oldLat !== null
+                   : ($oldLat === null || abs($oldLat - $newLat) > 1e-6 || abs($oldLon - $newLon) > 1e-6);
+            if ($moved) { $customer->setLocConfidence($newLat !== null ? Customer::LOC_CONFIRMED : null); }
             $customer->setAddress($text("ADDRESS", 500))
                      ->setCity($text("CITY", 50))
                      ->setContactName($text("CONTACT_NAME", 100))
@@ -164,6 +189,22 @@ switch ($query) {
             $resCode = 0;
         }catch(Exception $exMain){
             $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setConfirmLocation":
+        $execType = ET_SAVE;
+        try{
+            $customer = $db->getRepository(Customer::class)->findOneBy(array("customerId" => (int) ($_POST["CUSTOMER_ID"] ?? 0), "company" => $companyId));
+            if ($customer === null || $customer->isDeleted()) { $resCode = 21; $resMsg = $lang["NO_RECORDS_FOUND"]; break; }
+            if ($customer->getLat() === null) { $resCode = 1; $resMsg = $lang["ERR_CONFIRM_NO_LOC"]; break; }
+            $customer->setLocConfidence(Customer::LOC_CONFIRMED);
+            $db->flush();
+            $resCode = 0;
+            $resMsg = $lang["INF_LOC_CONFIRMED"];
+        }catch(Exception $exMain){
+            $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
         break;

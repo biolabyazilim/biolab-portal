@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">KATİP dökümü</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .kt-intro { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
+        .kt-last { font-size: 12.5px; color: #344054; margin-bottom: 10px; }
+        .kt-drop { display: block; border: 2px dashed #98a2b3; border-radius: 10px; padding: 22px 16px; text-align: center; cursor: pointer;
+                   color: #344054; background: #f9fafb; margin: 0; transition: background .15s, border-color .15s; }
+        .kt-drop:hover, .kt-drop.is-over { border-color: #00564f; background: #ecfdf3; }
+        .kt-drop.is-busy { pointer-events: none; opacity: .7; }
+        .kt-drop i { font-size: 26px; color: #00564f; display: block; margin-bottom: 6px; }
+        .kt-drop b { display: block; font-size: 14px; }
+        .kt-drop small { color: #667085; }
+        .kt-drop input { display: none; }
+
+        .kt-head { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
+        .kt-head b { color: #101828; }
+        .kt-note { font-size: 12px; color: #475467; margin: 6px 0; }
+        .kt-first { background: #eff8ff; border: 1px solid #b2ddff; color: #175cd3; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 10px; }
+        .kt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+        .kt-tile { border: 1px solid #e4e7ec; border-radius: 10px; padding: 8px 10px; cursor: pointer; background: #fff; text-align: left; }
+        .kt-tile:hover { border-color: #00564f; }
+        .kt-tile.active { border-color: #00564f; box-shadow: 0 0 0 2px #d1fadf; }
+        .kt-tile.is-zero { cursor: default; opacity: .55; }
+        .kt-tile .n { font-size: 20px; font-weight: 700; color: #101828; line-height: 1.1; }
+        .kt-tile .t { font-size: 12px; color: #475467; }
+        .kt-tile .d { font-size: 11px; color: #667085; }
+        .kt-tile.warn .n { color: #b54708; }
+        .kt-tile.add .n { color: #067647; }
+        .kt-tile.rem .n { color: #b42318; }
+        .kt-list { margin-top: 6px; }
+        .kt-list .kt-help { font-size: 12px; color: #667085; margin-bottom: 4px; }
+        .kt-table { font-size: 12px; margin-bottom: 0; }
+        .kt-table td, .kt-table th { padding: 4px 6px !important; vertical-align: middle !important; }
+        .kt-table small { color: #667085; display: block; }
+        .kt-scroll { max-height: 360px; overflow: auto; border: 1px solid #e4e7ec; border-radius: 8px; }
+        .kt-scroll thead th { position: sticky; top: 0; background: #f9fafb; z-index: 1; }
+        .kt-old { color: #98a2b3; text-decoration: line-through; margin-right: 4px; }
+        .kt-arrow { color: #98a2b3; margin: 0 4px; }
+
+        .kt-ns { border: 1px solid #fedf89; background: #fffcf5; border-radius: 10px; padding: 10px; margin: 10px 0; }
+        .kt-ns h4 { font-size: 13.5px; font-weight: 700; margin: 0 0 4px; }
+        .kt-ns .kt-intro { margin-bottom: 8px; }
+        .kt-chips { display: inline-flex; gap: 3px; padding: 2px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; white-space: nowrap; }
+        .kt-chips label { margin: 0; font-weight: 500; cursor: pointer; }
+        .kt-chips input { display: none; }
+        .kt-chips span { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; color: #475467; background: #f2f4f7; }
+        .kt-chips input:checked + span { background: #00564f; color: #fff; }
+        .kt-chips input[value=FULL_TIME]:checked + span { background: #6941c6; }
+        .kt-chips input[value=OUT]:checked + span { background: #667085; }
+        tr.kt-undecided td { background: #fffaeb; }
+        .kt-auto { font-size: 11.5px; color: #667085; }
+        .kt-table .kt-dec { padding-left: 18px !important; }
+        .kt-kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 12px; margin: 4px 0; }
+        .kt-kv span:nth-child(even) { text-align: right; font-weight: 600; color: #101828; }
+        .kt-kv .warn { color: #b54708; }
+        .kt-box { border: 1px solid #e4e7ec; border-radius: 8px; padding: 8px; background: #f9fafb; }
+        .kt-box h5 { font-size: 12.5px; font-weight: 700; margin: 0 0 4px; }
+
+        .kt-errors { border: 1px solid #fda29b; background: #fef3f2; border-radius: 10px; padding: 10px; }
+        .kt-errors h4 { font-size: 13.5px; font-weight: 700; color: #b42318; margin: 0 0 4px; }
+        .kt-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .kt-foot .kt-need { font-size: 12px; color: #b54708; margin-right: auto; }
+
+        .kt-hist td { cursor: default; }
+        .kt-sum { font-size: 11.5px; color: #475467; }
+        .kt-sum b { color: #101828; }
+        .kt-st { font-size: 11px; border-radius: 10px; padding: 1px 7px; background: #f2f4f7; color: #475467; white-space: nowrap; }
+        .kt-st.PLAN { background: #d1fadf; color: #067647; }
+        .kt-st.FULL_TIME { background: #ebe9fe; color: #5925dc; }
+        .kt-staff select { font-size: 11.5px; padding: 1px 4px; height: auto; }
+        .kt-acc-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #475467; margin-bottom: 6px; }
+        .kt-acc-bar span#accSummary { margin-right: auto; }
+        .kt-acc { font-size: 11px; border-radius: 10px; padding: 1px 7px; white-space: nowrap; cursor: help; }
+        .kt-acc.ACC_READY { background: #d1fadf; color: #067647; }
+        .kt-acc.ACC_TEMP { background: #fffaeb; color: #b54708; }
+        .kt-acc.ACC_PASSIVE { background: #f2f4f7; color: #475467; }
+        .kt-pw { font-size: 13px; letter-spacing: .5px; }
+        .kt-staff td:last-child { white-space: nowrap; }
+        .kt-trc { font-size: 11px; color: #d0d5dd; cursor: help; }
+        .kt-trc.on { color: #067647; }
+        .kt-staff .kt-acc-open { padding: 1px 6px; font-size: 11px; }
+        @media (max-width: 991px){ .kt-col-side{ margin-top: 16px; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="row">
+
+            <!-- Sol: yükleme + önizleme / rapor -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="PAGE_TITLE"></h3></div>
+                    <div class="card-body">
+                        <div class="kt-intro" data-tr="INTRO"></div>
+                        <div class="kt-last" id="lastInfo"></div>
+                        <label class="kt-drop" id="drop">
+                            <input type="file" accept=".xlsx" id="fileInput">
+                            <span id="dropLabel"><i class="fas fa-file-excel" aria-hidden="true"></i><b data-tr="DROP_TEXT"></b><small data-tr="DROP_HINT"></small></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Satır hataları -->
+                <div class="card d-none" id="errorCard">
+                    <div class="card-body">
+                        <div class="kt-errors">
+                            <h4 data-tr="ERR_TITLE"></h4>
+                            <div class="kt-intro" data-tr="ERR_ROWS_HINT"></div>
+                            <div class="kt-scroll"><table class="table table-sm kt-table" id="errorTable"></table></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Önizleme (onay bekliyor) ya da geçmiş dökümün raporu -->
+                <div class="card d-none" id="reportCard">
+                    <div class="card-header"><h3 class="card-title" id="reportTitle"></h3></div>
+                    <div class="card-body" id="reportBody"></div>
+                    <div class="card-footer kt-foot" id="reportFoot"></div>
+                </div>
+            </div>
+
+            <!-- Sağ: geçmiş + personel -->
+            <div class="col-lg-4 kt-col-side">
+                <!-- Planlama Excel'i: konumlar + kural önerileri (parametreler okunmaz → Ayarlar ekranı). Altta konum kontrol listesi özeti -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="PX_TITLE"></h3></div>
+                    <div class="card-body p-2">
+                        <div class="kt-intro mb-2" data-tr="PX_INTRO"></div>
+                        <div id="pxStatus" class="kt-sum mb-2"></div>
+                        <label class="btn btn-sm btn-default mb-0" id="pxPick">
+                            <input type="file" accept=".xlsx" id="pxInput" style="display:none"><i class="fas fa-file-excel"></i> <span data-tr="PX_PICK"></span>
+                        </label>
+                        <div id="pxPreview" class="mt-2"></div>
+                        <div id="pxCheck" class="mt-2"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="HISTORY_TITLE"></h3></div>
+                    <div class="card-body p-2"><table class="table table-sm kt-table kt-hist" id="history"></table></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="STAFF_TITLE"></h3></div>
+                    <div class="card-body p-2">
+                        <div class="kt-intro mb-2" data-tr="STAFF_INTRO"></div>
+                        <div class="kt-acc-bar"><span id="accSummary"></span>
+                            <button type="button" class="btn btn-xs btn-primary" id="btnOpenAll" hidden><i class="fas fa-mobile-alt"></i> <span></span></button></div>
+                        <input type="search" class="form-control form-control-sm mb-2" id="staffSearch" data-trph="STAFF_SEARCH">
+                        <div class="kt-scroll"><table class="table table-sm kt-table kt-staff" id="staff"></table></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planKatip-1.0.0.js?v=1.0.8"></script>
+</body>
+</html>

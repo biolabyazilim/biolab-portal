@@ -13,7 +13,10 @@ use Biolab\Model\Common\AuditTrait;
  * personel mobil uygulamadan adım adım ilerletir:
  *
  *   NEW (atanmadı) → ASSIGNED ──Yola çıktım──► ON_THE_WAY ──Vardım──► ON_SITE ──Tamamladım──► DONE
- *   (her aşamada yönetici CANCELLED yapabilir; DONE / CANCELLED son durumdur)
+ *   (her aşamada yönetici CANCELLED yapabilir; DONE / CANCELLED / MISSED son durumdur)
+ *
+ * Gün sonu (core/Sht/DayClose, ayar DAY_CLOSE_ON): Firmada kalıp "Tamamladım" basılmayan görev otomatik DONE olur
+ * (AUTO_CLOSED = Y, bitiş = planlanan bitiş); hiç varılmayan görev (Atandı / Yolda) MISSED = "Yapılmadı" olur.
  *
  * Her adımın telefondaki saati ve konumu saklanır. Telefon adımları internet yokken kuyrukta biriktirip
  * sonra gönderebilir; bu yüzden zamanlar olayın portala ulaştığı an değil, telefondaki andır.
@@ -24,6 +27,8 @@ use Biolab\Model\Common\AuditTrait;
 #[ORM\Table(name: 'sht_task')]
 #[ORM\Index(name: 'IX_sht_task_PERSONEL_STATUS', columns: ['PERSONEL_ID', 'STATUS'])]
 #[ORM\Index(name: 'IX_sht_task_COMPANY_PLANNED', columns: ['COMPANY_ID', 'PLANNED_AT'])]
+#[ORM\Index(name: 'IX_sht_task_COMPANY_OFFSITE', columns: ['COMPANY_ID', 'OFFSITE_STATUS'])]
+#[ORM\Index(name: 'IDX_sht_task_OFFSITE_BY', columns: ['OFFSITE_BY'])]
 class Task
 {
     use AuditTrait;   // C_BY, C_AT, U_BY, U_AT, D_BY, D_AT, ACTIVE_FL, RECORD_FL
@@ -34,9 +39,14 @@ class Task
     public const ON_SITE    = 'ON_SITE';
     public const DONE       = 'DONE';
     public const CANCELLED  = 'CANCELLED';
+    public const MISSED     = 'MISSED';      // gün sonu: firmaya hiç varılmadı ("Yapılmadı"; telafi görevi Görevler'den)
 
     /** Personelin ilerletebildiği sıra (mobil) */
     public const FLOW = [self::ASSIGNED, self::ON_THE_WAY, self::ON_SITE, self::DONE];
+
+    public const OFFSITE_PENDING  = 'PENDING';
+    public const OFFSITE_APPROVED = 'APPROVED';
+    public const OFFSITE_REJECTED = 'REJECTED';
 
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'IDENTITY')]
@@ -77,6 +87,12 @@ class Task
 
     #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $earlyReason = null;               // EARLY_REASON (erken bitirme gerekçesi, zorunlu)
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $missedAt = null;      // MISSED_AT (gün sonunda "Yapılmadı" yazıldığı an)
+
+    #[ORM\Column(length: 1, options: ['fixed' => true, 'default' => 'N'])]
+    private string $autoClosed = 'N';                  // AUTO_CLOSED (Y: "Tamamladım" basılmadı, gün sonunda kapandı)
 
     #[ORM\Column(length: 15, options: ['default' => 'NEW'])]
     private string $status = self::NEW;            // STATUS
@@ -137,6 +153,30 @@ class Task
     #[ORM\Column(type: 'smallint', options: ['default' => 0])]
     private int $routeCount = 0;                       // ROUTE_COUNT (kaç kez hesaplandı; 1'den fazlası = rotadan sapma)
 
+    // --- Konum dışı "Vardım" (kural 8, 2026-11-25): firmaya 300 m'den uzakta ya da firma konumu yokken Vardım kaydedilir,
+    // yönetici onaylar / reddeder. Onayda firma konumu varış konumuyla güncellenebilir. Ayrıntı: core/Sht/OffsiteArrival
+
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $offsiteStatus = null;             // OFFSITE_STATUS (PENDING / APPROVED / REJECTED; boş = konumda)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $offsiteNote = null;               // OFFSITE_NOTE (personelin açıklaması, isteğe bağlı)
+
+    #[ORM\ManyToOne(targetEntity: AppUser::class)]
+    #[ORM\JoinColumn(name: 'OFFSITE_BY', referencedColumnName: 'USER_ID', nullable: true)]
+    private ?AppUser $offsiteBy = null;                // OFFSITE_BY → mng_user (karar veren)
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $offsiteAt = null;     // OFFSITE_AT (karar zamanı)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $offsiteDecisionNote = null;       // OFFSITE_DECISION_NOTE (yöneticinin notu, personele gider)
+
+    /** Ziyaret planından yayınlandıysa plandaki ziyaret (boş = elle açılmış görev). Yayın: core/Sht/PlanPublisher */
+    #[ORM\ManyToOne(targetEntity: PlanVisit::class)]
+    #[ORM\JoinColumn(name: 'PLAN_VISIT_ID', referencedColumnName: 'VISIT_ID', nullable: true)]
+    private ?PlanVisit $planVisit = null;              // PLAN_VISIT_ID → sht_plan_visit
+
     public function __construct(Customer $customer, string $title)
     {
         $this->customer = $customer;
@@ -155,7 +195,7 @@ class Task
     }
 
     public function isEditable(): bool { return in_array($this->status, [self::NEW, self::ASSIGNED], true); }
-    public function isFinished(): bool { return in_array($this->status, [self::DONE, self::CANCELLED], true); }
+    public function isFinished(): bool { return in_array($this->status, [self::DONE, self::CANCELLED, self::MISSED], true); }
 
     /** Sıradaki adım mı / zaten geçilmiş mi (telefon aynı adımı tekrar gönderebilir) */
     public static function flowIndex(string $status): int
@@ -212,6 +252,53 @@ class Task
         return $this;
     }
 
+    /** Vardım konum dışında kaydedildi: yönetici onayı bekler */
+    public function markOffsite(?string $note): self
+    {
+        $note = trim((string) $note);
+        $this->offsiteStatus = self::OFFSITE_PENDING;
+        $this->offsiteNote = $note !== '' ? mb_substr($note, 0, 500) : null;
+        $this->offsiteBy = null;
+        $this->offsiteAt = null;
+        $this->offsiteDecisionNote = null;
+        return $this;
+    }
+
+    public function decideOffsite(bool $approve, ?AppUser $by, \DateTimeImmutable $now, ?string $note): self
+    {
+        $note = trim((string) $note);
+        $this->offsiteStatus = $approve ? self::OFFSITE_APPROVED : self::OFFSITE_REJECTED;
+        $this->offsiteBy = $by;
+        $this->offsiteAt = $now;
+        $this->offsiteDecisionNote = $note !== '' ? mb_substr($note, 0, 500) : null;
+        return $this;
+    }
+
+    /**
+     * Gün sonu otomatik kapanış: firmada kaldı, "Tamamladım" basılmadı. Bitiş planlanan bitiş saatidir (yoksa kapanış anı):
+     * gerçek çıkış bilinmediğinden süre şişmesin. Varıştan önceyse varış saati.
+     */
+    public function autoClose(\DateTimeImmutable $closeAt, string $note): self
+    {
+        $end = $this->plannedEndAt !== null && $this->plannedEndAt < $closeAt ? $this->plannedEndAt : $closeAt;
+        $this->status = self::DONE;
+        $this->autoClosed = 'Y';
+        $this->doneAt = $this->arrivedAt !== null && $end < $this->arrivedAt ? $this->arrivedAt : $end;
+        $this->doneNote = mb_substr($note, 0, 1000);
+        return $this;
+    }
+
+    /** Gün sonu: firmaya hiç varılmadı */
+    public function markMissed(\DateTimeImmutable $now): self
+    {
+        $this->status = self::MISSED;
+        $this->missedAt = $now;
+        return $this;
+    }
+
+    public function isAutoClosed(): bool                 { return $this->autoClosed === 'Y'; }
+    public function getMissedAt(): ?\DateTimeImmutable   { return $this->missedAt; }
+
     public function cancel(\DateTimeImmutable $now, ?AppUser $by): self
     {
         $this->status = self::CANCELLED;
@@ -233,6 +320,7 @@ class Task
     public function getPlannedAt(): ?\DateTimeImmutable   { return $this->plannedAt; }
     public function setPlannedAt(?\DateTimeImmutable $v): self { $this->plannedAt = $v; return $this; }
     public function getPlannedEndAt(): ?\DateTimeImmutable { return $this->plannedEndAt; }
+    public function getPlanVisit(): ?PlanVisit { return $this->planVisit; }
     public function setPlannedEndAt(?\DateTimeImmutable $v): self { $this->plannedEndAt = $v; return $this; }
     public function isDoneEarly(): bool                   { return $this->doneEarly === 'Y'; }
     public function getEarlyReason(): ?string             { return $this->earlyReason; }
@@ -266,4 +354,13 @@ class Task
     public function getRouteDurationS(): ?int          { return $this->routeDurationS; }
     public function getRouteAt(): ?\DateTimeImmutable  { return $this->routeAt; }
     public function getRouteCount(): int               { return $this->routeCount; }
+
+    public function getOffsiteStatus(): ?string            { return $this->offsiteStatus; }
+    public function isOffsitePending(): bool               { return $this->offsiteStatus === self::OFFSITE_PENDING; }
+    public function getOffsiteNote(): ?string              { return $this->offsiteNote; }
+    public function getOffsiteBy(): ?AppUser               { return $this->offsiteBy; }
+    public function getOffsiteAt(): ?\DateTimeImmutable    { return $this->offsiteAt; }
+    public function getOffsiteDecisionNote(): ?string      { return $this->offsiteDecisionNote; }
+    public function getArriveLat(): ?string                { return $this->arriveLat; }
+    public function getArriveLon(): ?string                { return $this->arriveLon; }
 }

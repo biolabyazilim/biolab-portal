@@ -34,10 +34,15 @@ class TaskLog
     public const ON_SITE    = 'ON_SITE';      // telefondan "Vardım"
     public const DONE       = 'DONE';         // telefondan "Tamamladım" (NOTE: personelin notu)
     public const CANCELLED  = 'CANCELLED';    // iptal edildi
+    public const AUTO_CLOSED = 'AUTO_CLOSED'; // gün sonu: "Tamamladım" basılmadı, sistem kapattı
+    public const MISSED     = 'MISSED';       // gün sonu: firmaya varılmadı → "Yapılmadı"
 
     public const SRC_MAP    = 'WEB_MAP';
     public const SRC_TASKS  = 'WEB_TASKS';
     public const SRC_MOBILE = 'MOBILE';
+    public const SRC_PLAN   = 'PLAN';       // ziyaret planından aylık yayın
+    public const SRC_SYSTEM = 'SYSTEM';     // gün sonu kapanışı (core/Sht/DayClose)
+    public const SRC_REQUEST = 'WEB_REQ';     // personelin değişiklik talebi onaylandı (Planlama → Değişiklik talepleri)
 
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'IDENTITY')]

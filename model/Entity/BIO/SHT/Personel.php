@@ -16,6 +16,8 @@ use Biolab\Model\Common\AuditTrait;
  * bu kodla gönderir. Traccar'da tekil olduğu için burada da şirketten bağımsız tekildir.
  * TRACCAR_DEVICE_ID: Traccar'ın kendi iç numarası (portal Traccar API'siyle cihaz açınca yazılır).
  * ACTIVE_FL = 'N' olan personel mobil uygulamaya giremez.
+ * TEMP_PW_AT: geçici şifre verildiği an (hesap KATİP personelinden açılınca / şifre sıfırlanınca). Doluysa personel
+ * mobilde ilk girişte kendi şifresini belirlemeden başka işlem yapamaz; şifre değişince boşalır.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'sht_personel')]
@@ -48,6 +50,9 @@ class Personel
     #[ORM\Column(length: 50, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $jobType = null;               // JOB_TYPE (ör. İSG uzmanı, işyeri hekimi, teknisyen)
 
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $tempPwAt = null;   // TEMP_PW_AT (doluysa ilk girişte şifre değiştirilmeli)
+
     public function __construct(AppUser $user, string $personelCode)
     {
         $this->user = $user;
@@ -66,4 +71,7 @@ class Personel
     public function setPhone(?string $v): self         { $this->phone = $v; return $this; }
     public function getJobType(): ?string              { return $this->jobType; }
     public function setJobType(?string $v): self       { $this->jobType = $v; return $this; }
+    public function getTempPwAt(): ?\DateTimeImmutable { return $this->tempPwAt; }
+    public function mustChangePassword(): bool         { return $this->tempPwAt !== null; }
+    public function setTempPwAt(?\DateTimeImmutable $v): self { $this->tempPwAt = $v; return $this; }
 }

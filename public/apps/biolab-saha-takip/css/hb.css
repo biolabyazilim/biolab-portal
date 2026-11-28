@@ -103,6 +103,14 @@ body {
 .hb-app-page[hidden] { display: none; }
 .hb-user { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .hb-user .fa-user-circle { font-size: 18px; color: var(--hb-link); }
+/* Giriş yapılan şirket (üst bar). Test şirketinde sarı çerçeve + TEST rozeti: gerçek veriyle karışmasın */
+.hb-company { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; margin-right: 4px;
+              border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.hb-company[hidden] { display: none; }
+.hb-company .fa-building { color: var(--hb-link); }
+.hb-company.is-test { border-color: #FACC15; background: rgba(250, 204, 21, .14); }
+.hb-company-test { background: #FACC15; color: #422006; border-radius: 4px; padding: 0 5px; font-size: 10.5px; letter-spacing: .04em; }
+.hb-company-test[hidden] { display: none; }
 .hb-btn-ghost {
     margin-left: 6px; padding: 6px 12px;
     border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px;
@@ -129,6 +137,7 @@ body {
 
 @media (max-width: 575px) {
     .hb-user .js-user-fullname { display: none; }
+    .hb-company .hb-company-name { display: none; }   /* dar ekranda yalnız simge (+ TEST) */
     .hb-app-main { padding: 16px; }
 }
 

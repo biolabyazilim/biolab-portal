@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Ziyaret ihtiyacı</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .vn-intro { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
+        .vn-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 4px; }
+        .vn-tile { border: 1px solid #e4e7ec; border-radius: 10px; padding: 8px 10px; background: #fff; }
+        .vn-tile .n { font-size: 18px; font-weight: 700; color: #101828; line-height: 1.2; }
+        .vn-tile .l { font-size: 11.5px; color: #667085; }
+        .vn-tile.warn .n { color: #b54708; }
+        .vn-tile.btn-like { cursor: pointer; }
+        .vn-tile.btn-like:hover { border-color: #1f6f9f; }
+
+        /* Personel listesi */
+        .vn-staff { max-height: calc(100vh - 230px); min-height: 300px; overflow-y: auto; border: 1px solid #e4e7ec; border-radius: 8px; }
+        .vn-p { display: block; padding: 7px 10px; border-bottom: 1px solid #f1f3f5; cursor: pointer; font-size: 12px; }
+        .vn-p:hover { background: #f6f9fb; }
+        /* "Tüm personel" satırı liste kaysa da üstte kalır */
+        .vn-p.vn-all { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid #e4e7ec; }
+        .vn-p.vn-all.active { background: #eaf2fb; }
+        .vn-none { padding: 14px 10px; font-size: 12px; color: #98a2b3; text-align: center; }
+        .vn-p.active { background: #eaf2fb; border-left: 3px solid #1f6f9f; padding-left: 7px; }
+        .vn-p .nm { font-weight: 600; color: #1f2937; display: flex; gap: 6px; align-items: baseline; }
+        .vn-p .nm span { margin-left: auto; font-weight: 700; }
+        .vn-p .sub { color: #667085; font-size: 11px; }
+        .vn-bar { height: 6px; background: #eef0f3; border-radius: 3px; margin: 4px 0 2px; overflow: hidden; }
+        .vn-bar i { display: block; height: 100%; background: #16a34a; }
+        .vn-bar i.mid { background: #ea7a0c; }
+        .vn-bar i.hi { background: #d92d20; }
+        .ld-hi { color: #b42318; } .ld-mid { color: #b54708; } .ld-ok { color: #067647; }
+
+        /* Atama tablosu */
+        .vn-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+        .vn-filters input[type=search] { width: 240px; }
+        .vn-filters select { width: auto; }
+        .vn-count { font-size: 12px; color: #667085; margin-left: auto; }
+        .vn-scroll { max-height: calc(100vh - 260px); min-height: 300px; overflow: auto; border: 1px solid #e4e7ec; border-radius: 8px; }
+        .vn-table { font-size: 12px; margin-bottom: 0; }
+        .vn-table td, .vn-table th { padding: 4px 6px !important; vertical-align: middle !important; }
+        .vn-table thead th { position: sticky; top: 0; background: #f9fafb; z-index: 1; white-space: nowrap; }
+        .vn-table small { color: #667085; display: block; }
+        .vn-table .num { text-align: right; white-space: nowrap; }
+        .vn-freq { font-weight: 600; white-space: nowrap; }
+        .vn-rule { font-size: 10.5px; border-radius: 8px; padding: 0 6px; background: #ebe9fe; color: #5925dc; white-space: nowrap; cursor: help; }
+        .vn-w { display: inline-block; font-size: 10.5px; border-radius: 8px; padding: 0 6px; margin: 1px 2px 1px 0; white-space: nowrap; cursor: help; }
+        .vn-w.BELOW_LAW, .vn-w.SHORT, .vn-w.CLASS { background: #fef3f2; color: #b42318; }
+        .vn-w.AUTO_OFF { background: #fffaeb; color: #b54708; }
+        .vn-w.NO_LOC, .vn-w.CHECK_LOC { background: #f2f4f7; color: #475467; }
+        .vn-more { text-align: center; padding: 8px; }
+        .vn-legend { font-size: 11px; color: #667085; margin-top: 6px; }
+        @media (max-width: 991px){ .vn-side { margin-bottom: 16px; } .vn-staff { max-height: 260px; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title" data-tr="PAGE_TITLE"></h3>
+                <button type="button" class="btn btn-xs btn-default ml-auto" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH"></span></button>
+            </div>
+            <div class="card-body">
+                <div class="vn-intro" data-tr="INTRO"></div>
+                <div class="vn-tiles" id="tiles"></div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Sol: personel (doluluk) -->
+            <div class="col-lg-4 vn-side">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="STAFF_TITLE"></h3></div>
+                    <div class="card-body p-2">
+                        <input type="search" class="form-control form-control-sm mb-2" id="staffSearch" data-trph="PH_STAFF_SEARCH">
+                        <div class="vn-staff" id="staff"></div>
+                        <div class="vn-legend" data-tr="STAFF_LEGEND"></div>
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- Sağ: atamalar -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" id="listTitle"></h3></div>
+                    <div class="card-body p-2">
+                        <div class="vn-filters">
+                            <input type="search" class="form-control form-control-sm" id="search" data-trph="PH_SEARCH">
+                            <select class="form-control form-control-sm" id="warnFilter">
+                                <option value="" data-tr="F_ALL"></option>
+                                <option value="ANY" data-tr="F_ANY"></option>
+                                <option value="RULE" data-tr="F_RULE"></option>
+                                <option value="BELOW_LAW" data-tr="W_BELOW_LAW"></option>
+                                <option value="AUTO_OFF" data-tr="W_AUTO_OFF"></option>
+                                <option value="SHORT" data-tr="W_SHORT"></option>
+                                <option value="CLASS" data-tr="W_CLASS"></option>
+                                <option value="LOC" data-tr="F_LOC"></option>
+                            </select>
+                            <select class="form-control form-control-sm" id="freqFilter"><option value="" data-tr="F_FREQ_ALL"></option></select>
+                            <span class="vn-count" id="count"></span>
+                        </div>
+                        <div class="vn-scroll"><table class="table table-sm vn-table" id="table"></table></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planIhtiyac-1.0.0.js?v=1.0.1"></script>
+</body>
+</html>

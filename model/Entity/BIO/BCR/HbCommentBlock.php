@@ -7,8 +7,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Biolab\Model\Common\AuditTrait;
 
 /**
- * Rapor yorum blokları (A1…A4, B1…B6, C1…C9, V1…V7 ve C3/C4 ek notları).
- * Metinler uzmanın algoritma belgesinden (hplcalgoson01.06.docx) alınır; laboratuvar sonradan değiştirebilir.
+ * Rapor yorum blokları (A1–A4; B0–B6, B2A/B, B3A/B, B5A/B + B5N ek notu; C0–C9 alt kodlarıyla; V1–V10, VT1, VN).
+ * Metinler uzmanın algoritma belgesinden (hplcalgoson14.11.docx; ilk sürüm 01.06) alınır; laboratuvar sonradan değiştirebilir.
  * Hangi bloğun seçileceği kodda (Biolab\Core\Hb\HbReportRules) belirlenir; burada yalnızca metin durur.
  * Onaylanan rapor yorumun kopyasını saklar; blok metni sonradan değişse de eski rapor değişmez.
  */
