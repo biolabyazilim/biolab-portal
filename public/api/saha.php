@@ -4,6 +4,13 @@ declare(strict_types=1);
 /**
  * Biolab Saha Takip — mobil uygulama API'si
  *   POST ?action=login   { username, password, deviceInfo?, appVersion? }  → { ok, token, expiresAt, personel }
+ *        personel.mustChangePassword = true → hesap geçici şifreyle açılmış / sıfırlanmış (sht_personel.TEMP_PW_AT):
+ *        telefon önce şifre değiştirme ekranını açar; o değişene kadar me / logout / changePassword dışındaki işlemler 403.
+ *        Girişte (ve me'de) personelin Traccar cihazı yoksa portal açar (StaffAccount::ensureTraccarDevice; uniqueId = personel
+ *        kodu). Açılamazsa personel.trackingReady = false + trackingError (sebep): telefon açık uyarı gösterir ("yöneticinize
+ *        bildirin") ve MESAİYE BAŞLATMAZ (konum haritaya düşmezdi). "Tekrar dene" = me. Hata ayrıca loglanır.
+ *   POST ?action=changePassword { newPassword } Authorization: Bearer   → { ok, personel }
+ *        Kural: en az 8 karakter, harf + rakam, geçici şifreyle aynı olamaz (Biolab\Core\Sht\StaffAccount::passwordProblem).
  *   GET  ?action=me      Authorization: Bearer <token>                     → { ok, personel }
  *   POST ?action=logout  Authorization: Bearer <token>                     → { ok }
  *   POST ?action=shiftStart  { clientUuid, startedAt(unix sn), lat?, lon? }  → { ok, shiftId, startedAt, endedAt }
@@ -11,14 +18,24 @@ declare(strict_types=1);
  *        Telefon mesai olaylarını kuyrukta biriktirip internet gelince gönderir: aynı olay tekrar gelebilir
  *        (clientUuid ile tek kayıt), bitiş başlangıçtan önce ulaşabilir (bitiş gelince mesai açılıp kapatılır).
  *   GET  ?action=taskList                                                  → { ok, tasks: [...] }
- *        Personelin bitmemiş görevleri + bugün tamamladıkları (firma adı, adres, telefon, konum ile)
+ *        Personelin bitmemiş görevleri + bugün tamamladıkları (firma adı, adres, telefon, konum ile).
+ *        Ziyaret planından yayınlanan (A6) ileri tarihli görevler listeye girmez: yalnız bugün ve geçmişte kalanlar
+ *        (ay boyu 60-70 görev listeyi boğmasın); ileri günler Program sekmesinde (taskWeek). Elle açılan görevler eskisi gibi.
+ *   GET  ?action=taskWeek&date=YYYY-MM-DD                                 → { ok, weekStart, days: [{date, tasks: [...]}] }
+ *        O tarihin haftası (pazartesi–pazar), personelin bütün görevleri (iptal hariç) gün ve saat sırasıyla: Program sekmesi.
+ *        Her görevde son değişiklik talebi: task.request = { requestId, type, status, reason, newDate, newTime, decisionNote } | null
+ *   POST ?action=changeRequest { taskId, type: MOVE|SKIP, reason, date?(YYYY-MM-DD, MOVE), time?(HH:MM) } → { ok, request }
+ *        Programdaki ziyaret için değişiklik talebi; planlama onaylar (Planlama → Değişiklik talepleri). Kurallar:
+ *        Biolab\Core\Sht\ChangeRequestService::create (kendi görevi, Atandı, bugün / ileride, tek bekleyen talep, gerekçe). Aksi 409.
+ *   POST ?action=changeRequestWithdraw { requestId } → { ok }   Bekleyen talebi geri al.
  *   POST ?action=taskStatus  { taskId, status: ON_THE_WAY|ON_SITE|DONE, at(unix sn), lat?, lon?, note?, earlyReason? } → { ok, task }
  *        Aynı adım tekrar gelirse değişiklik yapmadan ok döner (kuyruk). İptal edilmiş görev → 409 (telefon bırakır).
  *        Saat aralığı (plannedAt–plannedEndAt) olan görevde: ON_SITE serbest (erken varış kaydedilir); DONE bitişten önce
  *        yalnız earlyReason (en az 5 karakter) ile → erken bitti olarak kaydedilir, yoksa 409. 2 dk tolerans.
  *        Akış kuralları (shtCheckFlowRules, docs/kurallar.md): açık mesai şart, Yola çıktım görev gününden önce
- *        olmaz, aynı anda tek aktif görev → aksi 409. ON_SITE (shtCheckArrival): konum (lat, lon, acc) zorunlu,
- *        firmaya en fazla 300 m (GPS payı en fazla 100 m); firma konumu yoksa da 409. Başlangıçtan sonra varış geçmişe "Geç vardı" diye yazılır.
+ *        olmaz, aynı anda tek aktif görev → aksi 409. ON_SITE (shtCheckArrival): konum (lat, lon, acc) zorunlu (yoksa 409).
+ *        Firmaya 300 m'den uzak (GPS payı en fazla 100 m) ya da firma konumu yok → kaydedilir, "konum dışı · onay bekliyor"
+ *        (offsiteNote?: personelin açıklaması); yönetici onaylar / reddeder (OffsiteArrival). Başlangıçtan sonra varış geçmişe "Geç vardı" diye yazılır.
  *        Mesai bitişi portalda reddedilmez (kuyruktan gelir; reddedilse mesai açık kalırdı) — kilit telefonda.
  *   POST ?action=taskUndoWay { taskId, at } → { ok, task }
  *        "Yola çıktım" geri al: yalnız Yolda görevde → Atandı (yol rotası silinir), geçmişe WAY_UNDONE. Değilse 409.
@@ -35,6 +52,7 @@ declare(strict_types=1);
 use Biolab\Core\Auth\AuthService;
 use Biolab\Core\Http\JsonResponse;
 use Biolab\Core\Sht\DeviceTokenService;
+use Biolab\Core\Sht\StaffAccount;
 use BIO\SHT\DeviceToken;
 use BIO\SHT\Personel;
 
@@ -48,8 +66,28 @@ require $root . '/vendor/autoload.php';
 $action = $_GET['action'] ?? '';
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
+/**
+ * Traccar cihazı yoksa açar. Hata olursa sebebi döner (telefonda gösterilir), yoksa null.
+ * Girişi engellemez (personel uyarıyı görüp yöneticisine ulaşabilsin); mesai başlatmayı telefon engeller.
+ */
+function shtEnsureTraccar(\Doctrine\ORM\EntityManagerInterface $em, Personel $p): ?string
+{
+    if ($p->getTraccarDeviceId() !== null) { return null; }
+    try {
+        if (StaffAccount::ensureTraccarDevice($em, $p) === null) {
+            return 'Portalda konum sunucusu (Traccar) ayarı yok.';
+        }
+        return null;
+    } catch (\Throwable $e) {
+        error_log('[saha] Traccar cihazı açılamadı (' . $p->getPersonelCode() . '): ' . $e->getMessage());
+        // Telefona iç sunucu adresi gitmesin
+        $why = trim((string) preg_replace('#\s*\(?https?://[^\s)]*\)?#', '', $e->getMessage()));
+        return 'Konum sunucusuna (Traccar) kayıt yapılamadı: ' . mb_substr($why, 0, 160);
+    }
+}
+
 /** Telefona dönen personel bilgisi */
-function shtPersonelInfo(Personel $p, DeviceToken|\BIO\MNG\Company $ctx): array
+function shtPersonelInfo(Personel $p, DeviceToken|\BIO\MNG\Company $ctx, ?string $trackingError = null): array
 {
     $company = $ctx instanceof DeviceToken ? $ctx->getCompany() : $ctx;
     return [
@@ -58,6 +96,10 @@ function shtPersonelInfo(Personel $p, DeviceToken|\BIO\MNG\Company $ctx): array
         'username'     => $p->getUser()->getUsername(),
         'jobType'      => $p->getJobType(),
         'companyName'  => $company?->getCompanyName(),
+        'mustChangePassword' => $p->mustChangePassword(),
+        // Traccar cihazı hazır mı: değilse telefon uyarı gösterir ve mesaiye başlatmaz
+        'trackingReady' => $p->getTraccarDeviceId() !== null,
+        'trackingError' => $p->getTraccarDeviceId() !== null ? null : ($trackingError ?? 'Konum kaydınız henüz yapılmadı.'),
     ];
 }
 
@@ -141,6 +183,11 @@ function shtTaskInfo(\BIO\SHT\Task $t): array
         'onTheWayAt'  => $iso($t->getOnTheWayAt()),
         'arrivedAt'   => $iso($t->getArrivedAt()),
         'doneAt'      => $iso($t->getDoneAt()),
+        // Konum dışı Vardım: PENDING (onay bekliyor) / APPROVED / REJECTED; boş = konumda. Karar notu personele gösterilir.
+        'offsite'     => $t->getOffsiteStatus(),
+        'offsiteNote' => $t->getOffsiteNote(),
+        'offsiteDecisionNote' => $t->getOffsiteDecisionNote(),
+        'arriveDistanceM' => $t->getArriveDistanceM(),
         'customer'    => [
             'name'        => $c->getCustomerName(),
             'address'     => $c->getAddress(),
@@ -159,8 +206,9 @@ function shtTaskList(\Doctrine\ORM\EntityManagerInterface $em, Personel $p): arr
     $tasks = $em->createQuery("
         SELECT t, c FROM BIO\SHT\Task t JOIN t.customer c
          WHERE t.personel = :P AND t.recordFl > 0
-           AND (t.status IN ('ASSIGNED', 'ON_THE_WAY', 'ON_SITE') OR (t.status = 'DONE' AND t.doneAt >= :TODAY))
-    ")->setParameters(['P' => $p, 'TODAY' => new \DateTimeImmutable('today')])->getResult();
+           AND (t.status IN ('ON_THE_WAY', 'ON_SITE') OR (t.status = 'DONE' AND t.doneAt >= :TODAY)
+                OR (t.status = 'ASSIGNED' AND (t.planVisit IS NULL OR t.plannedAt < :TOMORROW)))
+    ")->setParameters(['P' => $p, 'TODAY' => new \DateTimeImmutable('today'), 'TOMORROW' => new \DateTimeImmutable('tomorrow')])->getResult();
 
     $rank = ['ON_SITE' => 0, 'ON_THE_WAY' => 1, 'ASSIGNED' => 2, 'DONE' => 3];
     usort($tasks, function (\BIO\SHT\Task $a, \BIO\SHT\Task $b) use ($rank) {
@@ -168,6 +216,25 @@ function shtTaskList(\Doctrine\ORM\EntityManagerInterface $em, Personel $p): arr
            <=> [$rank[$b->getStatus()] ?? 9, $b->getPlannedAt()?->getTimestamp() ?? PHP_INT_MAX, $b->getTaskId()];
     });
     return array_map('shtTaskInfo', $tasks);
+}
+
+/** Program sekmesi: tarihin haftası (pazartesi–pazar), iptal dışı bütün görevler gün gün */
+function shtTaskWeek(\Doctrine\ORM\EntityManagerInterface $em, Personel $p, string $date): array
+{
+    $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date) ?: new \DateTimeImmutable('today');
+    $mon = $d->modify('monday this week');
+    $tasks = $em->createQuery("
+        SELECT t, c FROM BIO\SHT\Task t JOIN t.customer c
+         WHERE t.personel = :P AND t.recordFl > 0 AND t.status <> 'CANCELLED' AND t.plannedAt >= :A AND t.plannedAt < :B
+         ORDER BY t.plannedAt ASC
+    ")->setParameters(['P' => $p, 'A' => $mon, 'B' => $mon->modify('+7 days')])->getResult();
+    $days = [];
+    for ($i = 0; $i < 7; $i++) { $days[$mon->modify("+$i days")->format('Y-m-d')] = []; }
+    $req = (new \Biolab\Core\Sht\ChangeRequestService($em, (int) $p->getCompany()?->getCompanyId()))
+        ->latestByTask(array_map(fn ($t) => $t->getTaskId(), $tasks));
+    foreach ($tasks as $t) { $days[$t->getPlannedAt()->format('Y-m-d')][] = shtTaskInfo($t) + ['request' => $req[$t->getTaskId()] ?? null]; }
+    return ['weekStart' => $mon->format('Y-m-d'),
+            'days' => array_map(fn ($k, $v) => ['date' => $k, 'tasks' => $v], array_keys($days), array_values($days))];
 }
 
 /**
@@ -213,23 +280,17 @@ function shtCheckFlowRules(\Doctrine\ORM\EntityManagerInterface $em, \BIO\SHT\Ta
 }
 
 /**
- * Kural 8: "Vardım" yalnız firmaya SHT_ARRIVE_MAX_M içinde. GPS doğruluğu (acc) kadar pay, en fazla 100 m.
- * Firma konumu yoksa ya da telefon konum göndermediyse de kabul edilmez (doğrulanamayan varış). Aksi 409.
+ * Kural 8 (2026-11-25): "Vardım" için konum (lat, lon) şart; yoksa 409 (doğrulanamayan varış kaydedilmez).
+ * Firmaya SHT_ARRIVE_MAX_M'den uzaksa (GPS payı en fazla 100 m) ya da firmanın konumu yoksa REDDEDİLMEZ:
+ * dönüş konum dışı bilgisi → görev "konum dışı · onay bekliyor" (Biolab\Core\Sht\OffsiteArrival). Konumdaysa null.
+ * @return array{distanceM: ?int, reason: string}|null
  */
-function shtCheckArrival(\BIO\SHT\Task $task, ?float $lat, ?float $lon, float $acc): void
+function shtCheckArrival(\BIO\SHT\Task $task, ?float $lat, ?float $lon, float $acc): ?array
 {
-    $c = $task->getCustomer();
-    if ($c->getLat() === null || $c->getLon() === null) {
-        JsonResponse::send(['ok' => false, 'message' => 'Firmanın konumu girilmemiş; "Vardım" doğrulanamıyor. Yöneticinize bildirin.'], 409);
-    }
     if ($lat === null || $lon === null) {
         JsonResponse::send(['ok' => false, 'message' => 'Konum alınamadı. GPS\'i açıp açık alanda tekrar deneyin.'], 409);
     }
-    $m = shtDistanceM($lat, $lon, (float) $c->getLat(), (float) $c->getLon());
-    if ($m - min(max($acc, 0.0), 100.0) > SHT_ARRIVE_MAX_M) {
-        JsonResponse::send(['ok' => false, 'message' => 'Firmaya ' . ($m < 1000 ? round($m) . ' m' : str_replace('.', ',', (string) round($m / 1000, 1)) . ' km')
-            . ' uzaktasınız. "Vardım" firmaya ' . SHT_ARRIVE_MAX_M . ' m yaklaşınca basılabilir.'], 409);
-    }
+    return \Biolab\Core\Sht\OffsiteArrival::check($task->getCustomer(), $lat, $lon, $acc);
 }
 
 /** Başlangıç saatinden sonra varış: "Geç vardı: başlangıç 10:00, +40 dk" (2 dk tolerans); değilse null */
@@ -292,19 +353,24 @@ try {
             );
             $user->markLogin();
             $em->flush();
+            $trackingError = shtEnsureTraccar($em, $personel);
 
             JsonResponse::send([
                 'ok'        => true,
                 'token'     => $issued['token'],
                 'expiresAt' => $issued['entity']->getExpiresAt()->format(DATE_ATOM),
-                'personel'  => shtPersonelInfo($personel, $company),
+                'personel'  => shtPersonelInfo($personel, $company, $trackingError),
             ]);
 
         case 'me':
         case 'logout':
+        case 'changePassword':
         case 'shiftStart':
         case 'shiftEnd':
         case 'taskList':
+        case 'taskWeek':
+        case 'changeRequest':
+        case 'changeRequestWithdraw':
         case 'taskStatus':
         case 'taskUndoWay':
         case 'pushToken':
@@ -314,11 +380,21 @@ try {
             }
             shtActAs($token->getPersonel()->getUser()->getUserId(), $token->getCompany()->getCompanyId());
 
+            // Geçici şifreyle girilmiş: şifre değişmeden saha işlemleri yapılamaz
+            if ($token->getPersonel()->mustChangePassword() && !in_array($action, ['me', 'logout', 'changePassword'], true)) {
+                JsonResponse::send(['ok' => false, 'mustChangePassword' => true,
+                                    'message' => 'Devam etmek için önce kendi şifrenizi belirleyin.'], 403);
+            }
+
             if ($action === 'me') {
-                JsonResponse::send(['ok' => true, 'personel' => shtPersonelInfo($token->getPersonel(), $token)]);
+                $trackingError = shtEnsureTraccar($em, $token->getPersonel());
+                JsonResponse::send(['ok' => true, 'personel' => shtPersonelInfo($token->getPersonel(), $token, $trackingError)]);
             }
             if ($action === 'taskList') {
                 JsonResponse::send(['ok' => true, 'tasks' => shtTaskList($em, $token->getPersonel())]);
+            }
+            if ($action === 'taskWeek') {
+                JsonResponse::send(['ok' => true] + shtTaskWeek($em, $token->getPersonel(), (string) ($_GET['date'] ?? '')));
             }
             if (!$isPost) {
                 JsonResponse::send(['ok' => false, 'message' => 'Geçersiz istek.'], 405);
@@ -326,6 +402,44 @@ try {
             if ($action === 'logout') {
                 $tokens->revoke($token);
                 JsonResponse::send(['ok' => true]);
+            }
+
+            // --- Şifre belirleme (ilk giriş / sıfırlama sonrası; ister her zaman da kullanılabilir) ---
+            if ($action === 'changePassword') {
+                $p    = $token->getPersonel();
+                $new  = (string) ($_POST['newPassword'] ?? '');
+                $why  = StaffAccount::passwordProblem($new);
+                if ($why === null && $p->getUser()->verifyPassword($new)) {
+                    $why = 'Yeni şifre eskisiyle aynı olamaz.';
+                }
+                if ($why !== null) {
+                    JsonResponse::send(['ok' => false, 'message' => $why], 400);
+                }
+                $p->getUser()->changePassword($new);
+                $p->setTempPwAt(null);
+                $em->flush();
+                JsonResponse::send(['ok' => true, 'personel' => shtPersonelInfo($p, $token)]);
+            }
+
+            // --- Değişiklik talebi (Program sekmesi) ---
+            if ($action === 'changeRequest' || $action === 'changeRequestWithdraw') {
+                $p = $token->getPersonel();
+                $svc = new \Biolab\Core\Sht\ChangeRequestService($em, (int) $token->getCompany()->getCompanyId());
+                try {
+                    if ($action === 'changeRequest') {
+                        $task = $em->find(\BIO\SHT\Task::class, (int) ($_POST['taskId'] ?? 0));
+                        if ($task === null || $task->isDeleted()) { throw new \RuntimeException('Görev bulunamadı.'); }
+                        $r = $svc->create($task, $p, (string) ($_POST['type'] ?? ''), (string) ($_POST['reason'] ?? ''),
+                                          $_POST['date'] ?? null, $_POST['time'] ?? null);
+                        JsonResponse::send(['ok' => true, 'request' => \Biolab\Core\Sht\ChangeRequestService::info($r)]);
+                    }
+                    $r = $svc->find((int) ($_POST['requestId'] ?? 0));
+                    if ($r === null) { throw new \RuntimeException('Talep bulunamadı.'); }
+                    $svc->withdraw($r, $p);
+                    JsonResponse::send(['ok' => true]);
+                } catch (\RuntimeException $e) {
+                    JsonResponse::send(['ok' => false, 'message' => $e->getMessage()], 409);
+                }
             }
 
             // --- Bildirim adresi (Firebase) ---
@@ -376,6 +490,9 @@ try {
                 if ($task->getStatus() === \BIO\SHT\Task::CANCELLED) {
                     JsonResponse::send(['ok' => false, 'message' => 'Bu görev iptal edildi.'], 409);
                 }
+                if ($task->getStatus() === \BIO\SHT\Task::MISSED) {   // gün sonunda "Yapılmadı" yazıldı (core/Sht/DayClose)
+                    JsonResponse::send(['ok' => false, 'message' => 'Bu görev gün sonunda "Yapılmadı" olarak kapandı. Yöneticinize bildirin.'], 409);
+                }
                 $new = (string) ($_POST['status'] ?? '');
                 $newIdx = \BIO\SHT\Task::flowIndex($new);
                 if ($newIdx < 1) {   // ASSIGNED (0) telefondan gönderilmez
@@ -404,8 +521,9 @@ try {
 
                     $lat = shtCoord($_POST['lat'] ?? null, 90);
                     $lon = shtCoord($_POST['lon'] ?? null, 180);
+                    $offsite = null;
                     if ($new === \BIO\SHT\Task::ON_SITE) {
-                        shtCheckArrival($task, $lat, $lon, isset($_POST['acc']) && is_numeric($_POST['acc']) ? (float) $_POST['acc'] : 0.0);
+                        $offsite = shtCheckArrival($task, $lat, $lon, isset($_POST['acc']) && is_numeric($_POST['acc']) ? (float) $_POST['acc'] : 0.0);
                     }
                     $fromStatus = $task->getStatus();
                     if ($new === \BIO\SHT\Task::ON_THE_WAY) {
@@ -415,12 +533,15 @@ try {
                         $dist = ($lat !== null && $c->getLat() !== null)
                             ? (int) round(shtDistanceM($lat, $lon, $c->getLat(), $c->getLon())) : null;
                         $task->markArrived($at, $lat, $lon, $dist);
+                        if ($offsite !== null) { $task->markOffsite(isset($_POST['offsiteNote']) ? (string) $_POST['offsiteNote'] : null); }
                     } else {
                         $task->markDone($at, $lat, $lon, isset($_POST['note']) ? trim((string) $_POST['note']) : null, $earlyReason);
                     }
                     // Görev geçmişi: olayın telefondaki zamanı (kuyruktan geç gelse de), kim = personelin kullanıcısı
                     $logNote = $new === \BIO\SHT\Task::ON_SITE
                         ? (implode(' · ', array_filter([
+                            $offsite !== null ? 'KONUM DIŞI (' . $offsite['reason'] . ') · yönetici onayı bekliyor' : null,
+                            $offsite !== null && $task->getOffsiteNote() !== null ? 'Personelin notu: ' . $task->getOffsiteNote() : null,
                             shtLateText($task, $at),
                             $task->getArriveDistanceM() !== null ? 'Firmaya uzaklık: ' . $task->getArriveDistanceM() . ' m' : null,
                         ])) ?: null)
@@ -433,6 +554,14 @@ try {
                     \Biolab\Core\Sht\TaskHistory::record($em, $task, $new, \BIO\SHT\TaskLog::SRC_MOBILE,
                         $fromStatus, $task->getPersonel(), $at, $logNote);
                     $em->flush();
+                    // E5: erken / kısa bitirme → yönetici zili (bildirim yazılamasa da adım kaydedildi)
+                    if ($new === \BIO\SHT\Task::DONE) {
+                        try {
+                            (new \Biolab\Core\Sht\AlertService($em, (int) $task->getCompany()?->getCompanyId()))->visitFinished($task);
+                        } catch (\Throwable $e) {
+                            error_log('[Saha API] erken bitirme bildirimi: ' . $e->getMessage());
+                        }
+                    }
                 }
                 JsonResponse::send(['ok' => true, 'task' => shtTaskInfo($task)]);
             }

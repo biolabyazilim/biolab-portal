@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Değişiklik talepleri</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .rq-intro { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
+        .rq-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+        .rq-tab { border: 1px solid #e4e7ec; border-radius: 16px; padding: 3px 12px; font-size: 12px; cursor: pointer; background: #fff; }
+        .rq-tab.active { border-color: #1f6f9f; background: #eaf2fb; font-weight: 600; }
+        .rq-tab b { margin-left: 4px; }
+        .rq-tabs input[type=search] { width: 220px; margin-left: auto; }
+        .rq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; }
+        .rq-card { border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; padding: 10px 12px; font-size: 12.5px; }
+        .rq-card.PENDING { border-left: 4px solid #f79009; }
+        .rq-card.APPROVED { border-left: 4px solid #17b26a; }
+        .rq-card.REJECTED { border-left: 4px solid #f04438; }
+        .rq-card.WITHDRAWN { border-left: 4px solid #98a2b3; }
+        .rq-head { display: flex; gap: 8px; align-items: baseline; }
+        .rq-head .nm { font-weight: 700; color: #101828; }
+        .rq-head .tm { margin-left: auto; color: #667085; font-size: 11.5px; white-space: nowrap; }
+        .rq-firm { color: #1f2937; margin: 2px 0 6px; }
+        .rq-firm small { color: #667085; }
+        .rq-move { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+        .rq-old { text-decoration: line-through; color: #98a2b3; }
+        .rq-new { font-weight: 700; color: #175cd3; }
+        .rq-skip { font-weight: 700; color: #b42318; }
+        .rq-reason { background: #f9fafb; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+        .rq-load { font-size: 11.5px; color: #475467; margin-bottom: 6px; }
+        .rq-load.hi { color: #b42318; font-weight: 600; }
+        .rq-actions { display: flex; gap: 6px; align-items: center; }
+        .rq-actions input { flex: 1; }
+        .rq-decision { font-size: 11.5px; color: #475467; }
+        .rq-st { font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 0 6px; }
+        .rq-st.PENDING { background: #fffaeb; color: #b54708; }
+        .rq-st.APPROVED { background: #ecfdf3; color: #067647; }
+        .rq-st.REJECTED { background: #fef3f2; color: #b42318; }
+        .rq-st.WITHDRAWN { background: #f2f4f7; color: #475467; }
+        .rq-empty { color: #98a2b3; text-align: center; padding: 40px 10px; font-size: 13px; }
+        @media (max-width: 575px){ .rq-list { grid-template-columns: 1fr; } .rq-tabs input[type=search] { width: 100%; margin-left: 0; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title" data-tr="PAGE_TITLE"></h3>
+                <button type="button" class="btn btn-xs btn-default ml-auto" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH"></span></button>
+            </div>
+            <div class="card-body">
+                <div class="rq-intro" data-tr="INTRO"></div>
+                <div class="rq-tabs" id="tabs"></div>
+                <div class="rq-list" id="list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planTalep-1.0.0.js?v=1.0.0"></script>
+</body>
+</html>

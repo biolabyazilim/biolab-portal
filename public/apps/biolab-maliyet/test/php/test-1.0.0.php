@@ -322,13 +322,18 @@ switch ($query) {
             if ($testId > 0) {
                 $test = tsFindTest($db, $testId, $companyId);
                 if ($test === null) { $resCode = 20; $resMsg = "Test bulunamadı."; break; }
+                // Kodu olmayan teste Tenay kodu sonradan girilebilir (kodu olan testte kod değiştirilmez)
+                $code = trim((string) ($_POST["TEST_CODE"] ?? ""));
+                if (!$test->hasTestCode() && $code !== "") {
+                    $other = $db->getRepository(Test::class)->findOneBy(array("company" => $companyId, "testCode" => $code));
+                    if ($other !== null) { $errors[] = "Bu kodla bir test zaten var."; } else { $test->setTestCode($code); }
+                }
             } else {
                 // Yeni test: Tenay'da açılmış ama Excel'e henüz girmemiş test için
                 $code  = trim((string) ($_POST["TEST_CODE"] ?? ""));
                 $name  = trim((string) ($_POST["TEST_NAME"] ?? ""));
                 $group = tsFindGroup($db, (int) ($_POST["SERVICE_GROUP_ID"] ?? 0), $companyId);
                 $unit  = (string) ($_POST["LAB_UNIT"] ?? "");
-                if ($code === "") { $errors[] = "Tenay test kodunu girin."; }
                 if ($name === "") { $errors[] = "Test adını girin."; }
                 if ($group === null) { $errors[] = "Hizmet grubu seçin."; }
                 if (!isset(TS_UNIT_NAMES[$unit])) { $errors[] = "Birim seçin."; }
@@ -361,7 +366,7 @@ switch ($query) {
             if ($method === Test::METHOD_UNDEFINED && array_filter($shortQty)) { $method = Test::METHOD_RECIPE; }
 
             if ($testId <= 0) {
-                $test = new Test($code, $name, $group);
+                $test = new Test($code !== "" ? $code : null, $name, $group);   // Tenay kodu olmayan test de eklenebilir
                 $test->setCompany($db->getReference(Company::class, $companyId))->setLabUnit($unit);
                 $db->persist($test);
             }

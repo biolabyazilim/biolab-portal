@@ -13,17 +13,18 @@
     <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
     <!-- Harita: Leaflet + OpenStreetMap (anahtar gerekmez) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
     <style>
         html, body { height: 100%; margin: 0; }
         .mp-wrap { display: flex; height: 100vh; }
-        /* SAĞDAKİ personel listesi (HTML'de haritadan sonra): kompakt, harita geniş kalsın */
+        /* SOLDAKİ personel listesi (HTML'de haritadan sonra; order ile sola alınır) */
         .mp-side {
-            width: 240px; flex: 0 0 240px; min-width: 0; box-sizing: border-box;
+            order: -1; width: 290px; flex: 0 0 290px; min-width: 0; box-sizing: border-box;
             display: flex; flex-direction: column;
-            border-left: 1px solid #e7eaf0; background: #fff;
+            border-right: 1px solid #e7eaf0; background: #fff;
         }
         .mp-side-head #mpSearch { width: 100%; box-sizing: border-box; }
-        @media (max-width: 1199px) { .mp-side { width: 220px; flex-basis: 220px; } }
+        @media (max-width: 1199px) { .mp-side { width: 250px; flex-basis: 250px; } }
         .mp-side-head { padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
         .mp-side-head h3 { font-size: 12.5px; font-weight: 600; margin: 0 0 6px; color: #344054; }
         .mp-side-head h3 i { font-size: 11px; color: #667085; margin-right: 2px; }
@@ -34,15 +35,23 @@
             border-bottom: 1px solid #f3f4f6; cursor: pointer;
         }
         .mp-item:hover { background: #f6f9fb; }
+        .mp-item.mp-noacc { cursor: default; opacity: .75; }
+        .mp-item.mp-noacc:hover { background: transparent; }
         .mp-item.active { background: #eaf2fb; border-left: 3px solid #3c8dc5; padding-left: 7px; }
         /* Durum renkleri (liste noktası, harita iğnesi, iz çizgisi aynı rengi kullanır)
            active = mesaide + konum taze · late = mesaide ama konum gecikti · off = mesai dışı · none = konum yok */
         :root { --st-active: #16a34a; --st-late: #ea7a0c; --st-off: #6b7685; --st-none: #c2c8d0; }
         .mp-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; display: inline-block; }
-        .st-active .mp-drop, .mp-dot.st-active { background: var(--st-active); }
-        .st-late   .mp-drop, .mp-dot.st-late   { background: var(--st-late); }
-        .st-off    .mp-drop, .mp-dot.st-off    { background: var(--st-off); }
-        .st-none   .mp-drop, .mp-dot.st-none   { background: var(--st-none); }
+        .mp-dot.st-active { background: var(--st-active); }
+        .mp-dot.st-late   { background: var(--st-late); }
+        .mp-dot.st-off    { background: var(--st-off); }
+        .mp-dot.st-none   { background: var(--st-none); }
+        /* Haritada personel iğnesi BEYAZ dolgulu; durum rengi çerçevede ve simgede.
+           (Firma kutuları ve grup yuvarlakları koyu dolgulu → kişi hep ayırt edilir.) */
+        .st-active .mp-drop { --mk: var(--st-active); }
+        .st-late   .mp-drop { --mk: var(--st-late); }
+        .st-off    .mp-drop { --mk: var(--st-off); }
+        .st-none   .mp-drop { --mk: #98a2b3; }
         .mp-name { font-weight: 600; font-size: 12px; line-height: 1.25; color: #1f2937;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .mp-item > div { min-width: 0; }   /* uzun ad / görev satırı listeyi genişletmesin, "…" ile kısalsın */
@@ -74,11 +83,11 @@
         .mp-drop {
             position: absolute; left: 43px; top: 9px; width: 34px; height: 34px; box-sizing: border-box;
             border-radius: 50% 50% 50% 0; transform: rotate(-45deg);   /* uç: merkez(60,26) + 24 px aşağı = (60,50) */
-            border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.45);
+            background: #fff; border: 4px solid var(--mk, #6b7685); box-shadow: 0 0 0 1.5px #fff, 0 2px 6px rgba(0,0,0,.5);
             display: flex; align-items: center; justify-content: center;
         }
-        .mp-drop i { transform: rotate(45deg); color: #fff; font-size: 14px; }
-        .mp-mk.sel .mp-drop { box-shadow: 0 0 0 4px rgba(31,111,159,.55), 0 2px 5px rgba(0,0,0,.45); }
+        .mp-drop i { transform: rotate(45deg); color: var(--mk, #6b7685); font-size: 14px; }
+        .mp-mk.sel .mp-drop { box-shadow: 0 0 0 1.5px #fff, 0 0 0 5px rgba(31,111,159,.6), 0 2px 6px rgba(0,0,0,.5); }
         /* Yoldaki personel: iğnenin çevresinden HAFİF yeşil halka (firmadaki mor nabızdan sakin: tek dalga, yavaş).
            Halka iğnenin başı ile aynı merkezde (60,26) ve iğnenin arkasında. */
         .mp-pulse { position: absolute; left: 43px; top: 9px; width: 34px; height: 34px; border-radius: 50%; pointer-events: none; }
@@ -104,6 +113,169 @@
             padding: 1px 6px; border-radius: 8px; background: rgba(255,255,255,.95);
             font-size: 11px; font-weight: 600; color: #1d2939; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             box-shadow: 0 1px 3px rgba(0,0,0,.3);
+        }
+
+
+        /* ---------- Kişi rengi (2026-11-26): iğne = kişinin renginde baş harfli yuvarlak ----------
+           Kutu 110×58; yuvarlağın ortası (55,20) = konum. Durum rozeti sağ altta; ad altında (uzak zumda gizli). */
+        .mp-dotmk { position: absolute; left: 45px; top: 4px; width: 40px; height: 40px; border-radius: 50%; box-sizing: border-box;
+            background: var(--pc); color: #fff; display: flex; align-items: center; justify-content: center;
+            border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45); transition: transform .15s ease; }
+        .mp-ic { font-size: 17px; line-height: 1; }
+        .mp-ic.flip { transform: scaleX(-1); }
+        .mp-mk.going .mp-ic { font-size: 16px; }
+        .mp-mk.sel .mp-dotmk { transform: scale(1.15); box-shadow: 0 0 0 4px rgba(255,255,255,.95), 0 0 0 7px var(--pc), 0 2px 8px rgba(0,0,0,.4); }
+        .mp-mk.dim { opacity: .4; }
+        .mp-mk.st-late .mp-dotmk { border-style: dashed; opacity: .7; }
+        .mp-mk.st-off .mp-dotmk, .mp-mk.st-none .mp-dotmk { opacity: .8; }
+        .mp-badge { position: absolute; right: -6px; bottom: -5px; width: 19px; height: 19px; border-radius: 50%;
+            font-size: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+        .mp-badge.site { color: #fff; background: #7c3aed; border: 2px solid #fff; }
+        .mp-mk .mp-lbl { top: 48px; max-width: 130px; font-size: 11.5px; padding: 0 7px; border-left: 4px solid var(--pc, transparent); }
+        .mp-zfar .mp-mk:not(.sel) .mp-lbl { display: none; }
+        /* Liste: kişinin renginde baş harf yuvarlağı, durum köşede */
+        .mp-ava { position: relative; flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-size: 13px;
+            display: inline-flex; align-items: center; justify-content: center; }
+        .mp-ava-st { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #fff; }
+        .mp-ava-st.st-active { background: var(--st-active); } .mp-ava-st.st-late { background: var(--st-late); }
+        .mp-ava-st.st-off { background: var(--st-off); } .mp-ava-st.st-none { background: var(--st-none); }
+        .mp-item.active { border-left-color: #1f6f9f; }
+        /* Varış çipi: gidilen firmada kişinin renginde "AK · ~9 dk" + aşağı uç */
+        .tk-dest { position: relative; width: 64px; height: 40px; }
+        .tk-dest span { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); white-space: nowrap;
+            background: var(--pc); color: #fff; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+            border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+        .tk-dest i { position: absolute; left: 50%; top: 22px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+            background: #fff; border: 3px solid var(--pc); box-sizing: border-box; }
+        .tk-dest.dim { opacity: .3; }
+        .tk-dest.sel span { font-size: 11.5px; }
+
+        /* ---------- Sade liste satırı (2026-11-26): simge · ad · durum çipi · saat · şu anki firma ---------- */
+        .mp-item { padding: 8px 10px; gap: 10px; border-left: 3px solid transparent; }
+        .mp-item.active { background: #f1f6fd; border-left: 3px solid var(--pc, #1f6f9f); padding-left: 10px; }
+        .mp-info { flex: 1; min-width: 0; }
+        .mp-item .mp-name { font-size: 12.5px; }
+        .mp-line { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+        .mp-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; border-radius: 10px; padding: 0 7px; line-height: 17px; }
+        .mp-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .mp-chip.c-way  { background: #e8f0fe; color: #1d4ed8; }
+        .mp-chip.c-site { background: #f1ebfe; color: #6d28d9; }
+        .mp-chip.c-idle { background: #e8f7ee; color: #15803d; }
+        .mp-chip.c-late { background: #fff3e6; color: #b45309; }
+        .mp-chip.c-off, .mp-chip.c-none { background: #f1f3f6; color: #667085; }
+        .mp-time { font-size: 10.5px; color: #98a2b3; }
+        .mp-item .mp-task { font-size: 11px; margin-top: 1px; }
+        .mp-chev { color: #c0c6cf; font-size: 11px; }
+        .mp-count { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #344054;
+            background: #f2f4f7; border-radius: 8px; padding: 3px 10px; white-space: nowrap; }
+        .mp-count .fa-circle { color: #16a34a; font-size: 8px; }
+        .mp-role .btn.active { background: #1f6f9f; border-color: #1f6f9f; color: #fff; }
+        /* Harita zemini soluk: kişi renkleri, rotalar ve duraklar öne çıksın (OpenStreetMap, filtreyle) */
+        #map .leaflet-tile-pane { filter: saturate(.25) brightness(1.06) contrast(.92); }
+
+        /* ---------- Seçili kişinin günü: haritada duraklar ---------- */
+        .ds-pin { position: relative; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-sizing: border-box;
+            display: flex; align-items: center; justify-content: center; border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+            background: #f59e0b; color: #fff; }
+        .ds-pin i { transform: rotate(45deg); font-size: 12px; }
+        .ds-pin b { position: absolute; top: -8px; left: 18px; transform: rotate(45deg); min-width: 16px; height: 16px; border-radius: 8px;
+            background: #fff; color: #1f2937; font-size: 10px; line-height: 16px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+        .ds-pin.s-done { background: #16a34a; } .ds-pin.s-site { background: #7c3aed; } .ds-pin.s-way { background: var(--pc); }
+        .ds-pin.s-late { background: #dc2626; } .ds-pin.s-wait { background: #f59e0b; }
+        .ds-pin.home { border-radius: 50%; transform: none; width: 28px; height: 28px; background: #fff; color: var(--pc); border: 3px solid var(--pc); }
+        .ds-pin.home i { transform: none; }
+        .ds-tip { background: #fff; border: 0; border-radius: 8px; padding: 2px 8px; font-size: 11px; color: #344054;
+            box-shadow: 0 2px 8px rgba(16,24,40,.18); white-space: nowrap; }
+        .ds-tip b { color: #111827; }
+        .ds-tip.s-done b { color: #15803d; } .ds-tip.s-late b { color: #b91c1c; } .ds-tip.s-site b { color: #6d28d9; }
+        .ds-off { color: #b45309; }
+
+        /* ---------- Alt şerit: seçili kişinin zaman çizelgesi ---------- */
+        .mp-daybar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1000; display: flex; align-items: center; gap: 16px;
+            background: #fff; border-radius: 14px; padding: 10px 40px 10px 14px; box-shadow: 0 8px 24px rgba(16,24,40,.18); }
+        .mp-daybar[hidden] { display: none; }
+        .mp-daybar .db-who { display: flex; align-items: center; gap: 10px; padding-right: 14px; border-right: 1px solid #eef0f3; min-width: 190px; }
+        .mp-ava.lg { flex: 0 0 42px; width: 42px; height: 42px; font-size: 18px; }
+        .db-name { font-weight: 700; font-size: 13.5px; color: #111827; white-space: nowrap; }
+        .db-job { font-size: 10.5px; color: #98a2b3; }
+        .db-addr { display: flex; gap: 5px; align-items: flex-start; font-size: 11px; line-height: 1.35; color: #475467; max-width: 260px; margin-top: 3px; }
+        .db-addr i { color: #98a2b3; margin-top: 2px; }
+        .db-addr b { display: block; font-weight: 600; }
+        .db-addr span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .db-addr.stale { color: #b54708; } .db-addr.stale i { color: #ea7a0c; }
+        .mp-addr { color: #475467; } .mp-addr i { color: #98a2b3; }
+        .ds-steps { flex: 1; display: flex; align-items: flex-start; overflow-x: auto; padding: 2px 0; min-width: 0; }
+        .ds-step { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 74px; cursor: pointer; }
+        .ds-step b { font-size: 12px; color: #111827; margin-top: 3px; }
+        .ds-step small { font-size: 10.5px; color: #667085; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ds-step em { font-style: normal; font-size: 10px; font-weight: 700; color: #98a2b3; }
+        .ds-step.s-done em { color: #15803d; } .ds-step.s-site em { color: #6d28d9; } .ds-step.s-way em { color: #1d4ed8; } .ds-step.s-late em { color: #b91c1c; } .ds-step.s-wait em { color: #b45309; }
+        .ds-ic { position: relative; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 12px; background: #f59e0b; }
+        .ds-ic b { position: absolute; right: -6px; top: -5px; min-width: 15px; height: 15px; border-radius: 8px; background: #fff; color: #1f2937;
+            font-size: 9.5px; line-height: 15px; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+        .ds-step.home .ds-ic { background: #fff; color: var(--pc); border: 2.5px solid var(--pc); box-sizing: border-box; }
+        .ds-step.s-done .ds-ic { background: #16a34a; } .ds-step.s-site .ds-ic { background: #7c3aed; } .ds-step.s-way .ds-ic { background: var(--pc); }
+        .ds-step.s-late .ds-ic { background: #dc2626; }
+        .ds-link { flex: 1 0 22px; height: 0; margin-top: 14px; border-top: 2px dashed #d0d5dd; }
+        .ds-link.on { border-top: 3px solid var(--pc); }
+        .ds-empty { font-size: 12px; color: #98a2b3; padding: 6px 12px; }
+        .db-ring { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 50%;
+            background: conic-gradient(#16a34a calc(var(--pct) * 1%), #eef0f3 0); display: flex; align-items: center; justify-content: center; }
+        .db-ring > div { width: 50px; height: 50px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .db-ring b { font-size: 14px; color: #111827; line-height: 1; } .db-ring small { font-size: 8.5px; color: #667085; }
+        .db-close { position: absolute; top: 4px; right: 8px; border: 0; background: transparent; font-size: 22px; color: #98a2b3; line-height: 1; }
+        .db-close:hover { color: #344054; }
+        @media (max-width: 767px) {
+            .mp-daybar { left: 6px; right: 6px; bottom: 6px; flex-wrap: wrap; gap: 8px; padding: 8px 34px 8px 10px; }
+            .mp-daybar .db-who { border-right: 0; min-width: 0; }
+            .db-ring { display: none; }
+            .ds-steps { flex-basis: 100%; }
+        }
+
+
+        /* ---------- Araç çubuğu (2026-11-26): tek satır, hap (segmented) düğmeler, sağda sayaç / tarih ---------- */
+        .mp-toolbar { gap: 10px !important; padding: 8px 12px !important; background: #fff; border-bottom: 1px solid #eef0f3 !important; align-items: center; }
+        .tb-seg { display: inline-flex; align-items: center; background: #f2f4f7; border-radius: 10px; padding: 3px; gap: 2px; }
+        .tb-seg .btn { border: 0 !important; background: transparent !important; color: #475467 !important; border-radius: 8px !important;
+            height: 28px; padding: 0 12px !important; font-size: 12.5px !important; font-weight: 600; box-shadow: none !important; line-height: 28px; white-space: nowrap; }
+        .tb-seg .btn i { font-size: 11px; margin-right: 3px; }
+        .tb-seg .btn:hover { color: #1f2937 !important; }
+        .tb-seg .btn.btn-primary, .tb-seg .btn.active { background: #fff !important; color: #1f4e79 !important; box-shadow: 0 1px 3px rgba(16,24,40,.14) !important; }
+        .tb-sep { width: 1px; height: 22px; background: #e4e7ec; }
+        .tb-spacer { flex: 1; }
+        .tb-icon { height: 34px; min-width: 34px; padding: 0 9px; border-radius: 9px; border: 1px solid #e4e7ec; background: #fff; color: #475467;
+            display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12.5px; }
+        .tb-icon:hover { background: #f8fafc; color: #1f2937; }
+        .tb-toggle { height: 34px; padding: 0 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+        .mp-firms-toggle { border: 1px solid #ddd6fe !important; color: #6d28d9 !important; background: #faf5ff !important; }
+        .mp-firms-toggle[aria-pressed="true"] { background: #7c3aed !important; border-color: #7c3aed !important; color: #fff !important; }
+        .fm-search input { height: 34px !important; border-radius: 9px !important; width: 230px; }
+        .tb-route { display: inline-flex; align-items: center; gap: 6px; }
+        .tb-route[hidden] { display: none; }
+        .tb-route input { height: 34px !important; border-radius: 9px !important; width: 150px; }
+        .mp-count { height: 34px; box-sizing: border-box; }
+        .mp-today { display: inline-flex !important; align-items: center; gap: 6px; color: #667085; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+            background: transparent !important; padding: 0 2px !important; }
+        .mp-today i { color: #98a2b3; }
+        .mp-today[hidden] { display: none !important; }
+        .mp-side-toggle { display: none; }
+        @media (max-width: 1099px) { .mp-side-toggle { display: inline-flex; } }
+        /* Liste başında ekip süzgeci: tam genişlik */
+        .mp-side-head .mp-role { display: flex; margin-top: 8px; }
+        .mp-side-head .mp-role .btn { flex: 1; padding: 0 6px !important; }
+        /* Haritanın sağ üstünde bilgi kutusu */
+        .mp-mapinfo { position: absolute; top: 10px; right: 10px; z-index: 900; display: flex; flex-direction: column; gap: 4px; max-width: 280px;
+            background: rgba(255,255,255,.96); border-radius: 10px; padding: 7px 11px; box-shadow: 0 2px 10px rgba(16,24,40,.15); font-size: 11.5px; color: #475467; }
+        .mp-mapinfo[hidden] { display: none; }
+        .mp-mapinfo #planControls { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+        .mp-mapinfo #planControls[hidden] { display: none; }
+        .mp-mapinfo .fm-legend { margin: 0; font-size: 11.5px; }
+        .mp-mapinfo .mp-summary { margin: 0; font-size: 11.5px; color: #667085; }
+        .mp-mapinfo .mp-summary:empty { display: none; }
+        @media (max-width: 767px) {
+            .tb-sep, .mp-count, .mp-today { display: none !important; }
+            .mp-mapinfo { top: auto; bottom: 8px; right: 8px; max-width: 70%; }
         }
 
         /* ---------- Planlama ---------- */
@@ -143,6 +315,28 @@
             padding: 0 5px; border-radius: 6px; background: rgba(255,255,255,.92); font-size: 10.5px; color: #344054;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0,0,0,.25);
         }
+        /* Firma görünümü + arama */
+        .fm-tools { display: inline-flex; align-items: center; gap: 6px; }
+        .fm-tools[hidden] { display: none; }
+        .fm-view .btn.active { background: #1f6f9f; border-color: #1f6f9f; color: #fff; }
+        .fm-search { position: relative; display: inline-flex; align-items: center; }
+        .fm-search > i { position: absolute; left: 8px; color: #98a2b3; font-size: 12px; pointer-events: none; }
+        .fm-search input { width: 230px; padding-left: 26px; }
+        .fm-results { position: absolute; top: 100%; left: 0; z-index: 1500; width: 340px; max-height: 360px; overflow-y: auto; margin-top: 2px;
+            background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; box-shadow: 0 8px 20px rgba(16,24,40,.18); }
+        .fm-results[hidden] { display: none; }
+        .fm-res { display: block; padding: 6px 10px; border-bottom: 1px solid #f1f3f5; cursor: pointer; font-size: 12.5px; line-height: 1.3; }
+        .fm-res:hover, .fm-res.on { background: #eef6fb; }
+        .fm-res small { display: block; color: #667085; font-size: 11px; }
+        .fm-res .fm-dot { margin-right: 5px; }
+        .fm-res-empty { padding: 8px 10px; font-size: 12px; color: #98a2b3; }
+        /* Uzak zumda görevsiz firmaların adı gizli (etiket kalabalığı olmasın); görevli / firmadaki firmanın adı hep görünür */
+        .fm-far .fm-NONE:not(.sel) .fm-lbl { display: none; }
+        /* Tümü: gruplar (sayılı yuvarlak) */
+        .fm-cluster { width: 40px; height: 40px; border-radius: 50%; background: rgba(71,84,103,.88); color: #fff; font-weight: 700; font-size: 12.5px;
+            display: flex; align-items: center; justify-content: center; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 1px 5px rgba(0,0,0,.4); }
+        .fm-cluster.md { width: 46px; height: 46px; font-size: 13px; }
+        .fm-cluster.lg { width: 54px; height: 54px; font-size: 14px; }
         .fm-dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: middle; }
         .fm-legend { font-size: 12px; color: #475467; margin-left: 8px; white-space: nowrap; }
 
@@ -212,6 +406,26 @@
         .fp-name { font-weight: 700; font-size: 14px; padding-right: 14px; }
         .fp-meta { font-size: 12px; color: #667085; margin-bottom: 6px; }
         .fp-meta .fp-onsite { color: #5b2bb5; font-weight: 600; }
+        /* Görev satırları (pencere + üzerine gelince ipucu): saat · personel · durum, altında görev adı */
+        .fp-tasks { max-height: 210px; overflow-y: auto; margin-bottom: 6px; }
+        .fp-task { display: grid; grid-template-columns: auto 1fr auto; gap: 0 8px; align-items: baseline; font-size: 12px;
+                   padding: 4px 6px; border-radius: 6px; background: #f6f9fb; margin-bottom: 3px; border-left: 3px solid #3b82f6; }
+        .fp-task.st-NEW { border-left-color: #98a2b3; }
+        .fp-task.st-ON_THE_WAY { border-left-color: #ea7a0c; }
+        .fp-task.st-ON_SITE { border-left-color: #7c3aed; }
+        .fp-t-time { font-weight: 700; color: #1f2937; white-space: nowrap; }
+        .fp-t-time .fa-exclamation-circle { color: #d92d20; }
+        .fp-t-who { color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fp-t-who.none { color: #b54708; font-style: italic; }
+        .fp-t-st { font-size: 10.5px; color: #475467; white-space: nowrap; }
+        .fp-t-title { grid-column: 1 / -1; font-size: 11px; color: #667085; }
+        .fp-later, .fp-assign { margin: 4px 0 6px; font-size: 12px; }
+        .fp-later summary, .fp-assign summary { cursor: pointer; color: #1f6f9f; font-weight: 600; margin-bottom: 4px; }
+        .fm-tip { padding: 6px 8px; border-radius: 8px; min-width: 240px; max-width: 320px; white-space: normal; }
+        .fm-tip-name { font-weight: 700; font-size: 12.5px; margin-bottom: 3px; }
+        .fm-tip-cap { font-size: 10.5px; text-transform: uppercase; color: #667085; letter-spacing: .3px; margin: 2px 0; }
+        .fm-tip-more { font-size: 11px; color: #667085; }
+        .fm-tip .fp-t-who, .fm-popup .fp-t-who { white-space: normal; }
         .fp-title { width: 100%; margin-bottom: 6px; }
         /* Penceredeki saat aralığı: "Firmada (bugün) [10:00] – [12:00]" */
         .fp-time { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: #475467; }
@@ -262,8 +476,13 @@
             .fm-panel.open { transform: none; }
             .fm-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #ccd3db; margin: 8px auto 0; }
             .mp-summary { display: none; }
+            .mp-today { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:6px;
+                        background:#eef3f8; color:#1f4e79; font-weight:600; font-size:13px; white-space:nowrap; }
             /* Araç çubuğu tek satırda kalsın: renk açıklaması ve "Hepsini göster" yazısı gizli (simge kalır) */
             #planControls { display: none !important; }
+            .fm-search input { width: 150px; }
+            .fm-results { width: 92vw; max-width: 340px; }
+            .fm-view .btn { padding: 4px 7px; }
             #btnFitAll span { display: none; }
         }
     </style>
@@ -281,34 +500,59 @@
 
     <!-- Sağ: araç çubuğu + harita -->
     <main class="mp-main">
+        <!-- Araç çubuğu (2026-11-26): solda görünüm (Canlı / Geçmiş rota) ve Firmalar katmanı, sağda sayaç · tarih · sığdır.
+             Ekip süzgeci soldaki listenin başında; firma renk açıklaması ve özet haritanın sağ üstünde. -->
         <div class="mp-toolbar">
-            <!-- Personel listesini aç / kapat (tablet ve dar ekranda başlangıçta kapalı, harita geniş kalsın) -->
-            <button type="button" class="btn btn-sm btn-default mp-side-toggle" id="btnToggleSide" title="Personel listesi">
+            <!-- Personel listesini aç / kapa: yalnız dar ekranda (geniş ekranda liste hep açık) -->
+            <button type="button" class="tb-icon mp-side-toggle" id="btnToggleSide" title="Personel listesi">
                 <i class="fas fa-users"></i> <span class="mp-side-count" id="sideCount"></span>
             </button>
-            <div class="btn-group btn-group-sm" role="group">
+            <div class="tb-seg" role="group">
                 <button type="button" class="btn btn-primary" id="btnModeLive"><i class="fas fa-broadcast-tower"></i> <span data-tr="MODE_LIVE">Canlı</span></button>
                 <button type="button" class="btn btn-outline-primary" id="btnModeRoute"><i class="fas fa-history"></i> <span data-tr="MODE_ROUTE">Geçmiş rota</span></button>
             </div>
+            <span class="tb-sep"></span>
             <!-- Tek harita: firmalar canlı haritanın üstünde aç / kapa katman (açıkken firmaya dokun → görev ata) -->
-            <button type="button" class="btn btn-sm mp-firms-toggle" id="btnFirms" aria-pressed="true">
+            <button type="button" class="tb-toggle mp-firms-toggle" id="btnFirms" aria-pressed="true">
                 <i class="fas fa-building"></i> <span data-tr="BTN_FIRMS">Firmalar</span>
             </button>
+            <!-- Firma görünümü + arama (firmalar açıkken; telefonda da görünür) -->
+            <span id="firmTools" class="fm-tools" hidden>
+                <span class="tb-seg fm-view" role="group" id="firmView">
+                    <button type="button" class="btn" data-view="today" data-trti="VIEW_TODAY_TIP"><span data-tr="VIEW_TODAY">Bugün</span></button>
+                    <button type="button" class="btn" data-view="open" data-trti="VIEW_OPEN_TIP"><span data-tr="VIEW_OPEN">Açık görevler</span></button>
+                    <button type="button" class="btn" data-view="all" data-trti="VIEW_ALL_TIP"><span data-tr="VIEW_ALL">Tümü</span></button>
+                </span>
+                <span class="fm-search">
+                    <i class="fas fa-search"></i>
+                    <input type="search" id="firmSearch" class="form-control form-control-sm" autocomplete="off" data-trph="PH_FIRM_SEARCH">
+                    <span class="fm-results" id="firmResults" hidden></span>
+                </span>
+            </span>
+            <span id="routeControls" class="tb-route" hidden>
+                <label for="routeDate" class="sr-only" data-tr="ROUTE_DATE"></label>
+                <input type="date" id="routeDate" class="form-control form-control-sm">
+                <button type="button" class="btn btn-sm btn-primary" id="btnShowRoute"><i class="fas fa-search-location"></i> <span data-tr="BTN_SHOW_ROUTE">Rotayı göster</span></button>
+            </span>
+            <span class="tb-spacer"></span>
+            <!-- "9 kişi sahada · 6 çevrimiçi" · kısa tarih · hepsini göster -->
+            <span class="mp-count" id="mpCount"></span>
+            <span class="mp-today" id="mpToday" title=""><i class="far fa-calendar"></i> <span></span></span>
+            <button type="button" class="tb-icon" id="btnFitAll" data-trti="BTN_FIT_ALL"><i class="fas fa-expand"></i></button>
+        </div>
+        <div class="mp-stage">
+        <div id="map"></div>
+        <!-- Sağ üst: firma renk açıklaması (Firmalar açıkken) + özet ("1 müsait · 0 görevde · 15 / 76 firma", geçmiş rota özeti) -->
+        <div class="mp-mapinfo" id="mapInfo" hidden>
             <span id="planControls" hidden>
                 <span class="fm-legend"><span class="fm-dot fm-NONE"></span> <span data-tr="FIRM_NONE"></span></span>
                 <span class="fm-legend"><span class="fm-dot fm-WAITING"></span> <span data-tr="FIRM_WAITING"></span></span>
                 <span class="fm-legend"><span class="fm-dot fm-ON_SITE"></span> <span data-tr="FIRM_ON_SITE"></span></span>
             </span>
-            <span id="routeControls" hidden>
-                <label for="routeDate" class="sr-only" data-tr="ROUTE_DATE"></label>
-                <input type="date" id="routeDate" class="form-control form-control-sm">
-                <button type="button" class="btn btn-sm btn-primary" id="btnShowRoute"><i class="fas fa-search-location"></i> <span data-tr="BTN_SHOW_ROUTE">Rotayı göster</span></button>
-            </span>
-            <button type="button" class="btn btn-sm btn-default" id="btnFitAll"><i class="fas fa-expand"></i> <span data-tr="BTN_FIT_ALL">Hepsini göster</span></button>
             <span class="mp-summary" id="mpSummary"></span>
         </div>
-        <div class="mp-stage">
-        <div id="map"></div>
+        <!-- Seçili kişinin bugünü: zaman çizelgesi (Başlangıç → durak 1 → …) + tamamlanan halkası -->
+        <section class="mp-daybar" id="dayBar" hidden></section>
         <!-- Planlama: firma ayrıntı paneli. Masaüstü / tablet: haritanın üstünde SAĞDAN kayar; telefon: ALTTAN açılır.
              Hızlı atama için önce firmanın üstünde küçük pencere (popup) açılır; bu panel "Ayrıntılar" ile gelir. -->
         <section class="fm-panel" id="planPanel" aria-hidden="true">
@@ -352,17 +596,28 @@
         <div class="mp-side-head">
             <h3><i class="fas fa-users"></i> <span data-tr="LIST_TITLE">Saha personeli</span></h3>
             <input type="text" id="mpSearch" class="form-control form-control-sm" data-trph="PH_SEARCH" placeholder="" autocomplete="off">
+            <!-- Ekip süzgeci: liste, iğneler ve sayaç birlikte -->
+            <div class="tb-seg mp-role" role="group" id="roleFilter">
+                <button type="button" class="btn active" data-role="all"><span data-tr="ROLE_ALL">Tümü</span></button>
+                <button type="button" class="btn" data-role="hekim"><i class="fas fa-user-md"></i> <span data-tr="ROLE_HEKIM">Hekim</span></button>
+                <button type="button" class="btn" data-role="uzman"><i class="fas fa-hard-hat"></i> <span data-tr="ROLE_UZMAN">Uzman</span></button>
+            </div>
         </div>
         <div class="mp-list" id="mpList"></div>
         <!-- Renk açıklaması: iki sütun, küçük -->
         <div class="mp-foot">
             <div class="mp-legend">
+                <span class="mp-legend-wide"><span data-tr="COLOR_LEGEND">Renk = kişi (iğne, rota, varış aynı renk)</span></span>
+                <span class="mp-legend-wide"><i class="fas fa-user-md"></i> <span data-tr="ICON_HEKIM">hekim</span>
+                    · <i class="fas fa-hard-hat"></i> <span data-tr="ICON_UZMAN">uzman</span>
+                    · <i class="fas fa-car-side"></i> <span data-tr="ARROW_LEGEND">yolda</span>
+                    · <i class="fas fa-flag-checkered"></i> <span data-tr="DEST_LEGEND">varış</span></span>
                 <span><span class="mp-dot st-active"></span> <span data-tr="STATE_ACTIVE"></span></span>
                 <span><span class="mp-dot st-late"></span> <span data-tr="STATE_LATE"></span></span>
                 <span><span class="mp-dot st-off"></span> <span data-tr="STATE_OFF"></span></span>
                 <span><span class="mp-dot st-none"></span> <span data-tr="STATE_NONE"></span></span>
-                <span class="mp-legend-wide"><span class="mp-dash"></span> <span data-tr="TRAIL_LEGEND"></span></span>
-                <span class="mp-legend-wide"><span class="mp-arrow"></span>➤ <span data-tr="ARROW_LEGEND"></span></span>
+                <span class="mp-legend-wide"><i class="fas fa-building" style="font-size:9px;color:#7c3aed"></i> <span data-tr="SITE_LEGEND">firmada</span></span>
+                <span class="mp-legend-wide"><span data-tr="SELECT_LEGEND">Kişiye tıkla: yalnız onun rotası öne çıkar</span></span>
             </div>
             <div class="mp-refresh"><span data-tr="LAST_REFRESH"></span>: <span id="mpLastRefresh">–</span> · <span data-tr="AUTO_REFRESH"></span></div>
         </div>
@@ -384,8 +639,10 @@
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <!-- Rota çizgisindeki yön okları -->
 <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
-<script src="js/harita-1.0.0.js?v=1.12.1"></script>
+<script src="../common/sht-colors.js?v=1.1.0"></script>
+<script src="js/harita-1.0.0.js?v=1.23.0"></script>
 </body>
 </html>

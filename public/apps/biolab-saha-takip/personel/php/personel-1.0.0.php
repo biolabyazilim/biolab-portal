@@ -201,7 +201,10 @@ switch ($query) {
 
             // --- Sunucu tarafı kontrol (tarayıcıdaki doğrulama atlanabilir) ---
             $error = null;
-            if ($personelId > 0 && ($personel === null || $personel->isDeleted())) {
+            if ($personelId <= 0) {
+                // Yeni personel buradan eklenmez: KATİP personelinden hesap açılır (core/Sht/StaffAccount)
+                $error = $lang["ERR_NEW_FROM_KATIP"];
+            } elseif ($personel === null || $personel->isDeleted()) {
                 $error = $lang["ERR_NOT_FOUND"];
             } elseif ($user === null) {
                 $error = $lang["ERR_USER_ID"];

@@ -145,7 +145,7 @@ final class ExcelImport
             $this->suppliers[$this->key($s->getSupplierName())] = $s;
         }
         foreach ($this->em->getRepository(Test::class)->findBy(['company' => $cid]) as $t) {
-            $this->tests[$t->getTestCode()] = $t;
+            if ($t->hasTestCode()) { $this->tests[$t->getTestCode()] = $t; }   // kodsuz test Excel'le eşleşmez
         }
         foreach ($this->em->getRepository(MaterialCategory::class)->findAll() as $c) {
             $this->categories[$c->getCategoryCode()] = $c;

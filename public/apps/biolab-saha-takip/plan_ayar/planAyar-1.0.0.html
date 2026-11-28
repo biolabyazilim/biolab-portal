@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Planlama ayarları</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .pa-intro { font-size: 12.5px; color: #475467; margin-bottom: 12px; }
+        .pa-last { font-size: 12px; color: #667085; }
+        .pa-group .card-body { padding-top: 10px; }
+        .pa-field { margin-bottom: 12px; }
+        .pa-field label { font-size: 12px; font-weight: 600; margin-bottom: 3px; display: block; }
+        .pa-field .pa-help { font-size: 11.5px; color: #667085; margin-top: 3px; line-height: 1.35; }
+        .pa-field .pa-def { font-size: 11px; color: #98a2b3; }
+        .pa-field.pa-changed .form-control, .pa-field.pa-changed .pa-chips { border-color: #f79009; box-shadow: 0 0 0 2px #fef0c7; }
+        .pa-field.pa-changed .pa-def::after { content: attr(data-changed); margin-left: 6px; color: #b54708; font-weight: 600; }
+        .pa-field .pa-err { font-size: 11.5px; color: #b42318; margin-top: 3px; }
+        .pa-field.pa-has-err .form-control, .pa-field.pa-has-err .pa-chips { border-color: #f04438; }
+        .pa-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid #d0d5dd; border-radius: 8px; }
+        .pa-chips label { margin: 0; font-weight: 500; cursor: pointer; }
+        .pa-wide { grid-column: 1 / -1; }
+        .pa-chips input { display: none; }
+        .pa-chips span { display: inline-block; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 6px; font-size: 12px; color: #475467; background: #f2f4f7; }
+        .pa-chips input:checked + span { background: #00564f; color: #fff; }
+        .pa-law th, .pa-law td { font-size: 12.5px; vertical-align: middle !important; }
+        .pa-law input { width: 80px; display: inline-block; }
+        .pa-preview dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; margin: 10px 0 0; }
+        .pa-preview dt { font-weight: 500; color: #475467; }
+        .pa-preview dd { margin: 0; font-weight: 600; color: #101828; }
+        .pa-preview .pa-short { color: #b42318; }
+        .pa-samples { font-size: 12px; margin-top: 12px; }
+        .pa-samples td, .pa-samples th { padding: 3px 6px !important; }
+        .pa-unit { font-size: 12px; }
+        @media (max-width: 991px){ .pa-col-side{ margin-top: 16px; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="row">
+
+            <!-- Sol: ayar grupları (JS tanımlardan çizer) -->
+            <div class="col-lg-8">
+                <div class="pa-intro" data-tr="INTRO"></div>
+                <form id="editFormAyar" method="post" action="javascript:" autocomplete="off" novalidate>
+                    <div id="groups"></div>
+                </form>
+                <div class="card">
+                    <div class="card-footer d-flex align-items-center">
+                        <span class="pa-last mr-auto" id="lastChange"></span>
+                        <button type="button" class="btn btn-sm btn-default" id="btnDefaults"><i class="fas fa-undo"></i> <span data-tr="BTN_DEFAULTS"></span></button>
+                        <button type="button" class="btn btn-sm btn-primary ml-2" id="btnSave"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ: kaydetmeden deneme -->
+            <div class="col-lg-4 pa-col-side">
+                <div class="card pa-preview">
+                    <div class="card-header"><h3 class="card-title" data-tr="P_TITLE"></h3></div>
+                    <div class="card-body">
+                        <div class="pa-intro mb-2" data-tr="P_INTRO"></div>
+                        <div class="row">
+                            <div class="col-6 pa-field">
+                                <label for="P_ROLE" data-tr="P_ROLE"></label>
+                                <select id="P_ROLE" class="form-control form-control-sm">
+                                    <option value="UZMAN" data-tr="LAW_UZMAN"></option>
+                                    <option value="HEKIM" data-tr="LAW_HEKIM"></option>
+                                </select>
+                            </div>
+                            <div class="col-6 pa-field">
+                                <label for="P_HAZARD" data-tr="P_HAZARD"></label>
+                                <select id="P_HAZARD" class="form-control form-control-sm">
+                                    <option value="AZ" data-tr="LAW_AZ"></option>
+                                    <option value="T" data-tr="LAW_T" selected></option>
+                                    <option value="CT" data-tr="LAW_CT"></option>
+                                </select>
+                            </div>
+                            <div class="col-6 pa-field">
+                                <label for="P_STAFF" data-tr="P_STAFF"></label>
+                                <input type="number" id="P_STAFF" class="form-control form-control-sm" min="0" value="10">
+                            </div>
+                            <div class="col-6 pa-field">
+                                <label for="P_MONTHLY" data-tr="P_MONTHLY"></label>
+                                <input type="number" id="P_MONTHLY" class="form-control form-control-sm" min="0">
+                            </div>
+                        </div>
+                        <div id="previewResult"></div>
+                        <div class="pa-samples">
+                            <strong data-tr="P_SAMPLES"></strong>
+                            <table class="table table-sm mb-0" id="samples"></table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planAyar-1.0.0.js?v=1.0.1"></script>
+</body>
+</html>

@@ -102,9 +102,12 @@ final class HbReportPdf
                  . '<td>' . $e($unit) . '</td><td class="tref">' . $ref . '</td>'
                  . '<td class="tnote">' . $note . '</td></tr>';
         };
+        // Cihaz HbF vermediyse değer sütununda "SAPTANMADI" yazar; not gerekmez. "< 0.8" gibi farklıysa ham değer notta.
         $hbfNote = ($r['hbfDevice'] !== null && trim((string) $r['hbfDevice']) !== '' && trim((string) $r['hbfDevice']) !== (string) $r['hbf'])
-            ? 'cihaz: ' . $e($r['hbfDevice']) : (($r['hbfDevice'] === null || trim((string) $r['hbfDevice']) === '') ? 'cihaz: tespit edilmedi' : '');
-        $hbaNote = !empty($r['hbaManual']) ? 'uzman değerlendirmesi (A0 %' . $e($r['a0']) . ')' : '';
+            ? 'cihaz: ' . $e($r['hbfDevice']) : '';
+        // HbA: varyant yüzdesi düşüldüyse ya da uzman düzelttiyse notta belirtilir
+        $hbaNote = !empty($r['hbaManual']) ? 'uzman değerlendirmesi'
+                 : (!empty($r['hbaVariantPct']) ? 'varyant fraksiyonu (%' . $e($r['hbaVariantPct']) . ') düşüldü' : '');
         $flags = $d['flags'] ?? [];
         $results = $row('HbA', $r['hba'], '%', $e($d['refs']['hba'] ?? '—'), $flags['hba'] ?? null, $hbaNote)
                  . $row('HbA<sub>2</sub>', $r['hba2'], '%', $e($d['refs']['hba2'] ?? '—'), $flags['hba2'] ?? null)

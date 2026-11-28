@@ -30,6 +30,7 @@ $.DLNFrame = {
         mode: 'edit',         // edit = onay/düzeltme formu, view = onaylı rapor
         ev: null,             // son değerlendirme
         picked: {},           // uzmanın elle seçtiği bloklar (AGE_BLOCK / NOTE_BLOCK / V_BLOCK)
+        peakMarks: {},        // uzmanın pik değerlendirmesi: pik no → I (bağımsız) / A (artefakt, türev)
         commentDirty: false,  // yorum elle değiştirildi mi
         lastDraft: '',
         evalTimer: null,
@@ -66,6 +67,14 @@ $.DLNFrame = {
         });
         $('#btnPdf').on('click', $t.openPdf);
 
+        // Pik değerlendirmesi değişince V kodu ve HbA yeniden hesaplanır; blok seçimleri yeniden öneriden gelir
+        $('#rrPeaks').on('change', '.rr-peak-mark', function () {
+            const no = String($(this).data('no'));
+            if ($(this).val()) { $d.peakMarks[no] = $(this).val(); } else { delete $d.peakMarks[no]; }
+            delete $d.picked.AGE_BLOCK; delete $d.picked.NOTE_BLOCK; delete $d.picked.V_BLOCK;
+            $t.evaluate();
+        });
+
         // HbA girişi ve blok seçimleri: değerlendirme yeniden istenir (arka arkaya yazımlar birleştirilir)
         $('#rrResult').on('input', '#HBA', function () { $t.scheduleEvaluate(); });
         $('#rrResult').on('change', '#HBS_HBD', function () {
@@ -73,6 +82,8 @@ $.DLNFrame = {
         });
         $('.rr-block-select').on('change', function () {
             $d.picked[this.id] = true;
+            // Varyant bloğu değişince yaş bloğu / ek not yeniden öneriden gelir (ana yorum varyantken bunlar kapalıydı)
+            if (this.id === 'V_BLOCK') { delete $d.picked.AGE_BLOCK; delete $d.picked.NOTE_BLOCK; }
             $t.evaluate();
         });
         $('#COMMENT').on('input', $t.updateEditedState);
@@ -182,9 +193,9 @@ $.DLNFrame = {
         $d.preset = {
             hba: cur.hbaManual ? cur.hba : null,
             hbsHbd: cur.hbsHbd,
-            age:  blocks.filter(function (c) { return /^[ABC]\d$/.test(c); })[0] || '',
-            note: blocks.filter(function (c) { return /N$/.test(c); })[0] || 'NONE',
-            v:    blocks.filter(function (c) { return /^V\d$/.test(c); })[0] || 'NONE',
+            age:  blocks.filter(function (c) { return /^[ABC]\d[ABC]?$/.test(c); })[0] || '',
+            note: blocks.filter(function (c) { return /^[ABC]\dN$/.test(c); })[0] || 'NONE',
+            v:    blocks.filter(function (c) { return /^V(\d+|T1|N)$/.test(c); })[0] || 'NONE',
             comment: cur.comment,
             expertNote: cur.expertNote
         };
@@ -238,6 +249,7 @@ $.DLNFrame = {
         const $d = $t.data;
         $d.runId = id || 0;
         if (!keepPreset) { $d.preset = null; }
+        $d.peakMarks = {};
         $('#rrRuns .rr-run').removeClass('is-selected').filter('[data-id="' + $d.runId + '"]').addClass('is-selected');
 
         const run = $t.selectedRun();
@@ -262,6 +274,12 @@ $.DLNFrame = {
         $t.evaluate();
     },
 
+    // Form alanı: "3:I,5:A"
+    peakMarksText: function () {
+        const m = $.DLNFrame.data.peakMarks;
+        return Object.keys(m).map(function (k) { return k + ':' + m[k]; }).join(',');
+    },
+
     selectedRun: function () {
         const $d = $.DLNFrame.data;
         return (($d.review && $d.review.runs) || []).filter(function (r) { return r.deviceResultId === $d.runId; })[0] || null;
@@ -275,15 +293,29 @@ $.DLNFrame = {
             return;
         }
         const esc = function (v) { return $('<span>').text(v == null ? '' : v).html(); };
-        let html = '<thead><tr><th>Pik</th><th class="text-right">RT</th><th class="text-right">Alan</th><th class="text-right">%</th></tr></thead><tbody>';
+        // Onay/düzeltmede anormal pikler için uzman değerlendirmesi (algoritma: bağımsız pik sayısını uzman belirler)
+        const $d = $.DLNFrame.data;
+        const markable = $d.mode === 'edit' && run.peaks.some(function (p) { return p.abnormal; });
+        let html = '<thead><tr><th>Pik</th><th class="text-right">RT</th><th class="text-right">Alan</th><th class="text-right">%</th>' +
+                   (markable ? '<th>Değerlendirme</th>' : '') + '</tr></thead><tbody>';
         run.peaks.forEach(function (p) {
+            let mark = '';
+            if (markable) {
+                const cur = $d.peakMarks[String(p.no)] || '';
+                mark = '<td>' + (p.abnormal
+                    ? '<select class="form-control form-control-sm rr-peak-mark" data-no="' + p.no + '" title="Varyant seçiminde bu pik">' +
+                      '<option value=""' + (cur === '' ? ' selected' : '') + '>Otomatik (' + (parseFloat(String(p.areaPct).replace(',', '.')) >= 3 ? 'bağımsız' : 'şüpheli') + ')</option>' +
+                      '<option value="I"' + (cur === 'I' ? ' selected' : '') + '>Bağımsız anormal fraksiyon</option>' +
+                      '<option value="A"' + (cur === 'A' ? ' selected' : '') + '>Artefakt / aynı varyantın türevi</option></select>'
+                    : '') + '</td>';
+            }
             html += '<tr class="' + (p.abnormal ? 'is-abnormal' : '') + '"><td>' + esc(p.name) + '</td>' +
                     '<td class="text-right rr-mono">' + esc(p.rt) + '</td>' +
                     '<td class="text-right rr-mono">' + esc(p.area) + '</td>' +
-                    '<td class="text-right rr-mono">' + esc(p.areaPct) + '</td></tr>';
+                    '<td class="text-right rr-mono">' + esc(p.areaPct) + '</td>' + mark + '</tr>';
         });
         html += '</tbody>';
-        if (run.totalArea) { html += '<tfoot><tr><td class="rr-sub" colspan="2">Toplam alan</td><td class="text-right rr-mono rr-sub">' + run.totalArea + '</td><td></td></tr></tfoot>'; }
+        if (run.totalArea) { html += '<tfoot><tr><td class="rr-sub" colspan="2">Toplam alan</td><td class="text-right rr-mono rr-sub">' + run.totalArea + '</td><td></td>' + (markable ? '<td></td>' : '') + '</tr></tfoot>'; }
         $peaks.html(html);
     },
 
@@ -359,7 +391,8 @@ $.DLNFrame = {
                     NOTE_BLOCK: $('#NOTE_BLOCK').val() || 'NONE',
                     V_BLOCK: $('#V_BLOCK').val() || 'NONE',
                     COMMENT: $('#COMMENT').val(),
-                    EXPERT_NOTE: $('#EXPERT_NOTE').val()
+                    EXPERT_NOTE: $('#EXPERT_NOTE').val(),
+                    PEAK_MARKS: $t.peakMarksText()
                 },
                 success: function (result) {
                     if (result && result['resCode'] === 0) { show(result['resObject']); }
@@ -434,7 +467,8 @@ $.DLNFrame = {
                 HBA: $('#HBA').length ? $('#HBA').val() : (preset && preset.hba != null ? preset.hba : ''),
                 AGE_BLOCK:  pickedVal('AGE_BLOCK', preset && preset.age),
                 NOTE_BLOCK: pickedVal('NOTE_BLOCK', preset && preset.note),
-                V_BLOCK:    pickedVal('V_BLOCK', preset && preset.v)
+                V_BLOCK:    pickedVal('V_BLOCK', preset && preset.v),
+                PEAK_MARKS: $t.peakMarksText()
             },
             success: function (result) {
                 if (runId !== $d.runId) { return; }
@@ -481,17 +515,20 @@ $.DLNFrame = {
         const prevOther = $('#HBS_HBD_OTHER').val();
 
         let hbaCell;
+        const formula = ev.fMissing ? (ev.hbaVariantPct > 0 ? '= 100 − (HbA2 + varyant %' + fmt(ev.hbaVariantPct) + ') · HbF saptanmadı' : '= 100 − HbA2 (HbF saptanmadı)')
+                                    : (ev.hbaVariantPct > 0 ? '= 100 − (HbA2 + HbF + varyant %' + fmt(ev.hbaVariantPct) + ')' : '= 100 − (HbA2 + HbF)');
         if (ev.hbaDraft) {
+            // Varyant / tanımlanamayan pik var: hesaplanan HbA uzman tarafından kontrol edilir, gerekirse düzeltilir (boş = hesaplanan)
             const preset = $d.preset && $d.preset.hba != null ? $d.preset.hba : '';
-            hbaCell = '<input type="text" id="HBA" class="form-control form-control-sm rr-hba-input" inputmode="decimal" placeholder="girin" value="' +
+            hbaCell = '<input type="text" id="HBA" class="form-control form-control-sm rr-hba-input" inputmode="decimal" placeholder="' + fmt(ev.hbaCalc) + '" value="' +
                       esc(hadHba != null ? hadHba : preset) + '">' +
-                      ' <span class="rr-badge rr-badge-warn">taslak ' + fmt(ev.hbaCalc) + '</span>' +
-                      '<div class="rr-sub">Cihaz A0: <b class="rr-mono">%' + esc(ev.a0 || '—') + '</b> · kromatogramı kontrol edip raporlanacak değeri girin</div>';
+                      ' <span class="rr-badge rr-badge-warn">hesaplanan ' + fmt(ev.hbaCalc) + '</span>' +
+                      '<div class="rr-sub">' + formula + ' · gerekirse düzeltin; boş bırakılırsa hesaplanan değer yazılır</div>';
         } else {
-            hbaCell = '<span class="rr-val">' + fmt(ev.hbaCalc) + '</span> <span class="rr-sub">= 100 − (HbA2 + HbF)</span>';
+            hbaCell = '<span class="rr-val">' + fmt(ev.hba) + '</span> <span class="rr-sub">' + formula + '</span>';
         }
 
-        const bandCls = !ev.a2Band ? 'rr-badge-wait' : ev.a2Band.code === 'N' ? 'rr-badge-ok' : ev.a2Band.code === 'BL' ? 'rr-badge-warn' : 'rr-badge-danger';
+        const bandCls = !ev.a2Band ? 'rr-badge-wait' : ev.a2Band.code === 'N' ? 'rr-badge-ok' : (ev.a2Band.code === 'BL' || ev.a2Band.code === 'L') ? 'rr-badge-warn' : 'rr-badge-danger';
         const opts = (($d.review && $d.review.hbsHbdOptions) || []);
         let hbs = '<select id="HBS_HBD" class="form-control form-control-sm d-inline-block" style="width:auto">' +
                   '<option value="">Seçin</option>';
@@ -503,8 +540,8 @@ $.DLNFrame = {
         $('#rrResult').html(
             '<tr><td class="rr-label">HbA2</td><td><span class="rr-val">' + fmt(ev.a2) + '</span> ' +
                 (ev.a2Band ? '<span class="rr-badge ' + bandCls + '">' + esc(ev.a2Band.label) + '</span>' : '') + '</td></tr>' +
-            '<tr><td class="rr-label">HbF</td><td><span class="rr-val">' + fmt(ev.f) + '</span>' +
-                (ev.fBelow ? ' <span class="rr-sub">cihaz: ' + esc(ev.fDevice || 'tespit edilmedi') + '</span>' : '') + '</td></tr>' +
+            '<tr><td class="rr-label">HbF</td><td><span class="rr-val">' + (ev.fMissing ? 'SAPTANMADI' : fmt(ev.f)) + '</span>' +
+                (ev.fMissing ? ' <span class="rr-sub">cihaz HbF vermedi</span>' : ev.fBelow ? ' <span class="rr-sub">cihaz: ' + esc(ev.fDevice) + '</span>' : '') + '</td></tr>' +
             '<tr><td class="rr-label">HbA</td><td>' + hbaCell + '</td></tr>' +
             '<tr><td class="rr-label">HbS / HbD</td><td>' + hbs +
                 (ev.hbsHbd.needsVerify ? '<div class="rr-sub text-danger">Anormal pik var: otomatik "SAPTANMADI" yazılmadı</div>' : '') + '</td></tr>'
@@ -552,16 +589,22 @@ $.DLNFrame = {
         $('#AGE_BLOCK').html(html).val(chosen.age || '');
 
         html = '<option value="NONE">Ek not yok</option>';
-        blocks.filter(function (b) { return b.type === 'NOTE'; }).forEach(function (b) { html += option(b, ev.noteBlock, []); });
+        blocks.filter(function (b) { return b.type === 'NOTE' && b.group === ev.ageGroup; }).forEach(function (b) { html += option(b, ev.noteBlock, []); });
         $('#NOTE_BLOCK').html(html).val(chosen.note || 'NONE');
 
-        html = (ev.hasVariant && !ev.vBlock.code ? '<option value="">Seçin</option>' : '') + '<option value="NONE">V bloğu yok</option>';
-        blocks.filter(function (b) { return b.type === 'VARIANT'; }).forEach(function (b) { html += option(b, ev.vBlock.code, ev.vBlock.candidates); });
-        $('#V_BLOCK').html(html).val(chosen.v || (ev.hasVariant && !ev.vBlock.code && !$d.picked.V_BLOCK ? '' : 'NONE'));
+        // VN yalnız 1 yaş altı, V1–V10 1 yaşından sonra; VT1 her yaşta (temel yoruma eklenir)
+        html = '<option value="NONE">V bloğu yok</option>';
+        blocks.filter(function (b) {
+            return b.type === 'VARIANT' && (b.code === 'VT1' || (ev.ageGroup === 'A' ? b.code === 'VN' : b.code !== 'VN'));
+        }).forEach(function (b) { html += option(b, ev.vBlock.code, ev.vBlock.candidates); });
+        $('#V_BLOCK').html(html).val(chosen.v || 'NONE');
+
+        // Varyant bloğu (VT1 dışında) ana yorumdur: yaş bloğu ve ek not rapora girmez
+        const mainV = !!chosen.v && chosen.v !== 'VT1' && chosen.v !== 'VN';   // VT1 ve VN temel yoruma eklenir
+        $('#AGE_BLOCK, #NOTE_BLOCK').prop('disabled', mainV);
 
         $('#rrSuggested').text(ev.suggestedBlocks ? 'Öneri: ' + ev.suggestedBlocks : 'Öneri yok · uzman seçmeli');
-        const reasons = [ev.ageBlock.reason];
-        if (ev.hasVariant) { reasons.push(ev.vBlock.reason); }
+        const reasons = ev.hasVariant ? [ev.vBlock.reason, 'varyant yorumu ana yorumdur'] : [ev.ageBlock.reason, ev.vBlock.reason];   // VN/VT1: temel yorum + eklenebilir açıklama
         $('#rrBlockReason').text(reasons.filter(Boolean).join(' · '));
     },
 
@@ -576,10 +619,10 @@ $.DLNFrame = {
 
         // Hızlı ön denetim; asıl denetim sunucuda (kurallar orada yeniden çalışır)
         if (!$d.runId) { showMsg('Raporlanacak çalışmayı seçin.'); return; }
-        if ($d.ev && $d.ev.hbaDraft && !$.trim($('#HBA').val())) { showMsg('Raporlanacak HbA değerini girin (A0 kontrolü).'); return; }
+        if ($d.ev && $d.ev.hba == null && !$.trim($('#HBA').val())) { showMsg('Raporlanacak HbA değerini girin.'); return; }
         if (!hbs) { showMsg('HbS / HbD sonucunu seçin.'); return; }
-        if (!$('#AGE_BLOCK').val()) { showMsg('Yaş bloğunu seçin.'); return; }
-        if ($('#V_BLOCK').val() === '') { showMsg('Varyant bloğunu seçin (ya da "V bloğu yok").'); return; }
+        const vSel = $('#V_BLOCK').val();
+        if (!(vSel && vSel !== 'NONE' && vSel !== 'VT1' && vSel !== 'VN') && !$('#AGE_BLOCK').val()) { showMsg('Yaş bloğunu seçin.'); return; }
         if (!$('#rrConfirmWrap').prop('hidden') && !$('#CONFIRMED').prop('checked')) { showMsg('Uyarıları kontrol ettiğinizi işaretleyin.'); return; }
         if (!$.trim($('#COMMENT').val())) { showMsg('Rapor yorumu boş olamaz.'); return; }
         if (current && !$.trim($('#REVISION_REASON').val())) { showMsg('Düzeltme gerekçesi girin.'); return; }
@@ -599,7 +642,8 @@ $.DLNFrame = {
                 COMMENT: $('#COMMENT').val(),
                 EXPERT_NOTE: $('#EXPERT_NOTE').val(),
                 CONFIRMED: $('#CONFIRMED').prop('checked') ? 1 : 0,
-                REVISION_REASON: $('#REVISION_REASON').val()
+                REVISION_REASON: $('#REVISION_REASON').val(),
+                PEAK_MARKS: $t.peakMarksText()
             },
             beforeSend: function () { $('#btnApprove').prop('disabled', true); $('#rrMsg').prop('hidden', true); },
             success: function (result) {
@@ -657,7 +701,7 @@ $.DLNFrame = {
             '<tr><td class="rr-label">HbF</td><td><span class="rr-val">' + esc(rp.hbf) + '</span>' +
                 (rp.hbfDevice && rp.hbfDevice !== rp.hbf ? ' <span class="rr-sub">cihaz: ' + esc(rp.hbfDevice) + '</span>' : '') + '</td></tr>' +
             '<tr><td class="rr-label">HbA</td><td><span class="rr-val">' + esc(rp.hba) + '</span>' +
-                (rp.hbaManual ? ' <span class="rr-badge rr-badge-warn">uzman girdi · hesaplanan ' + esc(rp.hbaCalculated) + ' · A0 %' + esc(rp.a0) + '</span>' : '') + '</td></tr>' +
+                (rp.hbaManual ? ' <span class="rr-badge rr-badge-warn">uzman düzeltti · hesaplanan ' + esc(rp.hbaCalculated) + '</span>' : '') + '</td></tr>' +
             '<tr><td class="rr-label">HbS / HbD</td><td><b>' + esc(rp.hbsHbd) + '</b></td></tr>' +
             '<tr><td class="rr-label">Bloklar</td><td>' + esc(rp.selectedBlocks) +
                 (rp.suggestedBlocks !== rp.selectedBlocks ? ' <span class="rr-sub">(öneri: ' + esc(rp.suggestedBlocks) + ')</span>' : '') + '</td></tr>' +

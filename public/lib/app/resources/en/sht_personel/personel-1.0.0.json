@@ -2,8 +2,7 @@
     "PAGE_TITLE":"Saha personeli",
     "LIST_TITLE":"Saha personeli",
     "FORM_TITLE":"Personel bilgisi",
-    "FORM_INFO":"Personel, mobil uygulamaya portal kullanıcı adı ve şifresiyle girer. Kaydedince kullanıcıya \"Saha personeli\" rolü otomatik verilir.",
-
+    "FORM_INFO":"Personel (uygulama hesabı) KATİP personelinden açılır: Planlama → KATİP dökümü → KATİP personeli → \"Hesap aç\". Burada listeden seçilen personelin telefonu, Traccar no'su ve aktifliği düzenlenir; pasif personel mobilde giriş yapamaz.",
     "PERSONEL_ID":"ID",
     "USER_ID":"Portal kullanıcısı",
     "FULL_NAME":"Ad soyad",
@@ -21,13 +20,11 @@
     "STATUS_ACTIVE":"Aktif",
     "STATUS_PASSIVE":"Pasif",
     "PH_GRID_SEARCH_FIELD":"Kod, ad veya kullanıcı adı",
-
     "BTN_REVOKE_TOKENS":"Telefon oturumlarını kapat",
     "INF_REVOKE_WARNING_MESSAGE":"Personelin telefondaki oturumu kapatılacak, uygulamaya yeniden giriş yapması gerekecek. Devam edilsin mi?",
     "INF_TOKENS_REVOKED":"%d telefon oturumu kapatıldı.",
     "INF_NO_TOKENS":"Açık telefon oturumu yok.",
     "INF_ROLE_GRANTED":"Kullanıcıya \"Saha personeli\" rolü verildi.",
-
     "ERR_NOT_FOUND":"Personel bulunamadı.",
     "ERR_USER_ID":"Portal kullanıcısı seçin.",
     "ERR_PERSONEL_CODE":"Personel kodunu girin: yalnızca harf ve rakam, en fazla 20 karakter (ör. P002).",
@@ -36,5 +33,6 @@
     "ERR_USER_USED":"Bu kullanıcının zaten personel kaydı var (%s).",
     "ERR_USER_CHANGE":"Kayıtlı personelin kullanıcısı değiştirilemez. Başka kullanıcı için Yeni ile kayıt açın.",
     "ERR_TRACCAR_DEVICE_ID":"Traccar cihaz no yalnızca rakam olmalı.",
-    "ERR_LENGTH":"Görev en fazla 50, telefon en fazla 20 karakter olabilir."
+    "ERR_LENGTH":"Görev en fazla 50, telefon en fazla 20 karakter olabilir.",
+    "ERR_NEW_FROM_KATIP":"Personel buradan eklenmez. Uygulama hesabı Planlama → KATİP dökümü ekranındaki KATİP personeli listesinden \"Hesap aç\" ile açılır. Burada listeden bir personel seçip telefon, Traccar no ve aktifliğini düzenleyebilirsiniz."
 }

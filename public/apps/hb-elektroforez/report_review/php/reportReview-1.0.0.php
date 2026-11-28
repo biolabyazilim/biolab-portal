@@ -124,7 +124,7 @@ switch ($query) {
             $resObject = array(
                 "evaluation"   => $ev,
                 "chosen"       => $chosen,
-                "draftComment" => rrCompose($db, $chosen, $ev["hasVariant"]),
+                "draftComment" => rrCompose($db, $chosen),
             );
             $resCode = 0;
             $resMsg = "Ok";
@@ -188,7 +188,7 @@ switch ($query) {
             $ev = rrEvaluate($db, $sa, $run, rrPostNumber("HBA"));
             $comment = trim(str_replace("\r\n", "\n", (string) ($_POST["COMMENT"] ?? "")));
             if ($comment === "") {
-                $comment = rrCompose($db, rrChosenBlocks($ev), $ev["hasVariant"]);
+                $comment = rrCompose($db, rrChosenBlocks($ev));
             }
             $hbsHbd = trim((string) ($_POST["HBS_HBD"] ?? "")) ?: ($ev["hbsHbd"]["suggested"] ?? HbReportRules::HBSHBD_VERIFY);
             $current = rrCurrentReport($db, $sa);
@@ -297,7 +297,7 @@ switch ($query) {
             $comment = trim(str_replace("\r\n", "\n", (string) ($_POST["COMMENT"] ?? "")));
             $expertNote = mb_substr(trim(str_replace("\r\n", "\n", (string) ($_POST["EXPERT_NOTE"] ?? ""))), 0, 4000);
             // Algoritma yorumu seçilen blokların taslağından farklıysa "uzman blok metnini düzenledi" olarak işaretlenir
-            $commentEdited = rrNormText($comment) !== rrNormText(rrCompose($db, $chosen, $ev["hasVariant"]));
+            $commentEdited = rrNormText($comment) !== rrNormText(rrCompose($db, $chosen));
 
             // Sunucu tarafı denetim: ekranın gönderdiğine değil kurallara göre
             $error = rrApproveError($db, $ev, $chosen, $hbaManual, $hbsHbd, $comment, (string) ($_POST["CONFIRMED"] ?? "0") === "1");
@@ -310,7 +310,7 @@ switch ($query) {
             $user = $db->getReference("BIO\MNG\AppUser", (int) $_SESSION["USER_ID"]);
             $report = new SampleReport($sa, $run, $isRevision ? $current->getRevisionNo() + 1 : 1, $user);
             $report->setAge($ev["ageGroup"], $ev["ageMonths"])
-                   ->setValues($ev["a2"], $ev["f"], $run->getFValue(), $ev["hba"], $ev["hbaCalc"], $ev["hbaDraft"], $ev["a0"])
+                   ->setValues($ev["a2"], $ev["f"], $run->getFValue(), $ev["hba"], $ev["hbaCalc"], $ev["hbaNotCalc"], $ev["a0"])
                    ->setHbsHbdText(mb_substr($hbsHbd, 0, 100))
                    ->setBlocks($ev["suggestedBlocks"], rrBlocksText($chosen))
                    ->setCommentText($comment)
@@ -426,6 +426,7 @@ function rrPeaks($db, array $runs): array
     $map = array();
     foreach ($rows as $p) {
         $map[$p->getDeviceResult()->getDeviceResultId()][] = array(
+            "no"       => $p->getSortNo(),
             "name"     => $p->getPeakName(),
             "rt"       => $p->getRetentionTime(),
             "height"   => $p->getHeight(),
@@ -454,14 +455,26 @@ function rrRuleInput(SampleAcceptance $sa, DeviceResult $r, array $peaks, int $r
 {
     return array(
         "ageDays"       => $sa->getAgeInDays(),
+        "ageRemDays"    => $sa->getAgeRemainderDays(),
         "ageMonths"     => $sa->getAgeInMonths(),
         "a2"            => $r->getA2Value(),
         "f"             => $r->getFValue(),
-        "peaks"         => array_map(fn($p) => array("name" => $p["name"], "areaPct" => $p["areaPct"], "rt" => $p["rt"]), $peaks),
+        "peaks"         => array_map(fn($p) => array("no" => $p["no"], "name" => $p["name"], "areaPct" => $p["areaPct"], "rt" => $p["rt"]), $peaks),
+        "peakMarks"     => rrPeakMarks(),
         "deviceComment" => $r->getDeviceComment(),
         "hbaManual"     => $hbaManual,
         "runCount"      => $runCount,
     );
+}
+
+// Uzmanın pik değerlendirmesi: PEAK_MARKS = "3:I,5:A" (pik sıra no : I bağımsız / A artefakt, türev)
+function rrPeakMarks(): array
+{
+    $marks = array();
+    foreach (explode(",", (string) ($_POST["PEAK_MARKS"] ?? "")) as $pair) {
+        if (preg_match('/^\s*(\d+)\s*:\s*([IA])\s*$/', $pair, $m)) $marks[(int) $m[1]] = $m[2];
+    }
+    return $marks;
 }
 
 function rrEvaluate($db, SampleAcceptance $sa, DeviceResult $run, ?float $hbaManual): array
@@ -483,11 +496,17 @@ function rrChosenBlocks(array $ev): array
         if ($v === "") return $suggested;
         return $v === "NONE" ? null : $v;
     };
-    return array(
+    $chosen = array(
         "age"  => $pick("AGE_BLOCK", $ev["ageBlock"]["code"]),
         "note" => $pick("NOTE_BLOCK", $ev["noteBlock"]),
         "v"    => $pick("V_BLOCK", $ev["vBlock"]["code"]),
     );
+    // Varyant bloğu (V1–V10) ana yorumdur: yaş bloğu ve ek not rapora girmez. VT1 ve VN temel yoruma eklenir.
+    if (HbReportRules::isMainVariant($chosen["v"])) {
+        $chosen["age"] = null;
+        $chosen["note"] = null;
+    }
+    return $chosen;
 }
 
 function rrBlocksText(array $chosen): ?string
@@ -509,11 +528,13 @@ function rrBlockBodies($db, array $codes): array
     return $map;
 }
 
-function rrCompose($db, array $chosen, bool $hasVariant): string
+// Yorum: varyant bloğu tek başına; değilse yaş bloğu + ek not + (seçildiyse) VT1.
+// VT1 eklenince yaş bloğundaki "…ek bir pik saptanmamış…" cümlesi çıkar (şüpheli fraksiyonla çelişir).
+function rrCompose($db, array $chosen): string
 {
     $b = rrBlockBodies($db, array($chosen["age"], $chosen["note"], $chosen["v"]));
     $body = fn($code) => ($code !== null && isset($b[$code])) ? $b[$code]->getBody() : null;
-    return HbReportRules::composeComment($body($chosen["age"]), $body($chosen["note"]), $body($chosen["v"]), $hasVariant);
+    return HbReportRules::composeComment($body($chosen["age"]), $body($chosen["note"]), $body($chosen["v"]), $chosen["v"] !== null);
 }
 
 // Onay denetimi: hata metni ya da null
@@ -522,27 +543,29 @@ function rrApproveError($db, array $ev, array $chosen, ?float $hbaManual, string
     foreach ($ev["warnings"] as $w) {
         if (in_array($w["code"], array("NO_REPORT", "NO_A2"), true)) return $w["text"];
     }
-    if ($ev["hbaDraft"]) {
-        if ($hbaManual === null) return "Anormal pik ≥ %5: raporlanacak HbA değerini girin (A0 kontrolü).";
-        if ($hbaManual < 0 || $hbaManual > 100) return "HbA değeri 0–100 arasında olmalı.";
-    }
+    if ($ev["hba"] === null) return "Raporlanacak HbA değerini girin.";
+    if ($hbaManual !== null && ($hbaManual < 0 || $hbaManual > 100)) return "HbA değeri 0–100 arasında olmalı.";
     if ($hbsHbd === "") return "HbS / HbD sonucunu seçin.";
 
     $b = rrBlockBodies($db, array($chosen["age"], $chosen["note"], $chosen["v"]));
-    if ($chosen["age"] === null) return "Yaş grubuna uygun yorum bloğunu seçin.";
-    if (!isset($b[$chosen["age"]]) || $b[$chosen["age"]]->getBlockType() !== HbCommentBlock::TYPE_AGE) return "Geçersiz yorum bloğu: " . $chosen["age"];
-    if ($b[$chosen["age"]]->getGroupCode() !== $ev["ageGroup"]) {
-        return $chosen["age"] . " bloğu bu yaş grubuna (" . $ev["ageGroup"] . ") ait değil.";
+    if ($chosen["v"] !== null) {
+        if (!isset($b[$chosen["v"]]) || $b[$chosen["v"]]->getBlockType() !== HbCommentBlock::TYPE_VARIANT) return "Geçersiz varyant bloğu: " . $chosen["v"];
+        // VN yalnız 1 yaş altında; V1–V10 1 yaşından sonra (VT1 her yaşta)
+        if ($chosen["v"] === "VN" && $ev["ageGroup"] !== "A") return "VN bloğu yalnızca 1 yaş altı (A grubu) içindir.";
+        if ($ev["ageGroup"] === "A" && HbReportRules::isMainVariant($chosen["v"]) && $chosen["v"] !== "VN") {
+            return "1 yaş altında V1–V10 kullanılmaz; A bloğunu koruyup gerekirse VN açıklamasını ekleyin.";
+        }
     }
-    if ($chosen["note"] !== null && (!isset($b[$chosen["note"]]) || $b[$chosen["note"]]->getBlockType() !== HbCommentBlock::TYPE_NOTE)) {
-        return "Geçersiz ek not: " . $chosen["note"];
-    }
-    if ($chosen["v"] !== null && (!isset($b[$chosen["v"]]) || $b[$chosen["v"]]->getBlockType() !== HbCommentBlock::TYPE_VARIANT)) {
-        return "Geçersiz varyant bloğu: " . $chosen["v"];
-    }
-    // Varyant varsa V bloğu açıkça seçilmeli ("V bloğu yok" da bir seçim)
-    if ($ev["hasVariant"] && $ev["vBlock"]["code"] === null && trim((string) ($_POST["V_BLOCK"] ?? "")) === "") {
-        return "Varyant bloğunu seçin (ya da \"V bloğu yok\").";
+    if (!HbReportRules::isMainVariant($chosen["v"])) {
+        if ($chosen["age"] === null) return "Yaş grubuna uygun yorum bloğunu seçin.";
+        if (!isset($b[$chosen["age"]]) || $b[$chosen["age"]]->getBlockType() !== HbCommentBlock::TYPE_AGE) return "Geçersiz yorum bloğu: " . $chosen["age"];
+        if ($b[$chosen["age"]]->getGroupCode() !== $ev["ageGroup"]) {
+            return $chosen["age"] . " bloğu bu yaş grubuna (" . $ev["ageGroup"] . ") ait değil.";
+        }
+        if ($chosen["note"] !== null && (!isset($b[$chosen["note"]]) || $b[$chosen["note"]]->getBlockType() !== HbCommentBlock::TYPE_NOTE
+                                        || $b[$chosen["note"]]->getGroupCode() !== $ev["ageGroup"])) {
+            return "Geçersiz ek not: " . $chosen["note"];
+        }
     }
     $hasConfirm = count(array_filter($ev["warnings"], fn($w) => $w["level"] !== "info")) > 0;
     if ($hasConfirm && !$confirmed) return "Uyarıları kontrol ettiğinizi işaretleyin.";
@@ -628,10 +651,11 @@ function rrPdfData($db, SampleAcceptance $sa, DeviceResult $run, array $ev, stri
         "result"       => array(
             "hba"       => $fmt($ev["hba"]),
             "hba2"      => $fmt($ev["a2"]),
-            "hbf"       => $fmt($ev["f"]),
+            "hbf"       => $ev["fMissing"] ? HbReportRules::HBF_NOT_DETECTED : $fmt($ev["f"]),
             "hbfDevice" => $run->getFValue(),
             "hbsHbd"    => $hbsHbd,
-            "hbaManual" => $ev["hbaDraft"],
+            "hbaManual" => $ev["hbaNotCalc"],
+            "hbaVariantPct" => $ev["hbaVariantPct"] > 0 ? number_format($ev["hbaVariantPct"], 1, ",", "") : null,
             "a0"        => $ev["a0"],
         ),
         "refs"         => array("hba" => $hbaRef, "hba2" => $range($lab["refs"]["hba2"]), "hbf" => $hbfRef),
@@ -678,7 +702,7 @@ function rrSampleToArray(SampleAcceptance $sa): array
         "birthDate"          => $sa->getBirthDate()->format("Y-m-d"),
         "ageMonths"          => $months,
         "ageText"            => $months >= 12 ? intdiv($months, 12) . " yaş" . ($months % 12 ? " " . ($months % 12) . " ay" : "") : $months . " ay",
-        "ageGroup"           => HbReportRules::ageGroup($months),
+        "ageGroup"           => HbReportRules::ageGroup($months, $sa->getAgeRemainderDays()),
         "institution"        => $sa->getInstitution(),
         "acceptedAt"         => $sa->getAcceptedAt()->format("Y-m-d H:i"),
         "status"             => $sa->getStatus(),
@@ -699,7 +723,7 @@ function rrReportToArray(SampleReport $rp): array
         "current"         => $rp->isCurrent(),
         "deviceResultId"  => $rp->getDeviceResult()->getDeviceResultId(),
         "hba2"            => $rp->getHba2Value(),
-        "hbf"             => $rp->getHbfValue(),
+        "hbf"             => $rp->getHbfText(),
         "hbfDevice"       => $rp->getHbfDeviceValue(),
         "hba"             => $rp->getHbaValue(),
         "hbaCalculated"   => $rp->getHbaCalculated(),

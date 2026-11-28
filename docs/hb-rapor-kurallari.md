@@ -1,6 +1,6 @@
 # HbRapor — Rapor kuralları (laboratuvar cevapları)
 
-Kaynak: uzmanın 20.10.2026'da verdiği cevaplar. Uzman onay ekranı (4. adım) ve rapor (5. adım) bu kurallara göre yapılır.
+Kaynak: uzmanın 20.10.2026 cevapları ve 24.11.2026'da yenilediği algoritma. Uzman onay ekranı (4. adım) ve rapor (5. adım) bu kurallara göre yapılır.
 Yazılım hiçbir şüpheli sonucu kendiliğinden kesinleştirmez: hesaplar, uyarır, taslak hazırlar; karar uzmanındır.
 
 Bu belgede "anormal pik" şu pikler demektir: **Unknown, S-Window, D-Window**.
@@ -8,52 +8,78 @@ Bu belgede "anormal pik" şu pikler demektir: **Unknown, S-Window, D-Window**.
 ## 1. HbF değeri
 - Cihaz `< 0.8` verirse raporda **0.8** yazılır ve HbA hesabında 0.8 kullanılır.
 - Cihazın verdiği ham değer (`< 0.8`) veritabanında değiştirilmeden saklanmaya devam eder.
+- **Cihaz HbF hiç vermezse** (F piki yok; uzman kararı 24.11.2026):
+  - Raporda HbF satırına **SAPTANMADI** yazılır. Kayıtta HBF_VALUE boş kalır.
+  - HbA = **100 − HbA2** ile hesaplanır.
+  - Blok kriterlerinde HbF 0 kabul edilir (ör. C1: HbF < 2).
+  - 1 yaş altında ayrıca "kromatogramı kontrol ediniz" uyarısı çıkar.
 
-## 2. HbA hesabı
-- **Normal patern** (hiçbir anormal pik ≥ %5 değil): `HbA = 100 − (HbA2 + HbF)`.
-  - %5'in altındaki anormal pikler hesaptan **çıkarılmaz**.
-  - %5 sınırı her pik için ayrı ayrı değerlendirilir.
-- **Herhangi bir anormal pik ≥ %5 ise:**
-  - HbA yine aynı formülle hesaplanır, ama **taslak** olarak gösterilir ve kendiliğinden onaylanmaz.
-  - Onay ekranında cihazın A0 değeri de yanında gösterilir.
-  - Ekranda şu uyarı çıkar: "Kromatogramdaki A0 değerini kontrol ediniz."
-  - Raporlanacak HbA değerini uzman belirler.
-- ≥ %5 pikler 100'den otomatik olarak **düşülmez**. Sebep: Unknown ve S-Window kesin tanımlanmış bir varyant değildir.
+> **24.11.2026 — algoritma yenilendi.** Uzman blokları yeniden yazdı. Kaynaklar: `Documents\Elektroforez\HPLC ALGORİTMA.docx` (seçim kuralları) ve `hplcalgoson14.11.docx` (blok metinleri). Bölüm 2–7, 9 ve 10 bu belgelere göre yeniden yazıldı. Eski kurallar (≥ %5 pikte HbA'yı uzman girer, V1–V7, C3N/C4N notları) kaldırıldı.
+
+## 2. HbA hesabı (uzman cevabı 26.11.2026)
+- **Varyant yoksa:** `HbA = 100 − (HbA2 + HbF)`.
+- **%3 ve üzerinde varyant piki varsa:** `HbA = 100 − (HbA2 + HbF + varyant yüzdesi)`.
+  - Varyant yüzdesi = bağımsız anormal piklerin toplamı (bkz. bölüm 4). Tanımlanamayan pikin varyant sayılması uzmanın pik değerlendirmesine bağlıdır: uzman %3'ün altındaki bir piki "bağımsız" işaretlerse o da düşülür, "artefakt / türev" işaretlediği pik düşülmez.
+- HbF `< 0,8` ise hesapta **0,8**; HbF hiç yoksa (SAPTANMADI) 0 kullanılır.
+- Varyant ya da tanımlanamayan pik olan kromatogramlarda hesaplanan HbA uzman ekranında gösterilir; uzman kontrol eder, gerekirse düzeltir. Boş bırakılırsa hesaplanan değer raporlanır.
+- Raporda notta "varyant fraksiyonu (%x) düşüldü" ya da uzman düzelttiyse "uzman değerlendirmesi" yazar.
+- Cihaz A0 değeri HbA olarak kullanılmaz (önceki geçici yorum kaldırıldı).
 
 ## 3. HbS / HbD satırı
-- Şüpheli pik yoksa satıra **SAPTANMADI** yazılır.
-- S-Window, D-Window ya da bunlarla ilişkili olabilecek şüpheli bir Unknown pik varsa (< %3 olsa bile): satıra **DOĞRULAMA GEREKLİ** yazılır ve sonuç uzman kontrolüne düşer.
-- S-Window pikine hiçbir zaman doğrudan "HbS" yazılmaz.
+- Anormal pik yoksa satıra **SAPTANMADI** yazılır.
+- S/D penceresinde pik ya da Unknown varsa otomatik "SAPTANMADI" yazılmaz; uzman seçer (**DOĞRULAMA GEREKLİ** ya da metin).
 
-## 4. V blokları (anormal fraksiyon yorumu)
+## 4. Varyant yorumu (V blokları)
+- **Bağımsız pik:** Uzmanın pik değerlendirmesi belirler. Onay ekranındaki pik tablosunda her anormal pikin yanında seçim vardır:
+  - **Otomatik:** %3,0 ve üstü bağımsız, altı şüpheli sayılır ("%3,0 sınırı otomatik tek pik önerisi içindir").
+  - **Bağımsız anormal fraksiyon:** %3,0 altında olsa da bağımsız pik sayısına (çoklu pik) alınır.
+  - **Artefakt / aynı varyantın türevi:** bağımsız pik sayısına katılmaz.
+  - Değerlendirme değişince V kodu ve HbA yeniden hesaplanır; seçimler onaylanan raporun uyarı kaydına yazılır.
+- **Şüpheli pik:** işaretlenmemiş, %3,0'ün altındaki anormal pik. Otomatik V yorumu oluşturulmaz.
+- Uzmanın bağımsız dediği tek pik %3,0'ün altındaysa tek pik kodu yoktur; temel yorum korunur, VT1 önerilir.
+- Varyant piki varsa **ana yorum varyant bloğudur**. Yaş bloğu ve ek not rapora girmez.
+- **1 yaş altında (A grubu)** V1–V10 kullanılmaz. Uzman cevabı (26.11.2026): VN, A bloğunun **yerine geçmez**. A bloğu yaşa ve HbF'ye göre seçilir; A3/A4 ve bunlara ait klinik uyarılar devre dışı kalmaz. VN uyarısı uzman ekranında gösterilir; VN açıklamasını uzman uygun görürse "Varyant bloğu" listesinden A bloğunun sonuna ekler.
+- 12 ay + 1 günden itibaren:
 
-| Anormal pik % | Yazılım ne yapar |
+| Pik durumu | HbF referansta | HbF yaşa göre yüksek |
+|---|---|---|
+| Tek pik %3,0–4,9 | V1 | V2 |
+| Tek pik %5,0–9,9 | V3 | V4 |
+| Tek pik %10,0–49,9 | V5 | V6 |
+| Tek pik ≥ %50,0 | V7 | V8 |
+| En az iki bağımsız pik | V9 | V10 |
+
+- **Şüpheli pikler:**
+
+| Durum | Yazılım ne yapar |
 |---|---|
-| < %3 | V bloğu oluşturulmaz |
-| %3 ≤ pik < %5 | **V1** yorum taslağı hazırlanır. Uzman kromatogramı kontrol eder, uygun bulursa rapora eklenir |
-| ≥ %5 | Diğer kriterler de değerlendirilerek uygun V bloğu taslağı hazırlanır ve uzman onayına sunulur |
+| Yalnızca %3,0 altında şüpheli pik | Yaş bloğu korunur. VT1 uyarısı çıkar. Uzman isterse VT1 metnini "Varyant bloğu" listesinden ekler (yaş yorumunun sonuna eklenir). |
+| Bir varyant piki + %3,0 altı şüpheli pik | Tek pik kodu önerilir. Uyarıda, şüpheli pik bağımsız sayılırsa seçilecek V9/V10 gösterilir. |
+| İki ve daha fazla şüpheli pik (hepsi < %3,0) | Yaş bloğu korunur. Uyarıda, pikler bağımsız sayılırsa seçilecek V9/V10 gösterilir. |
 
-- Tüm anormal pikler gösterilir; karar yalnızca en büyük pike göre verilmez.
-- Birden fazla pik ≥ %3 ise ayrıca uzman kontrol uyarısı çıkar.
+- VT1 eklenince yaş bloğundaki "Yapısal hemoglobin varyantı lehine ek bir pik saptanmamıştır" cümlesi yorumdan çıkar.
 
-## 5. Varyant ile HbA2 yüksekliği birlikteyse
-1. Önce hastanın yaşına göre **A, B ya da C** bloğu seçilir.
-2. Anormal pik varsa uygun V bloğu da eklenir. İki bloktaki tekrarlayan ya da çelişen cümleler birleştirilir.
-3. Varyant piki varken "Ek anormal pik saptanmamıştır." cümlesi rapora **gelmez**.
-4. Onay ekranında şu uyarı çıkar: "HbA2 ve kromatogramı kontrol ediniz." Sebep: anormal pikler HbA2 ölçümünü etkileyebilir.
+## 5. Uyarılar
+Ana yorum kodu ve uyarılar ayrı üretilir. Birden fazla kural geçerliyse uyarılar birlikte gösterilir.
 
-## 6. Çok yüksek HbA2
-- Yaşa uygun **C4** bloğu korunur.
-- HbA2 > %10 ise şu uyarı çıkar: "HbA2 beklenenden yüksek; kromatogramı ve olası varyant interferansını kontrol ediniz."
+| Tetikleyici | Uyarı |
+|---|---|
+| A4 koşulları | DOKTOR KONTROLÜ GEREKLİ (β-talasemi major / ağır sentez bozukluğu şüphesi). Yalnızca uzman ekranında uyarı notu; rapora girmez (uzman cevabı). Varyant da varsa A4 korunur, VN uyarısı ayrıca çıkar. |
+| B5B | DOKTOR KONTROLÜ GEREKLİ |
+| B6 | DOKTOR KONTROLÜ GEREKLİ – KROMATOGRAMI KONTROL EDİN |
+| Varyant + HbF ≥ %85,0 (C9 koşulu) | DOKTOR KONTROLÜ GEREKLİ – HbF ≥%85,0. Ana yorum V kodudur. |
+| Varyant ya da şüpheli pik | DOKTOR KONTROLÜ GEREKLİ – VARYANT PİKİNİ / ŞÜPHELİ PİKİ KROMATOGRAMDA DEĞERLENDİRİN (önerilen ve alternatif kodla) |
+| Eşleşen blok yok | UYGUN YORUM BLOĞU BULUNAMADI – UZMAN DEĞERLENDİRMESİ GEREKLİ. Yorum boş kalır. |
 
-## 7. HbA2 sınırları
+Yazılımın kendi uyarıları da sürer: HbA2 > %10 interferans, beklenmeyen pik adı, cihaz yorumu, birden fazla çalışma, HbF saptanmadı.
 
-| Aralık |
-|---|
-| HbA2 < %3.5 |
-| %3.5 ≤ HbA2 < %4.0 |
-| %4.0 ≤ HbA2 < %5.5 |
-| HbA2 ≥ %5.5 |
+## 6. Sınırlar ve yuvarlama
+- Cihazın tek ondalıklı yüzdeleri doğrudan kullanılır. Aralıkların iki ucu dahildir (ör. HbF %2,0 normal sütununda, %2,1 sonrakinde).
+- "HbF yaşa göre yüksek" = HbF, yaş referansının **üst sınırından büyük**. Üst sınıra eşit değer referans içidir.
+
+## 7. Yaş
+- Yaş, kabul tarihine göre **takvim ayı ve gün** olarak hesaplanır; ay 30 gün sayılmaz. "N ay + 0 gün" o aralığa dahildir, "N ay + 1 gün" sonraki aralıktır.
+- **A:** doğum – 12 ay 0 gün. **B:** 12 ay + 1 gün – 6 yaş 0 gün. **C:** 6 yaş + 1 gün ve üstü.
 
 ## 8. Tekrar çalışma
 - Numune birden fazla çalışıldıysa hangi çalışmanın (kromatogramın) raporlanacağını **uzman seçer**.
@@ -61,79 +87,66 @@ Bu belgede "anormal pik" şu pikler demektir: **Unknown, S-Window, D-Window**.
 
 ## 9. Yorum blokları
 
-Kaynak: `Documents\Elektroforez\hplcalgoson01.06.docx`. Blok metinleri bu belgeden birebir alınır. Aşağıda yalnızca seçim kriterleri var.
+Kaynak: `Documents\Elektroforez\hplcalgoson14.11.docx`. Blok metinleri bu belgeden birebir alınır (migration `Version20261125130000`). Aşağıda yalnızca seçim kriterleri var.
 
-**Yaş grubu (kabul tarihindeki yaşa göre):**
+**HbF yaşa göre referans** (her satırın ilk ve son günü dahil):
 
-| Grup | Yaş |
+| Yaş | HbF (%) |
 |---|---|
-| A | < 1 yaş (0–12 ay) |
-| B | 1 – < 6 yaş |
-| C | ≥ 6 yaş |
+| 0 – 30 gün | 22,8 – 92,0 |
+| 31 gün – 2 ay | 7,6 – 89,8 |
+| 2 ay + 1 gün – 5 ay | 1,6 – 42,2 |
+| 5 ay + 1 gün – 8 ay | 0,0 – 16,7 |
+| 8 ay + 1 gün – 12 ay | 0,0 – 10,5 |
+| 12 ay + 1 gün – 17 ay | 0,0 – 7,9 |
+| 17 ay + 1 gün – 24 ay | 0,0 – 6,3 |
+| 24 ay + 1 gün ve üstü | 0,0 – 2,0 |
 
-**HbF yaşa göre referans üst sınırları:**
-
-| Yaş | Aralık / üst sınır |
-|---|---|
-| 0–30 gün | %22.8–92 |
-| 1–2 ay | %7.6–89.8 |
-| 2–5 ay | %1.6–42.2 |
-| 5–8 ay | %0–16.7 |
-| 8–12 ay | %10.5 |
-| 12–17 ay | %7.9 |
-| 17–24 ay | %6.3 |
-| 24 ay ve üstü | %3.0 |
-
-**A blokları (< 1 yaş).** Önce yaşa göre HbF'ye bakılır.
+**A blokları (doğum – 12 ay):**
 
 | Blok | Kriter |
 |---|---|
-| A1 | HbF fizyolojik aralıkta |
-| A2 | HbF üst sınıra yakın |
-| A3 | HbF, üst sınırın %20 üstünde |
-| A4 (major alarm) | 2 aydan sonra HbF > 90 ve HbA < 10 |
+| A4 | Önce bakılır. 2 ay + 1 gün – 12 ay, HbF ≥ 90,0 ve HbA ≤ 10,0 |
+| A1 | HbF yaş referansında (alt ve üst sınır dahil) |
+| A2 | HbF > üst sınır ve ≤ üst sınır × 1,20 (ör. 10,5 → 12,60) |
+| A3 | HbF > üst sınır × 1,20 |
+| — | HbF alt sınırın altında: blok önerilmez, uzman seçer |
 
-**B blokları (1 – < 6 yaş):**
+**B blokları (12 ay + 1 gün – 6 yaş):**
 
-| Blok | Kriter |
-|---|---|
-| B1 | HbA2 < 3.5 |
-| B2 | 3.5 ≤ HbA2 < 4.0 |
-| B3 | 4.0 ≤ HbA2 < 5.5 |
-| B4 | HbA2 ≥ 5.5 |
-| B5 | HbF yaş üst sınırının üzerinde ve HbA2 < 3.5 (izole HbF) |
-| B6 | HbA2 ≥ 5.5 ve HbF yaş üst sınırının üzerinde |
+| HbA2 (%) | HbF referansta | HbF yaşa göre yüksek |
+|---|---|---|
+| < 2,0 | B0 | B5A / B5B + ek not (B5N) |
+| 2,0 – 3,5 | B1 | B5A / B5B |
+| 3,6 – 4,0 | B2A | B2B |
+| 4,1 – 5,5 | B3A | B3B |
+| ≥ 5,6 | B4 | B6 |
 
-**C blokları (≥ 6 yaş):**
+B5A / B5B ayrımı: 12 ay + 1 gün – 24 ay arasında HbF < 10,0 → B5A, ≥ 10,0 → B5B. 24 ay + 1 gün – 6 yaş arasında HbF < 5,0 → B5A, ≥ 5,0 → B5B.
+Ek not (B5N, belgedeki "EK NOT") yalnızca HbA2 < 2,0 iken eklenir; tam 2,0'de eklenmez.
 
-| Blok | Kriter |
-|---|---|
-| C1 | HbA2 < 3.5 ve HbF < 2 |
-| C2 | 3.5 ≤ HbA2 < 4.0 |
-| C3 | 4.0 ≤ HbA2 < 5.5. HbF > 5 ise C3 notu eklenir |
-| C4 | HbA2 ≥ 5.5. HbF > 5 ise C4 notu eklenir |
-| C5 | 2 ≤ HbF ≤ 5 ve HbA2 < 3.5 |
-| C6 | 5.1 ≤ HbF ≤ 20 ve HbA2 < 3.5 |
-| C7 | 20.1 ≤ HbF ≤ 60, HbA ≥ 30 ve HbA2 ≤ 3.5 |
-| C8 | 60.1 ≤ HbF ≤ 85, 10 ≤ HbA ≤ 30 ve HbA2 < 3.5 |
-| C9 | HbF ≥ 85 ve HbA ≤ 10 |
+**C blokları (6 yaş + 1 gün ve üstü).** Önce C9, sonra C7/C8, sonra kalan tablo:
 
-**V blokları** (anormal fraksiyon = en yüksek anormal pik):
+| HbF (%) | HbA2 < 2,0 | HbA2 2,0 – 3,5 | HbA2 ≥ 3,6 |
+|---|---|---|---|
+| ≥ 85,0 | C9 | C9 | C9 |
+| 60,1 – 84,9 | C8B | C8A | C8C |
+| 20,1 – 60,0 | C7B | C7A | C7C |
 
-| Blok | Kriter |
-|---|---|
-| V1 | %3 ≤ pik < %5 ve HbA ≥ 70 |
-| V2 | %5 ≤ pik < %10 ve HbA ≥ 70 |
-| V3 | %10 ≤ pik ≤ %50 ve HbA ≥ 70 |
-| V4 | %10 ≤ pik ≤ %50 ve 10 ≤ HbA < 70 |
-| V5 | %10 ≤ pik ≤ %50, HbA ≥ 70 ve HbF ≥ 5 |
-| V6 | %10 ≤ pik ≤ %50, 10 ≤ HbA < 70 ve HbF ≥ 5 |
-| V7 | pik > %50 ve HbA ≤ 10 |
+| HbA2 (%) | HbF ≤ 2,0 | HbF 2,1 – 5,0 | HbF 5,1 – 20,0 |
+|---|---|---|---|
+| < 2,0 | C0 | C5B | C6B |
+| 2,0 – 3,5 | C1 | C5A | C6A |
+| 3,6 – 4,0 | C2A | C2B | C2C |
+| 4,1 – 5,4 | C3A | C3B | C3B |
+| ≥ 5,5 | C4A | C4B | C4B |
 
-**Blokların birleştirilmesi (kural 5):**
-- Rapor yorumu = yaş bloğu + (varsa) V bloğu.
-- Varyant varken yaş bloğundaki "Yapısal hemoglobin varyantı lehine ek bir pik saptanmamıştır." cümlesi çıkarılır.
-- Her blokta tekrarlanan kapanış cümlesi ("Belirtilen değerler klinik değerlendirmede yol gösterici karar düzeyleridir…") en sonda bir kez yazılır.
+**Pasife alınan bloklar:** B2, B3, B5, C2–C8, C3N, C4N. Silinmedi; eski raporlarda kodları görünür, yeni raporda seçilemez.
+
+**Yorumun oluşturulması:**
+- Varyant bloğu (V1–V10) seçiliyse yorum yalnızca o bloktur.
+- Değilse yaş bloğu + (varsa) ek not + (seçildiyse) VT1 ya da VN açıklaması.
+- Her blokta tekrarlanan kapanış cümlesi birebir aynıysa en sonda bir kez yazılır.
 - Yazılımın hazırladığı metin taslaktır; uzman düzenleyebilir.
 
 **Raporun değişmezliği** (Ekran Akışı belgesi):
@@ -145,23 +158,9 @@ Kaynak: `Documents\Elektroforez\hplcalgoson01.06.docx`. Blok metinleri bu belged
 Kurallar `core/Hb/HbReportRules.php` dosyasında, blok metinleri `hb_comment_block` tablosunda.
 Uzman onaylamadan önce kurallar sunucuda yeniden çalıştırılır.
 
-Açık sorular cevaplanana kadar şu yorumlar kullanılıyor:
-
-- **Anormal pik:** Normal pik listesinde olmayan her pik anormal sayılır. Normal pikler: A1a, A1b, F, LA1c/CHb-1, A1c, P3, A0, A2.
-  - Uzmanın saydığı pikler: Unknown, S-Window, D-Window.
-  - Bunların dışında beklenmeyen bir pik adı gelirse ayrıca uyarı çıkar.
-- **HbF yoksa:** Cihaz HbF vermediyse (F piki yoksa) "< 0.8" gibi değerlendirilir ve raporda 0.8 yazılır.
-- **HbS / HbD:** Herhangi bir anormal pik varsa, %3'ün altında olsa bile, otomatik "SAPTANMADI" yazılmaz; uzman seçer (açık soru 8).
-- **A grubu:**
-  - HbF yaş aralığındaysa A1 önerilir. Ekranda "A2/A3 sınırları tanımlı değil" bilgisi gösterilir.
-  - HbF aralık dışındaysa blok önerilmez (açık soru 1–2).
-  - 8–12 ay için %10.5 üst sınır kabul edildi.
-- **B grubu:** "HbF yaşa göre yüksek" = HbF ≥ üst sınır. Belgedeki "≥ %x" yazımına göre.
-- **Kriterlerin kapsamadığı birleşimler** (açık soru 4): blok önerilmez. Ekran aday blokları gösterir, uzman seçer.
-- **V bloğu ve HbA:**
-  - V bloğu, en yüksek anormal pike göre seçilir.
-  - Pik ≥ %5 ise HbA'yı uzman girer; V bloğu bu değere göre önerilir.
-- **Varyant:** Kural 5'teki "varyant", %3 ve üzerindeki anormal piktir.
+- **Anormal pik:** Normal pik listesinde olmayan her pik anormal sayılır. Normal pikler: A1a, A1b, F, LA1c/CHb-1, A1c, P3, A0, A2. Unknown / S-Window / D-Window dışında bir ad gelirse ayrıca uyarı çıkar.
+- **HbA:** `100 − (HbA2 + HbF [+ varyant yüzdesi])`; anormal pik varsa ekranda düzeltme girişi açık.
+- **Ekran:** Pik tablosunda anormal pikler için uzman değerlendirmesi (otomatik / bağımsız / artefakt-türev). V1–V10 seçiliyken yaş bloğu ve ek not listeleri kapanır. VN (A grubunda) ve VT1 seçilirse temel yoruma eklenir, listeler açık kalır. V1–V10 yalnızca B/C grubunda listelenir.
 - **Revizyon:** Onaylı rapor değişmez. Düzeltme gerekçeyle yeni revizyon olarak kaydedilir; eski revizyon saklanır.
 
 ## 11. Rapor PDF'inde yorum ve referanslar (20.10.2026 kararı)
@@ -206,21 +205,11 @@ Açık sorular cevaplanana kadar şu yorumlar kullanılıyor:
 - Hasta bilgileri numune kabulde elle girilmeye devam eder.
 
 ## Açık sorular (uzmana sorulacak)
-1. **A2 "üst sınıra yakın":** Sayısal sınırı nedir (ör. üst sınırın %90'ı)?
-   - A3'teki "%20 üstü", üst sınır × 1.2 mi, yoksa üst sınır + 20 puan mı?
-2. **0–8 ay:** HbF'nin aralık altında kalması (ör. 2–5 ayda < %1.6) ne anlama geliyor, hangi blok seçilir?
-   - 8–12 ay için verilen "≥ %10.5" alt sınır mı, üst sınır mı? B5'te aynı değer üst sınır olarak geçiyor.
-3. **A grubunda HbA2:** HbA2 yüksekse (ör. 11 aylık, HbA2 4.5) A bloğu mu, B/C kriteri mi uygulanır?
-4. **Kriterlerin kapsamadığı birleşimler:** Aşağıdaki durumlarda hangi blok seçilir? (Şimdilik yazılım blok önermez, "Uzman seçmeli" der.)
-   - B grubunda HbA2 3.5–5.5 ve HbF yüksek.
-   - C grubunda HbA2 3.5–4.0 ve HbF > 2.
-   - C7 aralığında HbF ama HbA < 30.
-   - V2 ama HbA < 70.
-   - Pik > %50 ama HbA > 10.
-5. **C7'de HbA2 ≤ 3.5:** Bu "< 3.5" mi olmalı? Diğer bloklar ve Soru 7 cevabı, 3.5'i "≥ 3.5" aralığına koyuyor.
-6. **Tam sınırlar:** Pik tam %10 ya da tam %50 olduğunda hangi V bloğu seçilir? HbA tam 70 olduğunda?
-7. **"18 yaş üstü hastalarda…" cümlesi:** 6–18 yaş arası hastanın raporundan çıkarılsın mı?
-8. **"S/D ile ilişkili olabilecek Unknown":** Bunu tutma süresi (RT) aralığıyla mı tanımlayacağız? Öyleyse S ve D pencerelerinin RT aralıkları nedir?
-   - Cihaz bu pikleri raporda "S-Window" / "D-Window" adıyla mı veriyor? Şu ana kadar gelen raporlarda yalnızca A1a, A1b, F, LA1c/CHb-1, A1c, P3, A0, A2, Unknown görüldü.
-9. **Soru 3 ve Soru 4 birlikte:** %3'ün altındaki S/D penceresi pikinde V bloğu çıkmayacak, ama HbS/HbD satırı "DOĞRULAMA GEREKLİ" olacak. Bu yorum doğru mu?
-10. ~~**Rapor sayfa 2:** A seçeneği mi, B seçeneği mi?~~ **Cevaplandı (21.10.2026):** B — yeniden tasarlanmış tek sayfa; cihaz sayfası rapora eklenmez (bkz. bölüm 12).
+
+26.11.2026'da cevaplandı:
+1. **HbA:** Cihaz A0 değil; varyantta `100 − (HbA2 + HbF + varyant yüzdesi)`, uzman düzeltebilir (bölüm 2).
+2. **Tam 6 yaş:** B grubu (6 yaş + 0 gün); C grubu 6 yaş + 1 gün'den başlar (bölüm 7).
+3. **A4 uyarısı:** Yalnızca uzman ekranında uyarı notu; rapora girmez (bölüm 5).
+4. **VN:** A bloğunun yerine geçmez; uzman uygun görürse açıklama olarak eklenir (bölüm 4).
+
+Şu an açık soru yok.

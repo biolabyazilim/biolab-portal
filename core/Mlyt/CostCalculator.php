@@ -24,6 +24,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *                            altına eklenir: miktar = kit miktarı × listedeki adet (satır türü COMPANION; reçetede yazılı değil);
  *                            kit başına yazılanda (kalibratör, kontrol) adet × ambalaj içeriği ÷ kitin test sayısı
  *   hesaplamalı test       = Σ bileşen maliyeti × adet × oran ÷ 100     (mlyt_test_component; bileşenler iç içe)
+ *                            bileşeni yoksa (oran / formül testi) 0 TL
  *
  * Eksik parça varsa maliyet kısmi hesaplanır ve durum ile eksikler döner:
  *   OK, MISSING_PRICE (fiyat / kur yok), NO_RECIPE (reçete ya da bileşen yok), COMPONENT_MISSING (bileşenin hesabı eksik),
@@ -123,10 +124,8 @@ final class CostCalculator
                     'status'    => $sub['status'],
                 ];
             }
-            if (!isset($this->components[$testId])) {
-                $flags[] = self::NO_RECIPE;
-                $missing[] = 'Bileşen tanımlı değil';
-            }
+            // Bileşeni tanımlı olmayan hesaplamalı test (oran, formül: ALDOSTERON/RENİN ORANI…): başka testlerin sonucundan
+            // hesaplanır, kendi malzemesi yok → 0 TL, Hesaplandı. Bileşen girilirse yukarıda bileşenlerin toplamı alınır.
         } else {
             // Testin kiti: reçetedeki hasta başı kitlerden test başı maliyeti en yüksek olan (asıl reaktif kiti; insert vial gibi
             // "Kit" kategorisindeki sarflar seçilmesin). Kit başına satırlar (kalibratör, kontrol) bu kitin test sayısına bölünür.

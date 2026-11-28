@@ -22,6 +22,12 @@
         .st-badge-on  { background: #e3f4e9; color: #1e6b3a; }
         .st-badge-off { background: #eceff3; color: #475467; }
         .st-badge-warn{ background: #fff1d6; color: #9a6200; }
+        .st-locstate { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; margin: 4px 0 6px; }
+        .st-locstate .st-sgk { color: #667085; }
+        .st-conf { font-size: 11px; border-radius: 10px; padding: 1px 8px; font-weight: 600; white-space: nowrap; }
+        .st-conf-STRONG, .st-conf-CONFIRMED, .st-conf-MANUAL { background: #d1fadf; color: #067647; }
+        .st-conf-CHECK { background: #fef0c7; color: #b54708; }
+        .st-conf-WEAK, .st-conf-DISTRICT, .st-conf-NONE { background: #fee4e2; color: #b42318; }
         #pickMap { height: 260px; border: 1px solid #dfe3e8; border-radius: 4px; }
         .st-search { position: relative; margin-bottom: 6px; }
         .st-results {
@@ -56,6 +62,13 @@
                     </div>
                     <div class="card-body">
                         <div class="input-group input-group-sm mb-1">
+                            <div class="input-group-prepend">
+                                <select id="locFilter" class="form-control form-control-sm" style="width:auto">
+                                    <option value="" data-tr="LOC_F_ALL"></option>
+                                    <option value="CHECK" data-tr="LOC_F_CHECK"></option>
+                                    <option value="NONE" data-tr="LOC_F_NONE"></option>
+                                </select>
+                            </div>
                             <input type="text" id="gridSearchField" class="form-control form-control-sm" data-trph="PH_GRID_SEARCH_FIELD" placeholder="" autocomplete="off">
                             <div class="input-group-append">
                                 <button class="btn btn-default btn-sm" type="button" data-tr="BTN_SEARCH_TEXT" id="btnGridSearch"></button>
@@ -127,6 +140,8 @@
                                 </div>
                             </div>
                             <div class="st-info" data-tr="LOCATION_INFO"></div>
+                            <!-- Konum güveni (planlama Excel'inden) + onay; KATİP firmasıysa SGK / tehlike / çalışan -->
+                            <div class="st-locstate" id="locState" hidden></div>
                             <!-- Adres / yer arama (OpenStreetMap - Photon): yazdıkça öneri, seçince iğne oraya gider -->
                             <div class="st-search">
                                 <div class="input-group input-group-sm">
@@ -187,6 +202,6 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../common/sht-common.js?v=1.0.0"></script>
-<script src="js/firma-1.0.0.js?v=1.0.3"></script>
+<script src="js/firma-1.0.0.js?v=1.0.4"></script>
 </body>
 </html>

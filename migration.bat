@@ -24,6 +24,7 @@ echo   5. Son migration'i geri al (prev)
 echo   6. Liste (list)
 echo   7. Bos migration olustur (generate)
 echo   8. composer dump-autoload
+echo   9. Tek migration uygula (yalniz secilen; digerlerine dokunmaz)
 echo   0. Cikis
 echo ==========================================
 set SECIM=
@@ -38,6 +39,7 @@ if "%SECIM%"=="5" %DM% migrate prev
 if "%SECIM%"=="6" %DM% list
 if "%SECIM%"=="7" %DM% generate
 if "%SECIM%"=="8" composer dump-autoload
+if "%SECIM%"=="9" call :one
 if "%SECIM%"=="0" exit /b
 if "%SECIM%"=="" exit /b
 
@@ -57,4 +59,13 @@ if errorlevel 1 (
     exit /b
 )
 %DM% diff
+exit /b
+
+:one
+REM Yalniz tek bir migration (ornek: 20261120120000). Bekleyen diger migrationlar calismaz.
+set VER=
+set /p VER=Migration numarasi (ornek 20261120120000):
+if not defined VER exit /b
+set VER=%VER: =%
+%DM% migrations:execute --up "Biolab\Migrations\Version%VER%"
 exit /b

@@ -50,6 +50,7 @@ $.DLNFrame = {
         $('#btnSave').click(function () { $t.save('setSave', 'INF_SAVE_WARNING_MESSAGE'); });
         $('#btnAdd').click(function () { $t.save('setAdd', 'INF_ADD_WARNING_MESSAGE'); });
         $('#btnCancelTask').click($t.cancelTask);
+        $('#btnMakeup').click($t.makeup);
         $('#DATE_FROM, #DATE_TO, #FILTER_STATUS, #FILTER_PERSONEL_ID').on('change', $t.reload);
         $('#gridSearchField').keyup($t.reload);
         // Firma değişince personel listesi o firmaya uzaklığa göre yeniden sıralanır
@@ -110,8 +111,10 @@ $.DLNFrame = {
         // İptal edilmişse altında ne zaman · kim ("13.11.2026 14:49 · Sabiha Nur")
         function status(v, o, r) {
             return '<span class="st-badge st-' + v + '">' + $d.lang['ST_' + v] + '</span>'
+                + (r.autoClosed === 'Y' ? ' <span class="st-auto" title="' + esc($d.lang['AUTO_CLOSED_TIP']) + '">' + esc($d.lang['AUTO_CLOSED']) + '</span>' : '')
                 + (r.late === 'Y' ? ' <span class="st-late" title="' + esc($d.lang['LATE_TIP']) + '">' + esc($d.lang['LATE']) + '</span>' : '')
-                + (r.cancelInfo ? '<span class="st-cancel-info" title="' + esc(r.cancelInfo) + '">' + esc(r.cancelInfo) + '</span>' : '');
+                + (r.cancelInfo ? '<span class="st-cancel-info" title="' + esc(r.cancelInfo) + '">' + esc(r.cancelInfo) + '</span>' : '')
+                + (r.offsite ? '<span class="st-offsite st-offsite-' + r.offsite + '">' + esc($d.lang['OFFS_' + r.offsite] || r.offsite) + '</span>' : '');
         }
         function steps(v, o, r) {
             const warn = r.arriveWarn === 'Y'
@@ -143,7 +146,8 @@ $.DLNFrame = {
                 { label: $d.lang['VISIT'],        name: 'visitMinutes', index: 'visitMinutes',    width: 95, align: 'right', sortable: false, formatter: visit },
                 { name: 'plannedRange', hidden: true }, { name: 'doneEarly', hidden: true }, { name: 'earlyReason', hidden: true }, { name: 'late', hidden: true },
                 { name: 'onTheWayAt', hidden: true }, { name: 'arrivedAt', hidden: true }, { name: 'doneAt', hidden: true },
-                { name: 'arriveWarn', hidden: true }, { name: 'arriveDistanceM', hidden: true }, { name: 'cancelInfo', hidden: true }
+                { name: 'arriveWarn', hidden: true }, { name: 'arriveDistanceM', hidden: true }, { name: 'cancelInfo', hidden: true }, { name: 'offsite', hidden: true },
+                { name: 'autoClosed', hidden: true }
             ],
             pager: '#jqGridPager',
             fluidHeight: false,
@@ -190,8 +194,11 @@ $.DLNFrame = {
             $t.loadPersonel(r.personelId);   // firmaya göre sırala, kayıtlı personeli seçili bırak
             const editable = r.editable === 'Y';
             $('#CUSTOMER_ID, #PLANNED_DATE, #PLANNED_TIME, #PLANNED_END_TIME, #PERSONEL_ID').prop('disabled', !editable);
-            $('#notEditable').prop('hidden', editable || r.status === 'DONE' || r.status === 'CANCELLED');
-            const finished = r.status === 'DONE' || r.status === 'CANCELLED';
+            const finished = r.status === 'DONE' || r.status === 'CANCELLED' || r.status === 'MISSED';
+            $('#notEditable').prop('hidden', editable || finished);
+            $('#missedInfo').prop('hidden', r.status !== 'MISSED');
+            $('#makeupInfo').prop('hidden', true);
+            $t.data.selectedTask = r;   // telafi görevi formu için
             $t.data.selectedStatus = r.status;   // iptal onayında "personel şu an firmada" uyarısı için
             $('#btnSave').prop('disabled', !editable);
             $('#btnCancelTask').prop('disabled', finished);
@@ -271,6 +278,27 @@ $.DLNFrame = {
         });
     },
 
+    /**
+     * Yapılmayan görevin telafisi: aynı firma / iş / saat / personelle yeni görev formu (tarih yarın). Kayıt "Ekle" ile;
+     * açıklamaya hangi görevin telafisi olduğu yazılır.
+     */
+    makeup: function () {
+        const $t = $.DLNFrame;
+        const r = $t.data.selectedTask;
+        if (!r) { return; }
+        $t.clearForm();
+        $('#CUSTOMER_ID').val(String(r.customerId)).trigger('change.select2');
+        $('#TITLE').val(r.title);
+        $('#PLANNED_DATE').val(moment().add(1, 'day').format('YYYY-MM-DD'));
+        $('#PLANNED_TIME').val(r.plannedTime || '');
+        $('#PLANNED_END_TIME').val(r.plannedEndTime || '');
+        const note = $t.data.lang['MAKEUP_DESC'].replace('%s', moment(r.plannedDate, 'YYYY-MM-DD').format('DD.MM.YYYY')).replace('%s', r.taskId);
+        $('#DESCRIPTION').val(note + (r.description ? '\n' + r.description : ''));
+        $t.loadPersonel(r.personelId);
+        $('#btnSave').prop('disabled', true);   // yeni kayıt: Ekle
+        $('#makeupInfo').prop('hidden', false);
+    },
+
     /** Yeni görev: bugünün tarihi, alanlar açık, iptal kapalı */
     clearForm: function () {
         const $t = $.DLNFrame;
@@ -283,6 +311,7 @@ $.DLNFrame = {
         $($t.form).clearValidation();
         $('#notEditable').prop('hidden', true);
         $('#cancelledInfo').prop('hidden', true).empty();
+        $('#missedInfo, #makeupInfo').prop('hidden', true);
         $('#historyCard').prop('hidden', true);
         $('#jqGrid').jqGrid('resetSelection');
         $t.data.selectedId = null;

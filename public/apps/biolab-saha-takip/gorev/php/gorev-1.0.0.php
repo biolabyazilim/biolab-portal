@@ -13,6 +13,8 @@
  *                     Biolab\Core\Sht\TaskHistory::record ile yazılır (Görevler, Harita, mobil API).
  *
  * Görev akışı (BIO\SHT\Task): NEW → ASSIGNED → ON_THE_WAY → ON_SITE → DONE; ya da CANCELLED.
+ * Gün sonu (core/Sht/DayClose): varılmayan görev MISSED ("Yapılmadı"); "Tamamladım" unutulan görev DONE + AUTO_CLOSED.
+ * Yapılmayan görevde ekran "Telafi görevi aç" ile aynı firma / iş / personelle yeni görev formu hazırlar (Ekle ile kaydedilir).
  * Personel adımları mobil uygulamadan ilerletir (api/saha.php?action=taskStatus).
  */
 
@@ -146,8 +148,8 @@ switch ($query) {
             if ((int) ($_POST["PERSONEL_ID"] ?? 0) > 0) { $where .= " AND p.personelId = :PERSONEL_ID"; $params["PERSONEL_ID"] = (int) $_POST["PERSONEL_ID"]; }
             $status = (string) ($_POST["STATUS"] ?? "ALL");
             if ($status === "OPEN") {
-                $where .= " AND mt.status NOT IN ('DONE', 'CANCELLED')";
-            } elseif (in_array($status, array(Task::NEW, Task::ASSIGNED, Task::ON_THE_WAY, Task::ON_SITE, Task::DONE, Task::CANCELLED), true)) {
+                $where .= " AND mt.status NOT IN ('DONE', 'CANCELLED', 'MISSED')";
+            } elseif (in_array($status, array(Task::NEW, Task::ASSIGNED, Task::ON_THE_WAY, Task::ON_SITE, Task::DONE, Task::CANCELLED, Task::MISSED), true)) {
                 $where .= " AND mt.status = :STATUS";
                 $params["STATUS"] = $status;
             }
@@ -171,8 +173,8 @@ switch ($query) {
             $page = max(1, (int) ($_POST["page"] ?? 1));
 
             $list = $db->createQuery("
-                SELECT mt.taskId, mt.title, mt.plannedAt, mt.plannedEndAt, mt.doneEarly, mt.earlyReason,
-                       mt.status, mt.onTheWayAt, mt.arrivedAt, mt.arriveDistanceM,
+                SELECT mt.taskId, mt.title, mt.plannedAt, mt.plannedEndAt, mt.doneEarly, mt.earlyReason, mt.autoClosed,
+                       mt.status, mt.onTheWayAt, mt.arrivedAt, mt.arriveDistanceM, mt.offsiteStatus,
                        mt.doneAt, mt.doneNote, mt.cancelledAt, cb.fullName cancelledByName,
                        c.customerName, c.city, p.personelId, p.personelCode, u.fullName
             " . $fromSql . $where . " ORDER BY " . $sortBy . " " . $direction . ", mt.taskId DESC")
@@ -188,6 +190,7 @@ switch ($query) {
                     "plannedRange" => shtRange($r["plannedAt"], $r["plannedEndAt"]),   // "13.11.2026 10:00–12:00"
                     "doneEarly"    => $r["doneEarly"],
                     "earlyReason"  => $r["earlyReason"],
+                    "autoClosed"   => $r["autoClosed"],   // gün sonu: "Tamamladım" basılmadı, sistem kapattı
                     "customerName" => $r["customerName"] . ($r["city"] ? " · " . $r["city"] : ""),
                     "title"        => $r["title"],
                     "personel"     => $r["fullName"] ? $r["fullName"] . " (" . $r["personelCode"] . ")" : null,
@@ -199,6 +202,8 @@ switch ($query) {
                     "onTheWayAt"   => $hm($r["onTheWayAt"]),
                     "arrivedAt"    => $hm($r["arrivedAt"]),
                     "arriveDistanceM" => $r["arriveDistanceM"],
+                    // Konum dışı "Vardım": PENDING (onay bekliyor, karar Bugün ekranında) / APPROVED / REJECTED
+                    "offsite"      => $r["offsiteStatus"],
                     "arriveWarn"   => $r["arriveDistanceM"] !== null && $r["arriveDistanceM"] > SHT_ARRIVE_WARN_M ? "Y" : "N",
                     "doneAt"       => $hm($r["doneAt"]),
                     "visitMinutes" => ($r["arrivedAt"] && $r["doneAt"]) ? (int) floor(($r["doneAt"]->getTimestamp() - $r["arrivedAt"]->getTimestamp()) / 60) : null,
