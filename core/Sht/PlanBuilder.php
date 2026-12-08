@@ -25,6 +25,9 @@ use Doctrine\ORM\EntityManagerInterface;
  *                   gün ilk firmada başlar. Yol = kuş uçuşu × kıvrım katsayısı ÷ ortalama hız; konumsuz firmaya sabit dk.
  *                   Öğle arası 12:00'den sonraki ilk boşlukta (o an süren ziyaret bitince); 13:30'u aşan uzun ziyaretin
  *                   içindeyse ziyaret öğle arası kadar uzar.
+ *                   Firma ziyaret saati (FIRM_HOURS) olan ziyaret aralığında başlar: rota sırasındaki diğer ziyaretler ondan
+ *                   önce ancak aralığa yetişilebiliyorsa yapılır, gerekirse personel bekler. Aralığa sığmayan ziyaret OFF_TIME;
+ *                   taşma adımı onu aynı haftada aralığa sığdığı güne taşımayı dener.
  *   5. Taşma        Gün mesai bitişini aşarsa seyrek ziyaretler (sabit günlü olmayan) aynı haftada sığan güne kaydırılır
  *                   (MOVED); yine sığmazsa taşan ziyaretler OVER (TAŞMA).
  *
@@ -35,7 +38,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *   öğle arasıyla yeniden hesaplanır; taşan gün yukarıdaki gibi rahatlatılır (MOVED). Excel'de hiç ziyareti olmayan personelin
  *   planı baştan üretilir.
  *
- * Kurallar plan başlangıç gününde geçerli olanlardır (personel kapalı günü, çalışma saati, firma sabit günü;
+ * Kurallar plan başlangıç gününde geçerli olanlardır (personel kapalı günü, çalışma saati, firma sabit günü, firma ziyaret saati;
  * firma aralığı / süresi VisitNeed içinde). Dönem içinde başlayan / biten kural bir sonraki üretimde etkili olur.
  */
 final class PlanBuilder
@@ -48,7 +51,11 @@ final class PlanBuilder
     private array $loc = [];             // firma → [lat, lon] | null
     private array $offDays = [];         // personel → [gün no]
     private array $hours = [];           // personel → [başlangıç dk, bitiş dk]
-    private array $fixedDay = [];        // firma → personel (0 = hepsi) → gün no
+    private array $monthExact = [];      // firma → personel (0 = hepsi) → true (FIRM_MONTH_EXACT)
+    private array $fixedDay = [];        // firma → personel (0 = hepsi) → [gün no] (tek gün ya da Pzt-Çar-Cum gibi birden çok)
+    private array $leaves = [];          // personel → [[başlangıç, bitiş|null]] (STAFF_LEAVE; tarihe göre, plan başında geçerli olmasa da)
+    private array $firmHours = [];       // firma → personel (0 = hepsi) → [başlangıç dk, bitiş dk]
+    private array $prefDays = [];        // görev (ASSIGN_ID) → gün no: öneriden atanan firmanın koordinatörce seçilen günü
 
     public function __construct(private EntityManagerInterface $em, private int $companyId, ?array $settings = null)
     {
@@ -74,6 +81,20 @@ final class PlanBuilder
     public function fix(array $base, \DateTimeImmutable $start, int $weeks): array
     {
         return $this->run($start, $weeks, $base, null);
+    }
+
+    /**
+     * Onaylı plana tek görev ekler (core/Sht/SuggestApply): personelin plandaki ziyaretleri ($base) yerinde kalır, yeni görev
+     * fix() kuralıyla yerleşir; $day verilirse o gün (personelin çalışma günüyse). Dönüş fix() ile aynı (yalnız o personel).
+     */
+    public function addOne(array $base, \DateTimeImmutable $start, int $weeks, int $staffId, int $assignId, ?int $day): array
+    {
+        $this->prefDays = $day !== null ? [$assignId => $day] : [];
+        try {
+            return $this->run($start, $weeks, $base, $staffId);
+        } finally {
+            $this->prefDays = [];
+        }
     }
 
     private function run(\DateTimeImmutable $start, ?int $weeks, ?array $base, ?int $onlyStaffId): array
@@ -139,7 +160,9 @@ final class PlanBuilder
             foreach ($days as $d) {
                 $date = $monday->modify('+' . ($w * 7 + $d - 1) . ' days');
                 $key = $date->format('Y-m-d');
-                $off = $date < $start || $date > $end || isset($holidays[$key]);
+                $leave = false;   // personel izni: tatil gibi (ziyaret aynı haftada başka güne kayar)
+                foreach ($this->leaves[$sid] ?? [] as [$ls, $le]) { if ($date >= $ls && ($le === null || $date <= $le)) { $leave = true; } }
+                $off = $date < $start || $date > $end || isset($holidays[$key]) || $leave;
                 $half = !$off && isset($halfDays[$key]);
                 $endMin = $half ? min($dEnd, $halfEnd) : $dEnd;
                 $cap = $off ? 0 : max(0, $endMin - $dStart - ($half || $endMin <= self::LUNCH_AT ? 0 : $lunch));
@@ -147,21 +170,42 @@ final class PlanBuilder
                                 'holiday' => !$off ? false : ($date >= $start && $date <= $end)];
             }
         }
-        return ['days' => $days, 'dStart' => $dStart, 'dEnd' => $dEnd, 'cal' => $cal];
+        return ['days' => $days, 'dStart' => $dStart, 'dEnd' => $dEnd, 'cal' => $cal, 'start' => $start, 'end' => $end];
     }
 
     private function makeItems(int $sid, array $rows, array $days): array
     {
+        // Ortak ziyaret (VisitNeed 'joint'): grup tek kalem — ana firmanın satırı, süre = grubun toplamı; üyeler çıktıda bölünür
+        $members = [];
+        foreach ($rows as $r) {
+            if (($r['joint'] ?? null) !== null) { $members[$r['joint']['key']][] = ['a' => $r['assignId'], 'c' => $r['customerId'], 'vm' => $r['visitMin'], 'main' => $r['joint']['main']]; }
+        }
         $items = [];
         foreach ($rows as $r) {
+            if (($r['joint'] ?? null) !== null && !$r['joint']['main']) { continue; }
             $cid = $r['customerId'];
             $items[] = ['a' => $r['assignId'], 'c' => $cid, 'v' => $r['visitMin'], 'k' => max(1, $r['weeks']), 'n' => max(1, $r['daysPerWeek']),
-                        'loc' => $this->loc[$cid] ?? null, 'fix' => $this->fixedDay[$cid][$sid] ?? $this->fixedDay[$cid][0] ?? null,
-                        'monthly' => $r['monthlyMin'], 'days' => [], 'o' => 0];
+                        'loc' => $this->loc[$cid] ?? null,
+                        'fix' => null, 'fixList' => isset($this->prefDays[$r['assignId']]) ? [$this->prefDays[$r['assignId']]]
+                                 : ($this->fixedDay[$cid][$sid] ?? $this->fixedDay[$cid][0] ?? []),
+                        'tw' => $this->firmHours[$cid][$sid] ?? $this->firmHours[$cid][0] ?? null,
+                        'exact' => $this->monthExact[$cid][$sid] ?? $this->monthExact[$cid][0] ?? false,
+                        'monthly' => $r['monthlyMin'], 'days' => [], 'o' => 0, 'members' => null];
+            if (($r['joint'] ?? null) !== null) {
+                $m = $members[$r['assignId']];
+                usort($m, fn ($x, $y) => $y['main'] <=> $x['main']);   // ana firma önce
+                $last = array_key_last($items);
+                $items[$last]['members'] = $m;
+                $items[$last]['v'] = $r['joint']['totalMin'];
+                $items[$last]['monthly'] = array_sum(array_map(fn ($x) => $x['monthlyMin'], array_filter($rows, fn ($x) => ($x['joint']['key'] ?? null) === $r['assignId'])));
+            }
         }
         foreach ($items as &$it) {
             $it['w'] = $it['v'] * $it['n'] / $it['k'];
-            $it['fixDayOk'] = $it['fix'] !== null && in_array($it['fix'], $days, true);
+            // Sabit günlerden çalışılmayanlar (personel kapalı günü) atılır; kalan varsa kural geçerli
+            $it['fixList'] = array_values(array_intersect($it['fixList'], $days));
+            $it['fix'] = $it['fixList'][0] ?? null;
+            $it['fixDayOk'] = $it['fix'] !== null;
         }
         unset($it);
         return $items;
@@ -199,7 +243,48 @@ final class PlanBuilder
             }
         }
 
+        $this->exactMonths($plan, $items, $cal, $ctx['start'], $ctx['end']);
         return $this->finish($sid, $rows, $items, $plan, $ctx, $skipped, $W);
+    }
+
+    /**
+     * Ayda tam süre (FIRM_MONTH_EXACT): plan dönemine tam sığan her takvim ayında firmanın KATİP aylık süresi, o ayın ziyaretlerine
+     * bölünür (son ziyaret yuvarlama farkını alır). Ziyaret saat aralığından uzun olamaz (aralık yetmezse ay eksik kalır).
+     * Arife gibi kısaltılmış ziyaretler olduğu gibi kalır, kalan süre diğerlerine bölünür. Dönem başı / sonundaki kısmi aylara dokunulmaz.
+     */
+    private function exactMonths(array &$plan, array $items, array $cal, \DateTimeImmutable $start, \DateTimeImmutable $end): void
+    {
+        $refs = [];   // [ziyaret kalemi][ay] = list<[w, d, k]>
+        foreach ($plan as $w => $byDay) {
+            foreach ($byDay as $d => $vs) {
+                foreach ($vs as $k => $v) {
+                    if (!$items[$v['i']]['exact']) { continue; }
+                    $refs[$v['i']][$cal[$w][$d]['date']->format('Y-m')][] = [$w, $d, $k];
+                }
+            }
+        }
+        foreach ($refs as $i => $months) {
+            $it = $items[$i];
+            $cap = $it['tw'] !== null ? $it['tw'][1] - $it['tw'][0] : null;
+            foreach ($months as $ym => $list) {
+                $first = new \DateTimeImmutable($ym . '-01');
+                if ($first < $start || $first->modify('last day of this month') > $end) { continue; }
+                $free = [];
+                $left = (int) $it['monthly'];
+                foreach ($list as $ref) {
+                    $vm = $plan[$ref[0]][$ref[1]][$ref[2]]['vm'] ?? null;
+                    if ($vm !== null) { $left -= $vm; } else { $free[] = $ref; }
+                }
+                if (!$free) { continue; }
+                $n = count($free);
+                $each = max(1, intdiv(max(0, $left), $n));
+                foreach ($free as $j => $ref) {
+                    $vm = $j === $n - 1 ? max(1, $left - $each * ($n - 1)) : $each;
+                    if ($cap !== null) { $vm = min($vm, $cap); }
+                    $plan[$ref[0]][$ref[1]][$ref[2]]['vm'] = $vm;
+                }
+            }
+        }
     }
 
     /** Rota + taşma kaydırma + ziyaret satırları + personel özeti */
@@ -214,7 +299,7 @@ final class PlanBuilder
             foreach ($days as $d) { $routes[$w][$d] = $this->route($plan[$w][$d] ?? [], $items, $cal[$w][$d], $dStart); }
             foreach ($days as $d) {
                 $guard = 0;
-                while ($routes[$w][$d]['over'] && $guard++ < 20) {
+                while (($routes[$w][$d]['over'] || $routes[$w][$d]['miss']) && $guard++ < 20) {
                     $m = $this->relieve($plan, $routes, $items, $cal, $w, $d, $days, $dStart);
                     if ($m === false) { break; }
                     $moved++;
@@ -232,14 +317,35 @@ final class PlanBuilder
                 if (!$r['stops']) { continue; }
                 $dayLens[] = $r['endAt'] - $dStart;
                 $overDays += $r['over'] ? 1 : 0;
-                foreach ($r['stops'] as $seq => $st) {
+                $seq = 0;
+                foreach ($r['stops'] as $st) {
                     $it = $items[$st['i']];
                     $flags = $st['flags'];
                     if ($st['end'] > $cal[$w][$d]['end']) { $flags[] = PlanVisit::OVER; }
-                    $out[] = ['staffId' => $sid, 'assignId' => $it['a'], 'customerId' => $it['c'], 'date' => $cal[$w][$d]['date']->format('Y-m-d'),
-                              'week' => $w + 1, 'day' => $d, 'seq' => $seq + 1, 'start' => $st['start'], 'end' => $st['end'], 'visitMin' => $st['vm'],
-                              'travelMin' => $st['travel'], 'travelKm' => $st['km'], 'region' => $st['region'], 'flags' => array_values(array_unique($flags))];
+                    $base = ['staffId' => $sid, 'date' => $cal[$w][$d]['date']->format('Y-m-d'), 'week' => $w + 1, 'day' => $d,
+                             'region' => $st['region'], 'jointKey' => null];
                     $byAssign[$it['a']] = ($byAssign[$it['a']] ?? 0) + $st['vm'];
+                    if ($it['members'] === null) {
+                        $out[] = $base + ['assignId' => $it['a'], 'customerId' => $it['c'], 'seq' => ++$seq, 'start' => $st['start'], 'end' => $st['end'],
+                                          'visitMin' => $st['vm'], 'travelMin' => $st['travel'], 'travelKm' => $st['km'], 'flags' => array_values(array_unique($flags))];
+                        continue;
+                    }
+                    // Ortak ziyaret: firmalar arka arkaya, süre KATİP oranıyla (ziyaret kısaldıysa — arife — oran korunur), yol 0.
+                    // Öğle arası ziyaretin içine düştüyse (bitiş uzadıysa) 12:00'de firmada olunan firmanın süresine eklenir.
+                    $t = $st['start'];
+                    $left = $st['vm'];
+                    $n = count($it['members']);
+                    $ext = $st['end'] - $st['start'] - $st['vm'];
+                    foreach ($it['members'] as $mi => $m) {
+                        $vm = $mi === $n - 1 ? $left : (int) round($st['vm'] * $m['vm'] / max(1, $it['v']));
+                        $left -= $vm;
+                        $end = $t + $vm;
+                        if ($ext > 0 && ($end > self::LUNCH_AT || $mi === $n - 1)) { $end += $ext; $ext = 0; }
+                        $out[] = ['jointKey' => $it['a'], 'assignId' => $m['a'], 'customerId' => $m['c'], 'seq' => ++$seq, 'start' => $t, 'end' => $end,
+                                  'visitMin' => $vm, 'travelMin' => $mi === 0 ? $st['travel'] : 0, 'travelKm' => $mi === 0 ? $st['km'] : 0.0,
+                                  'flags' => array_values(array_unique(array_merge($flags, [PlanVisit::JOINT])))] + $base;
+                        $t = $end;
+                    }
                 }
             }
         }
@@ -344,6 +450,8 @@ final class PlanBuilder
             foreach ($days as $d) { $avg[$d] = array_sum(array_column($L, $d)) / max(1, $W); }
             if ($it['n'] >= count($days)) {
                 $it['days'] = $days;
+            } elseif ($it['fixDayOk'] && count($it['fixList']) > 1) {
+                $it['days'] = $this->fixedDays($avg, $it);
             } elseif ($it['n'] > 1) {
                 $it['days'] = $this->bestDays($avg, $it['n'], $it['fixDayOk'] ? $it['fix'] : null);
             } elseif ($it['fixDayOk']) {
@@ -417,6 +525,8 @@ final class PlanBuilder
             $it = &$items[$i];
             if ($it['n'] >= $nDays) {
                 $it['days'] = $days;
+            } elseif ($it['fixDayOk'] && count($it['fixList']) > 1) {
+                $it['days'] = $this->fixedDays($load, $it);
             } elseif ($it['n'] > 1) {
                 $it['days'] = $this->bestDays($load, $it['n'], $it['fixDayOk'] ? $it['fix'] : null);
             } elseif ($it['fixDayOk']) {
@@ -489,6 +599,17 @@ final class PlanBuilder
             $items[$i]['days'] = [$d];
             $load[$d] += $items[$i]['w'];
         }
+    }
+
+    /**
+     * Birden çok sabit gün (Pzt-Çar-Cum): ziyaret günleri bu listeden seçilir. Haftalık gün sayısı listeden azsa
+     * (süre aralığa sığıyorsa) listedeki en az yüklü günler; yoksa listenin hepsi.
+     */
+    private function fixedDays(array $load, array $it): array
+    {
+        $list = $it['fixList'];
+        if ($it['n'] >= count($list)) { return $list; }
+        return $this->bestDays(array_intersect_key($load, array_flip($list)), $it['n'], null);
     }
 
     /** n gün: toplam yükü en dengeli olan gün seti (eşitlikte günler arası açıklık büyük olan) */
@@ -669,7 +790,10 @@ final class PlanBuilder
             $l = $load($ww, $x);
             return $l !== null && $l + $it['v'] + self::EST_TRAVEL <= $cal[$ww][$x]['cap'];
         };
-        $alt = $this->altDay($plan, $cal, $w, $d, $it, $items, $days);
+        // Birden çok sabit günü olan firma (Pzt-Çar-Cum) yalnız kendi günlerine kayar; boş sabit gün yoksa ziyaret yapılmaz
+        // ("ayda tam" kuralı varsa ayın kalan ziyaretleri süreyi tamamlar)
+        $moveDays = $it['fixDayOk'] && count($it['fixList']) > 1 ? array_values(array_intersect($days, $it['fixList'])) : $days;
+        $alt = $this->altDay($plan, $cal, $w, $d, $it, $items, $moveDays);
         if ($alt !== null && $fits($w, $alt)) { return [$w, $alt]; }
         if ($it['k'] > 1) {
             foreach ([$w + 1, $w - 1] as $ww) {
@@ -688,11 +812,15 @@ final class PlanBuilder
         foreach ($days as $x) {
             if ($x === $d || $cal[$w][$x]['cap'] <= 0 || in_array($x, $it['days'], true)) { continue; }
             $load = 0;
+            $slot = 0;   // aynı saat aralığını isteyen ziyaretler
             foreach ($plan[$w][$x] ?? [] as $v) {
                 if ($items[$v['i']]['a'] === $it['a']) { continue 2; }
                 $load += $items[$v['i']]['v'] + self::EST_TRAVEL;
+                $o = $items[$v['i']]['tw'];
+                if ($it['tw'] !== null && $o !== null && $o[0] < $it['tw'][1] && $it['tw'][0] < $o[1]) { $slot += $items[$v['i']]['v'] + self::EST_TRAVEL; }
             }
             $r = ($load + $it['v']) / $cal[$w][$x]['cap'] + abs($x - $d) * 0.01;   // eşitlikte yakın gün
+            if ($it['tw'] !== null && $slot + $it['v'] > $it['tw'][1] - $it['tw'][0]) { $r += 10; }   // saat aralığı dolu: son seçenek
             if ($bestLoad === null || $r < $bestLoad) { $bestLoad = $r; $best = $x; }
         }
         return $best;
@@ -705,7 +833,7 @@ final class PlanBuilder
      */
     private function route(array $visits, array $items, array $cal, int $dStart): array
     {
-        if (!$visits) { return ['stops' => [], 'endAt' => $dStart, 'over' => false, 'used' => 0]; }
+        if (!$visits) { return ['stops' => [], 'endAt' => $dStart, 'over' => false, 'used' => 0, 'miss' => 0]; }
         $withLoc = [];
         $noLoc = [];
         foreach ($visits as $v) {
@@ -725,27 +853,69 @@ final class PlanBuilder
             $seq = array_merge($order, $noLoc);
         }
 
+        // Saat aralıklı ziyaretler (FIRM_HOURS) aralık başlangıcına göre sırayla; diğerleri rota sırasında
+        $timed = array_values(array_filter($seq, fn ($v) => $items[$v['i']]['tw'] !== null));
+        $free = array_values(array_filter($seq, fn ($v) => $items[$v['i']]['tw'] === null));
+        usort($timed, fn ($a, $b) => $items[$a['i']]['tw'] <=> $items[$b['i']]['tw']);
+
         $t = $dStart;
         $lunch = $cal['lunch'];
         $lunchDone = $lunch === 0;
         $stops = [];
         $prev = null;
-        foreach ($seq as $v) {
+        $miss = 0;
+        while ($free || $timed) {
+            // Sıradaki saatli ziyarete yetişilebiliyorsa önce rota sırasındaki ilk uygun ziyaret, yoksa saatli ziyaret
+            $pick = null;
+            if ($timed) {
+                $T = $timed[0];
+                $tw = $items[$T['i']]['tw'];
+                $latest = max($tw[0], $tw[1] - ($T['vm'] ?? $items[$T['i']]['v']));   // en geç başlama
+                foreach ($free as $k => $u) {
+                    $iu = $items[$u['i']];
+                    $tu = $prev === null ? 0 : $this->travel($items[$prev['i']]['loc'], $iu['loc'])[0];
+                    $eu = $t + $tu + ($u['vm'] ?? $iu['v']);
+                    $eu += $this->travel($iu['loc'], $items[$T['i']]['loc'])[0];
+                    if (!$lunchDone && $eu >= self::LUNCH_AT) { $eu += $lunch; }
+                    if ($eu <= $latest) { $pick = $k; break; }
+                }
+            } elseif ($free) {
+                $pick = 0;
+            }
+            if ($pick !== null) {
+                $v = $free[$pick];
+                array_splice($free, $pick, 1);
+            } else {
+                $v = array_shift($timed);
+            }
+
             $it = $items[$v['i']];
             [$tm, $km] = $prev === null ? [0, 0.0] : $this->travel($items[$prev['i']]['loc'], $it['loc']);
             $t += $tm;
             if (!$lunchDone && $t >= self::LUNCH_AT) { $t += $lunch; $lunchDone = true; }
             $s = $t;
-            $e = $t + ($v['vm'] ?? $it['v']);
+            $vm = $v['vm'] ?? $it['v'];
+            $flags = $v['flags'];
+            if ($it['tw'] !== null) {
+                $s = max($t, $it['tw'][0]);   // aralık başlamadıysa bekler
+                // Bekleme öğle arasını kapsıyorsa öğle arası beklemede; kısa beklemede başlangıç öğle arası kadar kayar
+                if (!$lunchDone && $s >= self::LUNCH_AT) { $lunchDone = true; if ($s - $t < $lunch) { $s = $t + $lunch; } }
+                $flags[] = PlanVisit::TIMED;
+            }
+            $e = $s + $vm;
             // 12:00'de süren kısa ziyaret uzamaz: bitince öğle arası (sonraki ziyaretten önce). 13:30'u aşan uzun ziyaret
             // (ör. tam gün firma) öğle arasını içerir: bitişi öğle arası kadar uzar.
             if (!$lunchDone && $s < self::LUNCH_AT && $e > self::LUNCH_LATEST) { $e += $lunch; $lunchDone = true; }
-            $stops[] = ['i' => $v['i'], 'region' => $v['region'], 'flags' => $v['flags'], 'start' => $s, 'end' => $e, 'travel' => $tm, 'km' => $km,
-                        'vm' => $v['vm'] ?? $it['v']];
+            if ($it['tw'] !== null && $s + $vm > $it['tw'][1]) {   // aralığa sığmadı
+                $flags[] = PlanVisit::OFF_TIME;
+                $miss++;
+            }
+            $stops[] = ['i' => $v['i'], 'region' => $v['region'], 'flags' => array_values(array_unique($flags)), 'start' => $s, 'end' => $e,
+                        'travel' => $tm, 'km' => $km, 'vm' => $vm];
             $t = $e;
             $prev = $v;
         }
-        return ['stops' => $stops, 'endAt' => $t, 'over' => $t > $cal['end'], 'used' => $t - $dStart];
+        return ['stops' => $stops, 'endAt' => $t, 'over' => $t > $cal['end'], 'used' => $t - $dStart, 'miss' => $miss];
     }
 
     /** Ziyareti sıradaki en ucuz yere koyar (eklenen km en az); konumsuzsa sona */
@@ -836,10 +1006,19 @@ final class PlanBuilder
     {
         $cands = [];
         $half = !empty($cal[$w][$d]['half']);   // arife: haftalık ziyaret de başka güne kayabilir
+        // Saat aralığına sığmayan ziyaret (taşma yoksa yalnız onlar): haftalık da olsa aralığına sığdığı güne taşınabilir
+        $missed = [];
+        foreach ($routes[$w][$d]['stops'] as $st) {
+            if (in_array(PlanVisit::OFF_TIME, $st['flags'], true)) { $missed[$st['i']] = true; }
+        }
+        $onlyMissed = !$routes[$w][$d]['over'];
+        // Saat çakışması varsa: sabit günlü olmayan saatli ziyaretler (sığmayan önce) — biri gidince diğeri aralığına sığar
         foreach ($plan[$w][$d] as $idx => $v) {
             $it = $items[$v['i']];
-            if (($it['k'] > 1 || $half) && $it['n'] === 1 && !in_array(PlanVisit::FIXED, $v['flags'], true)
-                && !in_array(PlanVisit::MOVED, $v['flags'], true)) {
+            if (in_array(PlanVisit::FIXED, $v['flags'], true) || in_array(PlanVisit::MOVED, $v['flags'], true)) { continue; }
+            if ($missed && $it['tw'] !== null) {
+                $cands[$idx] = $it['v'] + (isset($missed[$v['i']]) ? 100000 : 50000);
+            } elseif (!$onlyMissed && $it['n'] === 1 && ($it['k'] > 1 || $half)) {
                 $cands[$idx] = $it['v'];
             }
         }
@@ -856,7 +1035,7 @@ final class PlanBuilder
                 $try = $plan[$w][$x] ?? [];
                 $try[] = $v + ['flags' => []];
                 $r = $this->route($try, $items, $cal[$w][$x], $dStart);
-                if ($r['over']) { continue; }
+                if ($r['over'] || $r['miss'] > ($routes[$w][$x]['miss'] ?? 0)) { continue; }
                 if ($bestR === null || $r['used'] < $bestR['used']) { $best = $x; $bestR = $r; }
             }
             if ($best === null) { continue; }
@@ -890,6 +1069,10 @@ final class PlanBuilder
         foreach ($this->em->createQuery("SELECT r FROM BIO\SHT\PlanRule r WHERE IDENTITY(r.company) = :C AND r.recordFl > 0")
                      ->setParameter('C', $this->companyId)->getResult() as $r) {
             /** @var PlanRule $r */
+            if ($r->isApplied() && $r->getRuleType() === PlanRule::STAFF_LEAVE && $r->getStaff() !== null) {
+                $this->leaves[$r->getStaff()->getStaffId()][] = [$r->getStartDate(), $r->getEndDate()];
+                continue;
+            }
             if (!$r->isApplied() || !$r->isValidOn($on)) { continue; }
             $sid = $r->getStaff()?->getStaffId() ?? 0;
             $val = (string) $r->getRuleValue();
@@ -903,7 +1086,15 @@ final class PlanBuilder
                     }
                     break;
                 case PlanRule::FIRM_FIXED_DAY:
-                    if ($r->getCustomer() !== null) { $this->fixedDay[$r->getCustomer()->getCustomerId()][$sid] = (int) $val; }
+                    if ($r->getCustomer() !== null) { $this->fixedDay[$r->getCustomer()->getCustomerId()][$sid] = VisitNeed::dayList($val); }
+                    break;
+                case PlanRule::FIRM_MONTH_EXACT:
+                    if ($r->getCustomer() !== null) { $this->monthExact[$r->getCustomer()->getCustomerId()][$sid] = true; }
+                    break;
+                case PlanRule::FIRM_HOURS:
+                    if ($r->getCustomer() !== null && preg_match('/^(\d\d:\d\d)-(\d\d:\d\d)$/', $val, $m)) {
+                        $this->firmHours[$r->getCustomer()->getCustomerId()][$sid] = [PlanSettings::minutes($m[1]), PlanSettings::minutes($m[2])];
+                    }
                     break;
             }
         }

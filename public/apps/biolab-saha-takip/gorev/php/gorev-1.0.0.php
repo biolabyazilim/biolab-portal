@@ -22,6 +22,7 @@
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
 use Biolab\Core\Sht\TaskHistory;
+use Biolab\Core\Sht\TaskOps;
 use Biolab\Core\Sht\TraccarClient;
 use BIO\SHT\Customer;
 use BIO\SHT\Personel;
@@ -174,7 +175,7 @@ switch ($query) {
 
             $list = $db->createQuery("
                 SELECT mt.taskId, mt.title, mt.plannedAt, mt.plannedEndAt, mt.doneEarly, mt.earlyReason, mt.autoClosed,
-                       mt.status, mt.onTheWayAt, mt.arrivedAt, mt.arriveDistanceM, mt.offsiteStatus,
+                       mt.status, mt.onTheWayAt, mt.arrivedAt, mt.arriveDistanceM, mt.offsiteStatus, mt.unplannedStatus,
                        mt.doneAt, mt.doneNote, mt.cancelledAt, cb.fullName cancelledByName,
                        c.customerName, c.city, p.personelId, p.personelCode, u.fullName
             " . $fromSql . $where . " ORDER BY " . $sortBy . " " . $direction . ", mt.taskId DESC")
@@ -204,6 +205,8 @@ switch ($query) {
                     "arriveDistanceM" => $r["arriveDistanceM"],
                     // Konum dışı "Vardım": PENDING (onay bekliyor, karar Bugün ekranında) / APPROVED / REJECTED
                     "offsite"      => $r["offsiteStatus"],
+                    // Plan dışı ziyaret (personel telefondan açtı): PENDING (karar Bugün ekranında) / APPROVED / REJECTED
+                    "unplanned"    => $r["unplannedStatus"],
                     "arriveWarn"   => $r["arriveDistanceM"] !== null && $r["arriveDistanceM"] > SHT_ARRIVE_WARN_M ? "Y" : "N",
                     "doneAt"       => $hm($r["doneAt"]),
                     "visitMinutes" => ($r["arrivedAt"] && $r["doneAt"]) ? (int) floor(($r["doneAt"]->getTimestamp() - $r["arrivedAt"]->getTimestamp()) / 60) : null,
@@ -271,74 +274,19 @@ switch ($query) {
     case "setSave":
         $execType = ET_SAVE;
         try{
-            $taskId   = (int) ($_POST["TASK_ID"] ?? 0);
-            $title    = trim((string) ($_POST["TITLE"] ?? ""));
-            $desc     = trim((string) ($_POST["DESCRIPTION"] ?? ""));
-            $day      = shtDay($_POST["PLANNED_DATE"] ?? "");
-            $time     = trim((string) ($_POST["PLANNED_TIME"] ?? ""));       // başlangıç (zorunlu)
-            $endTime  = trim((string) ($_POST["PLANNED_END_TIME"] ?? ""));   // bitiş (zorunlu, başlangıçtan sonra)
-            $task     = $taskId > 0 ? $db->getRepository(Task::class)->findOneBy(array("taskId" => $taskId, "company" => $companyId)) : null;
-            $customer = $db->getRepository(Customer::class)->findOneBy(array("customerId" => (int) ($_POST["CUSTOMER_ID"] ?? 0), "company" => $companyId));
-            $pid      = (int) ($_POST["PERSONEL_ID"] ?? 0);
-            $personel = $pid > 0 ? $db->getRepository(Personel::class)->findOneBy(array("personelId" => $pid, "company" => $companyId)) : null;
-
-            $error = null;
-            if ($taskId > 0 && ($task === null || $task->isDeleted())) { $error = $lang["NO_RECORDS_FOUND"]; }
-            elseif ($task !== null && !$task->isEditable()) { $error = $lang["ERR_NOT_EDITABLE"]; }
-            elseif ($customer === null || $customer->isDeleted()) { $error = $lang["ERR_CUSTOMER_ID"]; }
-            elseif ($title === "" || mb_strlen($title) > 200) { $error = $lang["ERR_TITLE"]; }
-            elseif ($day === null) { $error = $lang["ERR_PLANNED_DATE"]; }
-            elseif (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) { $error = $lang["ERR_PLANNED_TIME"]; }
-            elseif (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $endTime)) { $error = $lang["ERR_PLANNED_END_TIME"]; }
-            elseif ($endTime <= $time) { $error = $lang["ERR_END_BEFORE_START"]; }
-            elseif ($pid > 0 && ($personel === null || $personel->isDeleted() || !$personel->isActive())) { $error = $lang["ERR_PERSONEL_ID"]; }
-            if ($error !== null) { $resCode = 1; $resMsg = $error; break; }
-
-            $now = new \DateTimeImmutable();
-            $isNew = $task === null;
-            $plannedAt = $day->modify($time);
-            $plannedEndAt = $day->modify($endTime);
-            $descVal = $desc !== "" ? mb_substr($desc, 0, 1000) : null;
-            $changed = array();   // geçmişte "Güncellendi: görev adı, gün" notu
-            if ($isNew) {
-                $task = new Task($customer, $title);
-                $db->persist($task);
-                $resMsg = $lang["RECORD_IS_ADDED"];
-            } else {
-                if ($task->getCustomer() !== $customer) { $changed[] = $lang["CUSTOMER_ID"] . ": " . $task->getCustomer()->getCustomerName() . " → " . $customer->getCustomerName(); }
-                if ($task->getTitle() !== $title) { $changed[] = $lang["TITLE"] . ": " . $task->getTitle() . " → " . $title; }
-                $oldRange = shtRange($task->getPlannedAt(), $task->getPlannedEndAt());
-                $newRange = shtRange($plannedAt, $plannedEndAt);
-                if ($oldRange !== $newRange) { $changed[] = $lang["PLANNED_AT"] . ": " . ($oldRange ?: "–") . " → " . $newRange; }
-                if ($task->getDescription() !== $descVal) { $changed[] = $lang["DESCRIPTION"]; }
-                $task->setCustomer($customer)->setTitle($title);
-                $resMsg = $lang["RECORD_IS_CHANGED"];
+            try {
+                $res = (new TaskOps($db, $companyId))->save(array(
+                    "taskId" => (int) ($_POST["TASK_ID"] ?? 0), "customerId" => (int) ($_POST["CUSTOMER_ID"] ?? 0),
+                    "title" => $_POST["TITLE"] ?? "", "description" => $_POST["DESCRIPTION"] ?? "",
+                    "date" => (string) ($_POST["PLANNED_DATE"] ?? ""), "time" => (string) ($_POST["PLANNED_TIME"] ?? ""),
+                    "endTime" => (string) ($_POST["PLANNED_END_TIME"] ?? ""), "personelId" => (int) ($_POST["PERSONEL_ID"] ?? 0),
+                ), TaskLog::SRC_TASKS, array("CUSTOMER_ID" => $lang["CUSTOMER_ID"], "TITLE" => $lang["TITLE"],
+                                             "PLANNED_AT" => $lang["PLANNED_AT"], "DESCRIPTION" => $lang["DESCRIPTION"]));
+            } catch (\DomainException $e) {
+                $resCode = 1; $resMsg = TaskOps::message($e, $lang); break;
             }
-            $fromStatus = $isNew ? null : $task->getStatus();
-            $task->setDescription($descVal)->setPlannedAt($plannedAt)->setPlannedEndAt($plannedEndAt);
-            $prev = $task->getPersonel();
-            if ($prev !== $personel) {
-                $task->assign($personel, $now);
-            }
-            // Görev geçmişi: yeni görev / değişen alanlar / kişi değişikliği
-            if ($isNew) {
-                TaskHistory::record($db, $task, TaskLog::CREATED, TaskLog::SRC_TASKS, null, null);
-            } else {
-                if ($changed) {
-                    TaskHistory::record($db, $task, TaskLog::UPDATED, TaskLog::SRC_TASKS, $fromStatus, $prev, $now, implode(" · ", $changed));
-                }
-                if (($act = TaskHistory::assignmentAction($prev, $personel)) !== null) {
-                    TaskHistory::record($db, $task, $act, TaskLog::SRC_TASKS, $fromStatus, $prev);
-                }
-            }
-            $db->flush();
-            // Telefona bildirim (Firebase kurulu değilse atlanır): yeni kişiye "Yeni görev", eskisine "başkasına verildi"
-            if ($prev !== $personel) {
-                if ($personel !== null) { \Biolab\Core\Sht\PushService::taskAssigned($db, $task); }
-                if ($prev !== null) { \Biolab\Core\Sht\PushService::taskWithdrawn($db, $task, $prev, false); }
-            }
-
-            $resObject = array("TASK_ID" => $task->getTaskId());
+            $resMsg = $res["isNew"] ? $lang["RECORD_IS_ADDED"] : $lang["RECORD_IS_CHANGED"];
+            $resObject = array("TASK_ID" => $res["task"]->getTaskId());
             $resCode = 0;
         }catch(Exception $exMain){
             $resCode = 100;
@@ -349,21 +297,16 @@ switch ($query) {
     case "setCancel":
         $execType = ET_SAVE;
         try{
-            $task = $db->getRepository(Task::class)->findOneBy(array("taskId" => (int) ($_POST["TASK_ID"] ?? 0), "company" => $companyId));
-            if ($task === null || $task->isDeleted()) {
-                $resCode = 21; $resMsg = $lang["NO_RECORDS_FOUND"];
-            } elseif ($task->isFinished()) {
-                $resCode = 1; $resMsg = $lang["ERR_ALREADY_FINISHED"];
-            } else {
-                $prev = $task->getPersonel();
-                $from = $task->getStatus();
-                $task->cancel(new \DateTimeImmutable(), TaskHistory::currentUser($db));
-                TaskHistory::record($db, $task, TaskLog::CANCELLED, TaskLog::SRC_TASKS, $from, $prev);
-                $db->flush();
-                if ($prev !== null) { \Biolab\Core\Sht\PushService::taskWithdrawn($db, $task, $prev, true); }
-                $resCode = 0; $resMsg = $lang["INF_CANCELLED"];
-                $resObject = array("TASK_ID" => $task->getTaskId());
+            $ops = new TaskOps($db, $companyId);
+            $task = $ops->find((int) ($_POST["TASK_ID"] ?? 0));
+            if ($task === null) { $resCode = 21; $resMsg = $lang["NO_RECORDS_FOUND"]; break; }
+            try {
+                $ops->cancel($task, TaskLog::SRC_TASKS);
+            } catch (\DomainException $e) {
+                $resCode = 1; $resMsg = TaskOps::message($e, $lang); break;
             }
+            $resCode = 0; $resMsg = $lang["INF_CANCELLED"];
+            $resObject = array("TASK_ID" => $task->getTaskId());
         }catch(Exception $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Standart kapsamı</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <style>
+        .qc-wrap{ padding-bottom: 24px; }
+        .qc-head{ display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .qc-head-icon{ width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+                       background: linear-gradient(135deg, #0e9384, #2dd4bf); color: #fff; font-size: 18px; box-shadow: 0 4px 10px rgba(14,147,132,.3); }
+        .qc-head h1{ margin: 0; font-size: 18px; font-weight: 700; color: #0f2a43; }
+        .qc-head p{ margin: 2px 0 0; font-size: 12.5px; color: #667085; }
+        .qc-head .qc-tools{ margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        /* Standart sekmeleri */
+        .qc-tabs{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .qc-tab{ border: 1px solid #d0d5dd; background: #fff; color: #475467; border-radius: 999px; padding: 6px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+        .qc-tab:hover{ border-color: #0e9384; color: #0e9384; }
+        .qc-tab.active{ background: #0e9384; border-color: #0e9384; color: #fff; box-shadow: 0 2px 6px rgba(14,147,132,.35); }
+        .qc-tab small{ display: block; font-weight: 400; font-size: 10.5px; opacity: .85; }
+        /* Göstergeler */
+        .qc-kpis{ display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-bottom: 14px; }
+        .qc-kpi{ background: #fff; border: 1px solid #e4e7ec; border-left: 4px solid #d0d5dd; border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+        .qc-kpi.is-click{ cursor: pointer; }
+        .qc-kpi.is-click:hover{ box-shadow: 0 4px 12px rgba(16,24,40,.08); }
+        .qc-kpi.tone-ok{ border-left-color: #17b26a; } .qc-kpi.tone-warn{ border-left-color: #f79009; } .qc-kpi.tone-bad{ border-left-color: #d92d20; }
+        .qc-kpi.tone-info{ border-left-color: #2e90fa; } .qc-kpi.tone-gray{ border-left-color: #98a2b3; }
+        .qc-kpi-label{ font-size: 12px; font-weight: 600; color: #667085; }
+        .qc-kpi-value{ font-size: 26px; font-weight: 700; color: #0f2a43; line-height: 1.2; font-variant-numeric: tabular-nums; }
+        .qc-kpi-note{ font-size: 11.5px; color: #667085; min-height: 16px; }
+        .qc-meter{ height: 6px; margin-top: 6px; border-radius: 999px; background: #eaecf0; overflow: hidden; }
+        .qc-meter > i{ display: block; height: 100%; border-radius: 999px; background: #17b26a; transition: width .5s; }
+        /* Süzgeç çubuğu */
+        .qc-bar{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .qc-chips{ display: inline-flex; flex-wrap: wrap; gap: 4px; }
+        .qc-chip{ border: 1px solid #e4e7ec; background: #fff; color: #475467; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .qc-chip:hover{ border-color: #98a2b3; }
+        .qc-chip.active{ background: #0f2a43; border-color: #0f2a43; color: #fff; }
+        .qc-chip .n{ opacity: .7; font-weight: 400; margin-left: 4px; }
+        .qc-search{ margin-left: auto; width: 260px; max-width: 100%; }
+        /* Matris */
+        .qc-card.card{ border: 1px solid #e4e7ec; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.06); overflow: hidden; }
+        .qc-table-wrap{ overflow: auto; max-height: 68vh; }
+        .qc-table{ width: 100%; font-size: 12.5px; border-collapse: separate; border-spacing: 0; }
+        .qc-table th{ position: sticky; top: 0; z-index: 2; background: #f8fafc; color: #64748b; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+                      padding: 8px 10px; border-bottom: 1px solid #e4e7ec; white-space: nowrap; }
+        .qc-table td{ padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        .qc-table tr.qc-group td{ background: #f0fdfa; color: #134e4a; font-weight: 700; border-bottom: 1px solid #ccfbf1; padding: 8px 10px; }
+        .qc-table tr.qc-group.lv1 td{ background: #0f2a43; color: #fff; font-size: 13px; }
+        .qc-table tr.qc-group .pill{ margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: rgba(255,255,255,.22); font-size: 11px; font-weight: 700; }
+        .qc-table tr.qc-group.lv2 .pill{ background: #99f6e4; color: #115e59; }
+        .qc-table tr.qc-leaf:hover td{ background: #fafcff; }
+        .qc-table .no{ font-weight: 700; color: #0f2a43; white-space: nowrap; font-variant-numeric: tabular-nums; width: 64px; }
+        .qc-table .ttl{ color: #1f2d3d; min-width: 230px; }
+        .qc-table .ttl.l3{ padding-left: 26px; }
+        .qc-state{ display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .qc-state.COVERED{ background: #dcfae6; color: #067647; } .qc-state.DRAFT{ background: #fef3c7; color: #92400e; }
+        .qc-state.MISSING{ background: #fee4e2; color: #b42318; } .qc-state.EXCLUDED{ background: #f1f5f9; color: #475569; }
+        .qc-docs{ display: flex; flex-wrap: wrap; gap: 4px; }
+        .qc-doc{ display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: 8px; background: #ecfdf3; border: 1px solid #abefc6; color: #067647; font-size: 11.5px; font-weight: 600; max-width: 100%; }
+        .qc-doc.off{ background: #fffaeb; border-color: #fedf89; color: #93370d; }
+        .qc-doc .nm{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+        .qc-doc .x{ cursor: pointer; padding: 0 5px; border-radius: 6px; color: inherit; opacity: .65; }
+        .qc-doc .x:hover{ opacity: 1; background: rgba(0,0,0,.08); }
+        .qc-reason{ font-size: 12px; color: #475569; font-style: italic; }
+        .qc-act{ white-space: nowrap; text-align: right; }
+        .qc-act .btn{ padding: .15rem .45rem; font-size: 11.5px; border-radius: 7px; }
+        .qc-empty{ text-align: center; color: #667085; padding: 40px 10px; }
+        .qc-empty i{ display: block; margin: 0 auto 10px; width: 56px; height: 56px; line-height: 56px; border-radius: 50%; background: #ccfbf1; color: #0e9384; font-size: 24px; }
+        .qc-info{ font-size: 11.5px; color: #667085; margin-top: 10px; }
+        /* Pencereler */
+        .qc-modal-hint{ font-size: 12px; color: #667085; }
+        .qc-modal-clause{ padding: 8px 12px; border-radius: 10px; background: #f0fdfa; border: 1px solid #ccfbf1; color: #134e4a; font-weight: 600; margin-bottom: 12px; }
+        .qc-unmapped td{ vertical-align: middle; }
+        .qc-unmapped .select2-container{ min-width: 220px; }
+        @media (max-width: 767px){ .qc-search{ width: 100%; margin-left: 0; } }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3 qc-wrap">
+
+        <div class="qc-head">
+            <span class="qc-head-icon"><i class="fas fa-clipboard-check"></i></span>
+            <div>
+                <h1 data-tr="PAGE_TITLE">Standart kapsamı</h1>
+                <p data-tr="HEAD_LEAD"></p>
+            </div>
+            <div class="qc-tools">
+                <button type="button" class="btn btn-sm btn-default" id="btnAddClause" hidden><i class="fas fa-plus"></i> <span data-tr="BTN_ADD_CLAUSE">Madde ekle</span></button>
+                <button type="button" class="btn btn-sm btn-default" id="btnExcel"><i class="fas fa-file-excel"></i> <span data-tr="BTN_EXCEL">Excel</span></button>
+                <button type="button" class="btn btn-sm btn-default" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH">Yenile</span></button>
+            </div>
+        </div>
+
+        <div class="qc-tabs" id="stdTabs"></div>
+        <div class="qc-kpis" id="kpis"></div>
+
+        <div class="qc-bar">
+            <div class="qc-chips" id="stateChips"></div>
+            <input type="text" id="searchField" class="form-control form-control-sm qc-search" data-trph="PH_SEARCH" placeholder="" autocomplete="off">
+        </div>
+
+        <div class="card qc-card">
+            <div class="qc-table-wrap">
+                <table class="qc-table">
+                    <thead><tr>
+                        <th data-tr="COL_CLAUSE">Madde</th>
+                        <th data-tr="COL_TITLE">Başlık</th>
+                        <th data-tr="COL_STATE">Durum</th>
+                        <th data-tr="COL_DOCS">Karşılayan dokümanlar</th>
+                        <th></th>
+                    </tr></thead>
+                    <tbody id="matrix"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="qc-info" data-tr="INFO_RULES"></div>
+    </div>
+</div>
+
+<!-- Maddeye doküman bağla -->
+<div class="modal fade" id="modalAssign" tabindex="-1" role="dialog" aria-labelledby="modalAssignLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalAssignLabel" data-tr="ASSIGN_TITLE">Doküman bağla</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="qc-modal-clause" id="assignClause"></div>
+                <div class="form-group"><!--ASSIGN_DOCS-->
+                    <label for="ASSIGN_DOCS" data-tr="ASSIGN_DOCS" class="col-form-label-sm">§§ASSIGN_DOCS</label>
+                    <select id="ASSIGN_DOCS" class="form-control form-control-sm" multiple></select>
+                    <small class="qc-modal-hint" data-tr="ASSIGN_HINT"></small>
+                </div>
+                <div class="form-group mb-0"><!--ASSIGN_NOTE-->
+                    <label for="ASSIGN_NOTE" data-tr="ASSIGN_NOTE" class="col-form-label-sm">§§ASSIGN_NOTE</label>
+                    <input type="text" id="ASSIGN_NOTE" class="form-control form-control-sm" maxlength="500" autocomplete="off"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnAssignSave"><i class="fas fa-link"></i> <span data-tr="BTN_ASSIGN">Bağla</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Kapsam dışı bırak -->
+<div class="modal fade" id="modalExclude" tabindex="-1" role="dialog" aria-labelledby="modalExcludeLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalExcludeLabel" data-tr="EXCLUDE_TITLE">Kapsam dışı bırak</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="qc-modal-clause" id="excludeClause"></div>
+                <div class="form-group mb-0"><!--EXCLUDE_REASON-->
+                    <label for="EXCLUDE_REASON" data-tr="EXCLUDE_REASON" class="col-form-label-sm">§§EXCLUDE_REASON</label>
+                    <textarea id="EXCLUDE_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
+                    <small class="qc-modal-hint" data-tr="EXCLUDE_HINT"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnExcludeSave"><i class="fas fa-ban"></i> <span data-tr="BTN_EXCLUDE_SAVE">Kapsam dışı bırak</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Madde ekle / adını değiştir -->
+<div class="modal fade" id="modalClause" tabindex="-1" role="dialog" aria-labelledby="modalClauseLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalClauseLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><!--CLAUSE_NO-->
+                    <label for="CLAUSE_NO" data-tr="CLAUSE_NO" class="col-form-label-sm">§§CLAUSE_NO</label>
+                    <input type="text" id="CLAUSE_NO" class="form-control form-control-sm" maxlength="20" autocomplete="off"/>
+                    <small class="qc-modal-hint" data-tr="CLAUSE_NO_HINT"></small>
+                </div>
+                <div class="form-group mb-0"><!--CLAUSE_TITLE-->
+                    <label for="CLAUSE_TITLE" data-tr="CLAUSE_TITLE" class="col-form-label-sm">§§CLAUSE_TITLE</label>
+                    <input type="text" id="CLAUSE_TITLE" class="form-control form-control-sm" maxlength="300" autocomplete="off"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-danger mr-auto" id="btnClauseDelete" hidden><i class="fas fa-trash-alt"></i> <span data-tr="BTN_CLAUSE_DELETE">Maddeyi kaldır</span></button>
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnClauseSave"><i class="fas fa-check"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Standarda bağlı olmayan dokümanlar: maddeye hızlı bağlama -->
+<div class="modal fade" id="modalUnmapped" tabindex="-1" role="dialog" aria-labelledby="modalUnmappedLabel">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalUnmappedLabel" data-tr="UNMAPPED_TITLE">Standarda bağlı olmayan dokümanlar</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="qc-modal-hint mb-2" id="unmappedInfo"></div>
+                <div class="table-responsive">
+                    <table class="qc-table qc-unmapped">
+                        <thead><tr><th data-tr="COL_DOC">Doküman</th><th data-tr="COL_TYPE">Tip</th><th data-tr="COL_CLAUSE">Madde</th><th></th></tr></thead>
+                        <tbody id="unmappedRows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="js/qmsStandard-1.0.0.js?v=1.0.0"></script>
+</body>
+</html>

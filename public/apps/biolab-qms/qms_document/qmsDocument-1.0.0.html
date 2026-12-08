@@ -18,6 +18,14 @@
         .qm-info{ margin-bottom: 8px; font-size: 12px; color: #667085; }
         .qm-drop{ border: 2px dashed #b9c2d0; border-radius: 8px; padding: 28px 12px; text-align: center; color: #475467; background: #fafbfc; transition: background .15s, border-color .15s; }
         .qm-drop.is-over{ background: #eef6ff; border-color: #3b82f6; }
+        .qm-picked{ margin-top: 10px; border: 1px solid #d5e4f5; background: #f5f9ff; border-radius: 6px; padding: 8px 10px; }
+        .qm-picked-head{ font-size: 12.5px; color: #1d4ed8; margin-bottom: 4px; }
+        .qm-picked-list{ list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; font-size: 12px; }
+        .qm-picked-list li{ display: flex; gap: 6px; align-items: baseline; padding: 2px 0; border-bottom: 1px dashed #e1ebf7; }
+        .qm-picked-list .nm{ flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .qm-picked-list .qm-x{ color: #b42318; cursor: pointer; }
+        .qm-picked-list .ok{ color: #067647; }
+        .qm-picked-next{ margin-top: 6px; font-size: 11.5px; color: #475467; }
         .qm-drop i{ font-size: 28px; color: #98a2b3; display: block; margin-bottom: 8px; }
         .qm-badge{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
         .qm-badge-ok   { background: #e3f4e9; color: #1e6b3a; }
@@ -26,6 +34,9 @@
         .qm-badge-done { background: #e0ecff; color: #1d4ed8; }
         .qm-badge-new  { background: #eceff3; color: #475467; }
         .qm-filters .btn{ font-size: 12px; }
+        .qm-head{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 3; }
+        .qm-head .card-title{ margin: 0; }
+        .qm-actions{ display: flex; flex-wrap: wrap; gap: 6px; }
         .qm-table-wrap{ max-height: 640px; overflow: auto; border: 1px solid #eef0f3; border-radius: 4px; }
         .qm-table{ width: 100%; font-size: 12px; border-collapse: separate; border-spacing: 0; }
         .qm-table th{ position: sticky; top: 0; z-index: 1; background: #f7f8fa; color: #475467; font-weight: 600; padding: 6px; border-bottom: 1px solid #e4e7ec; white-space: nowrap; }
@@ -33,7 +44,7 @@
         .qm-table tr.is-error td{ background: #fff8f8; }
         .qm-table tr.is-done td{ background: #f5f9ff; color: #667085; }
         .qm-table input.form-control, .qm-table select.form-control{ height: 26px; padding: 2px 6px; font-size: 12px; }
-        .qm-table .c-code{ width: 80px; } .qm-table .c-rev{ width: 52px; } .qm-table .c-type{ width: 120px; }
+        .qm-table .c-code{ width: 80px; } .qm-table .c-rev{ width: 52px; } .qm-table .c-type{ width: 120px; } .qm-table .c-type + .select2{ width: 140px !important; }
         .qm-table .c-title{ min-width: 190px; } .qm-table .c-variant{ min-width: 120px; }
         .qm-files{ list-style: none; margin: 0; padding: 0; }
         .qm-files li{ white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
@@ -44,6 +55,25 @@
         .qm-signers div{ white-space: nowrap; } .qm-signers span{ color: #98a2b3; }
         .qm-summary{ font-size: 12px; color: #475467; }
         @media (max-width: 991px){ .qm-col-list{ margin-top: 16px; } }
+        /* Doküman ilişkileri (modal) */
+        .qm-files .qm-links{ font-weight: 600; }
+        .qm-link-sec{ margin-bottom: 14px; }
+        .qm-link-sec h6{ font-size: 12px; font-weight: 600; color: #475467; text-transform: uppercase; letter-spacing: .3px; margin-bottom: 6px; }
+        .qm-chain{ list-style: none; margin: 0; padding: 0; }
+        .qm-chain li{ display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 12.5px; }
+        .qm-chain li.is-self{ font-weight: 600; }
+        .qm-chain .qm-up{ color: #98a2b3; width: 14px; text-align: center; }
+        .qm-chain li:not(.is-self){ padding-left: 8px; }
+        .qm-link-actions{ white-space: nowrap; text-align: right; }
+        .qm-link-actions .btn{ padding: .1rem .35rem; }
+        .qm-link-add{ background: #fafbfc; border: 1px solid #eef0f3; border-radius: 6px; padding: 10px; }
+        /* Dağıtım (tablo hücresi ve modal) */
+        .qm-dist{ list-style: none; margin: 0; padding: 0; }
+        .qm-dist li{ min-width: 170px; max-width: 240px; overflow-wrap: anywhere; }
+        .qm-dist li.is-off{ color: #b42318; text-decoration: line-through; }
+        .qm-dist li.is-add{ color: #1e6b3a; }
+        .qm-dist .qm-dist-edit{ font-weight: 600; }
+        #distBody .qm-table td{ vertical-align: middle; }
     </style>
     <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -73,6 +103,12 @@
                         <input type="file" id="pickFiles" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.xlsx,.xls,.docx,.doc">
                         <input type="file" id="pickFolder" multiple hidden webkitdirectory>
                         <small class="form-text text-muted" data-tr="DROP_INFO"></small>
+                        <!-- Seçilen dosyalar: satırlar sağdaki tabloda oluşur; burada hangi dosyaların seçildiği ve sonraki adım görünür -->
+                        <div class="qm-picked" id="pickedBox" hidden>
+                            <div class="qm-picked-head"><b id="pickedTitle"></b></div>
+                            <ul class="qm-picked-list" id="pickedList"></ul>
+                            <div class="qm-picked-next" data-tr="PICKED_NEXT"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -111,13 +147,36 @@
                         <button type="button" class="btn btn-sm btn-primary" id="btnApply"><i class="fas fa-check-double"></i> <span data-tr="BTN_APPLY">Seçili satırlara uygula</span></button>
                     </div>
                 </div>
+
+                <!-- Doküman ilişkileri: herhangi bir doküman seçilip ilişkileri açılır (yüklenen satırlarda da "İlişkiler" bağlantısı var) -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h3 class="card-title" data-tr="LINKS_TITLE">Doküman ilişkileri</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="qm-info" data-tr="LINKS_INFO"></div>
+                        <div class="form-group mb-0"><!--LINK_DOCUMENT-->
+                            <label for="LINK_DOCUMENT" data-tr="LINKS_PICK" class="col-form-label-sm">§§LINKS_PICK</label>
+                            <select id="LINK_DOCUMENT" class="form-control form-control-sm"></select>
+                        </div>
+                    </div>
+                    <div class="card-footer text-right">
+                        <button type="button" class="btn btn-sm btn-primary" id="btnOpenLinks"><i class="fas fa-sitemap"></i> <span data-tr="BTN_LINKS">İlişkiler</span></button>
+                    </div>
+                </div>
             </div>
 
             <!-- Sağ: kontrol tablosu -->
             <div class="col-xl-9 col-lg-8 qm-col-list">
                 <div class="card">
-                    <div class="card-header" style="background-color: #a5ccdfba">
+                    <div class="card-header qm-head" style="background-color: #a5ccdfba">
                         <h3 class="card-title" data-tr="TABLE_TITLE">Kontrol tablosu</h3>
+                        <div class="qm-actions">
+                            <button type="button" class="btn btn-sm btn-default" id="btnClear"><i class="fas fa-eraser"></i> <span data-tr="BTN_CLEAR">Temizle</span></button>
+                            <button type="button" class="btn btn-sm btn-default" id="btnDistBulk"><i class="fas fa-user-friends"></i> <span data-tr="BTN_DIST_BULK">Seçili satırların dağıtımı</span></button>
+                            <button type="button" class="btn btn-sm btn-default" id="btnCheck"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_CHECK">Yeniden kontrol et</span></button>
+                            <button type="button" class="btn btn-sm btn-primary" id="btnUpload"><i class="fas fa-upload"></i> <span data-tr="BTN_UPLOAD">Hazır satırları yükle</span> <span class="badge badge-light" id="uploadCount" hidden>0</span></button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="d-flex flex-wrap align-items-center mb-2" style="gap: 8px;">
@@ -142,20 +201,107 @@
                                     <th data-tr="COL_FILLABLE">Doldurulur</th>
                                     <th data-tr="COL_FILES">Dosyalar</th>
                                     <th data-tr="COL_OWNER">Sahip</th>
+                                    <th data-tr="COL_DIST">Dağıtım</th>
                                     <th data-tr="COL_SIGNERS">İmzacılar</th>
                                 </tr></thead>
                                 <tbody id="rows"></tbody>
                             </table>
                         </div>
                     </div>
-                    <div class="card-footer text-right">
-                        <button type="button" class="btn btn-sm btn-default" id="btnClear"><i class="fas fa-eraser"></i> <span data-tr="BTN_CLEAR">Temizle</span></button>
-                        <button type="button" class="btn btn-sm btn-default" id="btnCheck"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_CHECK">Yeniden kontrol et</span></button>
-                        <button type="button" class="btn btn-sm btn-primary" id="btnUpload"><i class="fas fa-upload"></i> <span data-tr="BTN_UPLOAD">Hazır satırları yükle</span></button>
-                    </div>
                 </div>
             </div>
 
+        </div>
+    </div>
+</div>
+
+<!-- Doküman ilişkileri: zincir, altlar, referanslar; ekleme ve kaldırma (kalite / yükleyici) -->
+<div class="modal fade" id="modalLinks" tabindex="-1" role="dialog" aria-labelledby="modalLinksLabel">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalLinksLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div id="linksBody"></div>
+                <div class="qm-link-add" id="linkAdd">
+                    <h6 class="mb-2" data-tr="LINK_ADD_TITLE">İlişki ekle</h6>
+                    <div class="row">
+                        <div class="col-md-3 form-group mb-2"><!--LINK_TYPE-->
+                            <label for="LINK_TYPE" data-tr="LINK_TYPE" class="col-form-label-sm">§§LINK_TYPE</label>
+                            <select id="LINK_TYPE" class="form-control form-control-sm base" data-allow-clear="false">
+                                <option value="PARENT" data-tr="LINK_TYPE_PARENT">Bağlı (üst doküman)</option>
+                                <option value="REFERENCE" data-tr="LINK_TYPE_REFERENCE">Referans</option>
+                            </select>
+                        </div>
+                        <div class="col-md-5 form-group mb-2"><!--LINK_RELATED-->
+                            <label for="LINK_RELATED" data-tr="LINK_RELATED" class="col-form-label-sm">§§LINK_RELATED</label>
+                            <select id="LINK_RELATED" class="form-control form-control-sm"></select>
+                        </div>
+                        <div class="col-md-4 form-group mb-2"><!--LINK_NOTE-->
+                            <label for="LINK_NOTE" data-tr="LINK_NOTE" class="col-form-label-sm">§§LINK_NOTE</label>
+                            <input type="text" id="LINK_NOTE" class="form-control form-control-sm" maxlength="500"/>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center" style="gap: 12px;">
+                        <div class="custom-control custom-checkbox" id="linkPrimaryWrap">
+                            <input type="checkbox" class="custom-control-input" id="LINK_PRIMARY">
+                            <label class="custom-control-label col-form-label-sm" for="LINK_PRIMARY" data-tr="LINK_PRIMARY">Birincil üst</label>
+                        </div>
+                        <small class="text-muted flex-fill" id="linkAllowed"></small>
+                        <button type="button" class="btn btn-sm btn-primary" id="btnAddLink"><i class="fas fa-link"></i> <span data-tr="BTN_LINK_ADD">Ekle</span></button>
+                    </div>
+                </div>
+                <div class="alert alert-secondary py-2 small mb-0" id="linkReadonly" data-tr="LINK_READONLY" hidden></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dağıtım: satırın (ya da işaretli satırların) kim göreceği; tipin varsayılanı, eklenen hedefler, gerekçeli çıkarmalar -->
+<div class="modal fade" id="modalDist" tabindex="-1" role="dialog" aria-labelledby="modalDistLabel">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalDistLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="qm-info" data-tr="DIST_INFO"></div>
+                <div id="distBody"></div>
+                <div class="qm-link-add">
+                    <h6 class="mb-2" data-tr="DIST_ADD_TITLE">Hedef ekle</h6>
+                    <div class="row">
+                        <div class="col-md-3 form-group mb-2"><!--DIST_SUBJECT_TYPE-->
+                            <label for="DIST_SUBJECT_TYPE" data-tr="DIST_SUBJECT_TYPE" class="col-form-label-sm">§§DIST_SUBJECT_TYPE</label>
+                            <select id="DIST_SUBJECT_TYPE" class="form-control form-control-sm base" data-allow-clear="false">
+                                <option value="DEPARTMENT" data-tr="SUBJECT_DEPARTMENT">Departman</option>
+                                <option value="POSITION" data-tr="SUBJECT_POSITION">Pozisyon</option>
+                                <option value="LOCATION" data-tr="SUBJECT_LOCATION">Lokasyon</option>
+                                <option value="USER" data-tr="SUBJECT_USER">Kişi</option>
+                                <option value="OWNER_DEPT" data-tr="SUBJECT_OWNER_DEPT">Dokümanın sahibi departman</option>
+                                <option value="ALL" data-tr="SUBJECT_ALL">Herkes</option>
+                            </select>
+                        </div>
+                        <div class="col-md-5 form-group mb-2" id="distSubjectWrap"><!--DIST_SUBJECT-->
+                            <label for="DIST_SUBJECT" data-tr="DIST_SUBJECT" class="col-form-label-sm">§§DIST_SUBJECT</label>
+                            <select id="DIST_SUBJECT" class="form-control form-control-sm"></select>
+                        </div>
+                        <div class="col-md-4 form-group mb-2"><!--DIST_REASON-->
+                            <label for="DIST_REASON" data-tr="DIST_REASON" class="col-form-label-sm">§§DIST_REASON</label>
+                            <input type="text" id="DIST_REASON" class="form-control form-control-sm" maxlength="500"/>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <button type="button" class="btn btn-sm btn-primary" id="btnDistAdd"><i class="fas fa-user-plus"></i> <span data-tr="BTN_DIST_ADD">Ekle</span></button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnDistApply"><i class="fas fa-check"></i> <span data-tr="BTN_DIST_APPLY">Uygula</span></button>
+            </div>
         </div>
     </div>
 </div>
@@ -174,6 +320,6 @@
 <script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
-<script src="js/qmsDocument-1.0.0.js?v=1.0.12"></script>
+<script src="js/qmsDocument-1.0.0.js?v=1.0.15"></script>
 </body>
 </html>

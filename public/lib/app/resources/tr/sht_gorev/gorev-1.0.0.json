@@ -68,6 +68,8 @@
     "MISSED_INFO":"Bu görev gün sonunda <b>Yapılmadı</b> olarak kapandı.",
     "MAKEUP_INFO":"Telafi görevi hazırlandı: tarihi ve saati seçip <b>Ekle</b> ile kaydedin.",
     "MAKEUP_DESC":"Telafi: %s tarihli yapılmayan ziyaret (görev no %s)",
+    "SRC_MOBILE_MGR":"Telefon (yönetici)",
+    "SRC_TRANSFER":"Firma devri",
     "ST_NEW":"Atanmadı",
     "ST_ASSIGNED":"Atandı",
     "ST_ON_THE_WAY":"Yolda",
@@ -89,9 +91,14 @@
     "ERR_PERSONEL_ID":"Seçilen personel aktif değil.",
     "ERR_NOT_EDITABLE":"Personel yola çıktığı için görev değiştirilemez. Gerekirse iptal edip yenisini açın.",
     "ERR_ALREADY_FINISHED":"Görev zaten tamamlanmış ya da iptal edilmiş.",
+    "UNPL_PENDING":"Plan dışı · onay bekliyor",
+    "UNPL_APPROVED":"Plan dışı · onaylandı",
+    "UNPL_REJECTED":"Plan dışı · reddedildi (süreye sayılmaz)",
     "OFFS_PENDING":"Konum dışı · onay bekliyor",
     "OFFS_APPROVED":"Konum dışı · onaylandı",
     "OFFS_REJECTED":"Konum dışı · reddedildi",
+    "H_UNPLAN_OK":"Plan dışı ziyaret onaylandı",
+    "H_UNPLAN_NO":"Plan dışı ziyaret reddedildi",
     "H_OFFSITE_OK":"Konum dışı varış onaylandı",
     "H_OFFSITE_NO":"Konum dışı varış reddedildi"
 }

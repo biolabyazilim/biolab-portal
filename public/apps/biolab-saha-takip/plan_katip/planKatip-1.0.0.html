@@ -90,6 +90,13 @@
         .kt-trc { font-size: 11px; color: #d0d5dd; cursor: help; }
         .kt-trc.on { color: #067647; }
         .kt-staff .kt-acc-open { padding: 1px 6px; font-size: 11px; }
+        .kt-tr-firms { max-height: 220px; overflow: auto; border: 1px solid #e4e7ec; border-radius: 8px; padding: 4px 8px; }
+        .kt-tr-firms label { display: flex; gap: 6px; align-items: baseline; font-weight: 400; margin: 2px 0; font-size: 12.5px; }
+        .kt-tr-firms small { color: #667085; }
+        .kt-tr-err { color: #b42318; }
+        .kt-tr-warn { color: #b54708; }
+        .kt-tr-x { font-size: 11px; color: #98a2b3; }
+        .kt-staff .kt-tr-go { padding: 0 4px; font-size: 11px; color: #00564f; }
         @media (max-width: 991px){ .kt-col-side{ margin-top: 16px; } }
     </style>
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -165,6 +172,16 @@
                         <div class="kt-scroll"><table class="table table-sm kt-table kt-staff" id="staff"></table></div>
                     </div>
                 </div>
+                <!-- Tarihli devir (core/Sht/Transfer): firmaları bir tarihten itibaren başka personele; geçmiş + geri al -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title" data-tr="TR_TITLE"></h3></div>
+                    <div class="card-body p-2">
+                        <div class="kt-intro mb-2" data-tr="TR_INTRO"></div>
+                        <button type="button" class="btn btn-xs btn-primary" id="btnTransfer"><i class="fas fa-exchange-alt"></i> <span data-tr="TR_NEW"></span></button>
+                        <button type="button" class="btn btn-xs btn-default" id="btnTransferPrev"><i class="fas fa-history"></i> <span data-tr="TR_PREV"></span></button>
+                        <div class="kt-scroll mt-2"><table class="table table-sm kt-table" id="transfers"></table></div>
+                    </div>
+                </div>
             </div>
 
         </div>
@@ -186,6 +203,6 @@
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../common/sht-common.js?v=1.0.0"></script>
-<script src="js/planKatip-1.0.0.js?v=1.0.8"></script>
+<script src="js/planKatip-1.0.0.js?v=1.1.0"></script>
 </body>
 </html>

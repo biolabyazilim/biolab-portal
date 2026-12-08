@@ -35,7 +35,9 @@ $.DLNFrame = {
         { k: 'newFirm',      cls: '' },
         { k: 'staffChanged', cls: '' },
         { k: 'autoOff',      cls: 'warn' },
-        { k: 'belowLaw',     cls: 'warn' }
+        { k: 'belowLaw',     cls: 'warn' },
+        { k: 'provConfirmed', cls: 'add' },    // öneriden: KATİP'te yapılmış, ön görevlendirme gerçek olur
+        { k: 'provWaiting',   cls: 'warn' }    // öneriden: dökümde henüz yok (bitirilmez)
     ],
 
     init: function () {
@@ -46,6 +48,7 @@ $.DLNFrame = {
             $.DLN.plugin.init();
             $t.loadState();
             $t.loadStaff();
+            $t.loadTransfers();
         });
 
         const $drop = $('#drop');
@@ -97,6 +100,10 @@ $.DLNFrame = {
         $('#staff').on('click', '.kt-acc-open', function () { $t.openAccount($(this).data('id')); });
         $('#staff').on('click', '.kt-acc-reset', function () { $t.resetPassword($(this).data('id'), $(this).data('name')); });
         $('#btnOpenAll').on('click', function () { $t.openAccount(null); });
+        $('#btnTransfer').on('click', function () { $t.openTransfer(null); });
+        $('#btnTransferPrev').on('click', function () { $t.openPrevious(); });
+        $('#staff').on('click', '.kt-tr-go', function () { $t.openTransfer($(this).data('id')); });
+        $('#transfers').on('click', '.kt-tr-cancel', function () { $t.cancelTransfer($(this).data('id'), $(this).data('firm')); });
         $('body').on('click', '#accCopy', function () { $t.copyAccounts(); });
         $('body').on('click', '#accPrint', function () { $t.printAccounts(); });
     },
@@ -404,6 +411,14 @@ $.DLNFrame = {
                 head = [['COL_FIRM'], ['COL_HAZARD'], ['COL_COUNT', 1]];
                 row = function (x) { return [[firm(x)], [$t.hazard(x.hazard)], [$t.fmt(x.staffCount), 1]]; };
                 break;
+            case 'provConfirmed':
+                head = [['COL_FIRM'], ['COL_STAFF'], ['COL_ROLE'], ['COL_OLD', 1], ['COL_NEW', 1]];
+                row = function (x) { return [[firm(x)], [$t.esc(x.name)], [$t.role(x.role)], [$t.fmt(x.old), 1], ['<b>' + $t.fmt(x.minutes) + '</b>', 1]]; };
+                break;
+            case 'provWaiting':
+                head = [['COL_FIRM'], ['COL_STAFF'], ['COL_ROLE'], ['COL_MIN', 1]];
+                row = function (x) { return [[firm(x)], [$t.esc(x.name)], [$t.role(x.role)], [$t.fmt(x.minutes), 1]]; };
+                break;
             case 'staffChanged':
                 head = [['COL_STAFF'], ['COL_CHANGE']];
                 row = function (x) { return [[$t.esc(x.name)], [changes(x.changes)]]; };
@@ -556,8 +571,10 @@ $.DLNFrame = {
     },
 
     ruleValue: function (type, v) {
-        if (type === 'FIRM_FIXED_DAY' || type === 'STAFF_OFF_DAY') { return $.DLNFrame.tr('DAY_' + v); }
+        if (type === 'FIRM_FIXED_DAY' || type === 'STAFF_OFF_DAY') { return String(v).split(',').map(function (d) { return $.DLNFrame.tr('DAY_' + d); }).join(' – '); }
         if (type === 'FIRM_INTERVAL') { return v + ' hafta'; }
+        if (type === 'FIRM_HOURS') { return String(v).replace('-', '–'); }
+        if (type === 'FIRM_JOINT') { return 'ana firma #' + v; }
         if (type === 'FIRM_DURATION') { return v + ' dk'; }
         return v;
     },
@@ -591,7 +608,9 @@ $.DLNFrame = {
                 }).join('') + '</select>';
             }
             $body.append('<tr><td>' + $t.esc(s.fullName) + '<small>' + $t.esc($t.role(s.role, s.uzmanClass)) + ' · ' + $t.fmt(s.minutes) + ' dk/ay</small></td>'
-                + '<td class="text-right">' + $t.fmt(s.firms) + '</td><td>' + st + '</td><td>' + $t.accountCell(s) + '</td></tr>');
+                + '<td class="text-right">' + $t.fmt(s.firms) + (s.firms > 0 && s.role !== 'DSP' ? ' <button type="button" class="btn btn-link btn-xs kt-tr-go" data-id="'
+                + s.staffId + '" title="' + $t.esc($t.tr('TR_GO_TIP')) + '"><i class="fas fa-exchange-alt"></i></button>' : '')
+                + '</td><td>' + st + '</td><td>' + $t.accountCell(s) + '</td></tr>');
         });
         const missing = $t.data.staff.filter(function (s) { return (s.planStatus === 'PLAN' || s.planStatus === 'FULL_TIME') && !s.account; }).length;
         $('#accSummary').text($t.tr(missing ? 'ACC_MISSING' : 'ACC_ALL_OK', missing));
@@ -690,6 +709,185 @@ $.DLNFrame = {
         w.document.close();
         w.focus();
         w.print();
+    },
+
+    // ---------- tarihli devir (core/Sht/Transfer) ----------
+
+    loadTransfers: function () {
+        const $t = $.DLNFrame;
+        $t.post('getTransfer', {}, function (result) {
+            $t.data.trStaff = result['resObject'].staff;
+            $t.renderTransfers(result['resObject'].history);
+        });
+    },
+
+    trDate: function (iso) { return iso ? iso.substr(8, 2) + '.' + iso.substr(5, 2) + '.' + iso.substr(0, 4) : '–'; },
+
+    renderTransfers: function (rows) {
+        const $t = $.DLNFrame;
+        const $tb = $('#transfers').empty();
+        if (!rows.length) { $tb.append('<tr><td class="text-muted">' + $t.esc($t.tr('TR_NONE')) + '</td></tr>'); return; }
+        $tb.append('<thead><tr><th>' + $t.tr('TR_COL_DATE') + '</th><th>' + $t.tr('TR_COL_FIRM') + '</th><th>' + $t.tr('TR_COL_WHO') + '</th><th></th></tr></thead>');
+        const $body = $('<tbody>').appendTo($tb);
+        rows.forEach(function (r) {
+            const x = r.status === 'CANCELLED';
+            $body.append('<tr' + (x ? ' class="text-muted"' : '') + '><td>' + $t.trDate(r.date) + '</td><td>' + $t.esc(r.firm)
+                + '<small>' + $t.esc($t.role(r.role)) + (r.tasks ? ' · ' + $t.tr('TR_MOVED', r.tasks) : '') + (r.note ? ' · ' + $t.esc(r.note) : '') + '</small></td>'
+                + '<td>' + $t.esc(r.from || '–') + (r.fromRecorded ? '' : ' <span class="kt-tr-x">' + $t.esc($t.tr('TR_NOT_IN_SYS')) + '</span>')
+                + ' <i class="fas fa-long-arrow-alt-right kt-arrow"></i> ' + $t.esc(r.to)
+                + (x ? ' <span class="kt-st">' + $t.esc($t.tr('TR_CANCELLED')) + '</span>' : '') + '</td><td>'
+                + (r.canCancel ? '<button type="button" class="btn btn-link btn-xs p-0 kt-tr-cancel" data-id="' + r.id + '" data-firm="' + $t.esc(r.firm)
+                   + '" title="' + $t.esc($t.tr('TR_CANCEL_TIP')) + '"><i class="fas fa-undo"></i></button>' : '') + '</td></tr>');
+        });
+    },
+
+    /** Devir penceresi: devreden → firmalar → devralan (aynı rol, Planla) → tarih → önizle → devret */
+    openTransfer: function (fromId) {
+        const $t = $.DLNFrame;
+        const staff = ($t.data.trStaff || []).filter(function (s) { return s.role === 'UZMAN' || s.role === 'HEKIM'; });
+        const opt = function (s) { return '<option value="' + s.staffId + '">' + $t.esc(s.name) + ' · ' + $t.esc($t.role(s.role, s.uzmanClass)) + ' · ' + s.firms + ' firma</option>'; };
+        $('#trModal').remove();
+        $('body').append('<div class="modal fade" id="trModal" tabindex="-1" data-backdrop="static"><div class="modal-dialog modal-lg"><div class="modal-content">'
+            + '<div class="modal-header"><h5 class="modal-title">' + $t.esc($t.tr('TR_NEW')) + '</h5></div><div class="modal-body">'
+            + '<div class="kt-intro">' + $t.esc($t.tr('TR_HELP')) + '</div>'
+            + '<div class="row"><div class="col-md-6"><label class="small mb-1">' + $t.esc($t.tr('TR_FROM')) + '</label>'
+            + '<select class="form-control form-control-sm" id="trFrom"><option value=""></option>' + staff.filter(function (s) { return s.firms > 0; }).map(opt).join('') + '</select>'
+            + '<div class="d-flex justify-content-between mt-2"><label class="small mb-1">' + $t.esc($t.tr('TR_FIRMS')) + '</label>'
+            + '<span class="small"><a href="#" id="trAll">' + $t.esc($t.tr('TR_ALL')) + '</a> · <a href="#" id="trNone">' + $t.esc($t.tr('TR_CLEAR')) + '</a></span></div>'
+            + '<input type="search" class="form-control form-control-sm mb-1" id="trFirmSearch" placeholder="' + $t.esc($t.tr('TR_FIRM_SEARCH')) + '">'
+            + '<div class="kt-tr-firms" id="trFirms"><span class="text-muted small">' + $t.esc($t.tr('TR_PICK_FROM')) + '</span></div></div>'
+            + '<div class="col-md-6"><label class="small mb-1">' + $t.esc($t.tr('TR_TO')) + '</label><select class="form-control form-control-sm" id="trTo"></select>'
+            + '<label class="small mb-1 mt-2">' + $t.esc($t.tr('TR_DATE')) + '</label><input type="date" class="form-control form-control-sm" id="trDate">'
+            + '<label class="small mb-1 mt-2">' + $t.esc($t.tr('TR_NOTE')) + '</label><input type="text" maxlength="500" class="form-control form-control-sm" id="trNote">'
+            + '<div class="kt-note">' + $t.esc($t.tr('TR_KATIP_NOTE')) + '</div></div></div>'
+            + '<div id="trPreview" class="mt-2"></div></div>'
+            + '<div class="modal-footer"><button type="button" class="btn btn-sm btn-default" data-dismiss="modal">' + $t.esc($t.tr('BTN_CLOSE')) + '</button>'
+            + '<button type="button" class="btn btn-sm btn-default" id="trPreviewBtn"><i class="fas fa-eye"></i> ' + $t.esc($t.tr('TR_PREVIEW')) + '</button>'
+            + '<button type="button" class="btn btn-sm btn-primary" id="trApply" disabled><i class="fas fa-exchange-alt"></i> ' + $t.esc($t.tr('TR_APPLY')) + '</button></div>'
+            + '</div></div></div>');
+        const $m = $('#trModal');
+        const fillTo = function () {
+            const from = staff.find(function (s) { return s.staffId == $('#trFrom').val(); });
+            $('#trTo').html('<option value=""></option>' + (from ? staff.filter(function (s) { return s.role === from.role && s.staffId !== from.staffId && s.planStatus === 'PLAN'; }).map(opt).join('') : ''));
+        };
+        const dirty = function () { $('#trApply').prop('disabled', true); $('#trPreview').empty(); };
+        $m.on('change', '#trFrom', function () {
+            fillTo(); dirty();
+            const id = this.value;
+            if (!id) { $('#trFirms').html(''); return; }
+            $t.post('getTransferFirms', { STAFF_ID: id }, function (r) {
+                const f = r['resObject'].firms;
+                $('#trFirms').html(f.length ? f.map(function (x) {
+                    return '<label><input type="checkbox" value="' + x.assignId + '"><span>' + $t.esc(x.firm) + ' <small>' + $t.esc(x.district || '') + ' · '
+                        + $t.esc($t.hazard(x.hazard)) + (x.provisional ? ' · ' + $t.esc($t.tr('TR_PROV')) : '') + '</small></span></label>';
+                }).join('') : '<span class="text-muted small">' + $t.esc($t.tr('TR_NO_FIRMS')) + '</span>');
+            });
+        });
+        $m.on('change', '#trTo, #trDate, #trFirms input', dirty);
+        $m.on('input', '#trFirmSearch', function () {
+            const q = this.value.toLocaleLowerCase('tr-TR');
+            $('#trFirms label').each(function () { $(this).toggle(!q || $(this).text().toLocaleLowerCase('tr-TR').indexOf(q) >= 0); });
+        });
+        $m.on('click', '#trAll, #trNone', function (e) {
+            e.preventDefault();
+            $('#trFirms label:visible input').prop('checked', this.id === 'trAll');
+            dirty();
+        });
+        const params = function () {
+            return { FROM: $('#trFrom').val(), TO: $('#trTo').val(), DATE: $('#trDate').val(), NOTE: $('#trNote').val(),
+                     IDS: $('#trFirms input:checked').map(function () { return this.value; }).get().join(',') };
+        };
+        $m.on('click', '#trPreviewBtn', function () {
+            const p = params();
+            if (!p.IDS) { $.SHT.error($t.tr('TR_ERR_FIRMS')); return; }
+            $t.post('getTransferPreview', p, function (r) { $t.renderTransferPreview(r['resObject']); });
+        });
+        $m.on('click', '#trApply', function () {
+            const p = params();
+            const o = $t.data.trPreview;
+            $.SHT.confirm('warning', $t.tr('TR_CONFIRM', o.ok, o.from.name, o.to.name, $t.trDate(o.date)), function () {
+                $t.post('setTransfer', p, function (r) {
+                    const res = r['resObject'];
+                    $m.modal('hide');
+                    let msg = r['resMsg'];
+                    if (res.retimed) { msg += ' ' + $t.tr('TR_RETIMED', res.retimed); }
+                    if (res.skipped.length) { msg += ' ' + $t.tr('TR_SKIPPED', res.skipped.map(function (x) { return x.firm + ': ' + x.reason; }).join(' · ')); }
+                    $.fn.ntyi({ type: res.skipped.length ? 'warning' : 'information', layout: 'topRight', text: msg, timeout: 12000 });
+                    $t.loadTransfers();
+                    $t.loadStaff();
+                });
+            });
+        });
+        $m.on('hidden.bs.modal', function () { $(this).remove(); });
+        if (fromId) { $('#trFrom').val(String(fromId)).trigger('change'); }
+        $m.modal('show');
+    },
+
+    renderTransferPreview: function (o) {
+        const $t = $.DLNFrame;
+        $t.data.trPreview = o;
+        let h = '<div class="kt-head">' + $t.tr('TR_PV_HEAD', $t.esc(o.from.name), $t.esc(o.to.name), $t.trDate(o.date), o.ok, o.visits, o.tasks) + '</div>';
+        if (o.since !== o.date) { h += '<div class="kt-note kt-tr-warn">' + $t.esc($t.tr('TR_PAST', $t.trDate(o.since))) + '</div>'; }
+        h += '<div class="kt-scroll"><table class="table table-sm kt-table"><thead><tr><th>' + $t.tr('TR_COL_FIRM') + '</th><th class="text-right">'
+            + $t.tr('TR_COL_VISITS') + '</th><th class="text-right">' + $t.tr('TR_COL_TASKS') + '</th><th></th></tr></thead><tbody>';
+        o.rows.forEach(function (r) {
+            h += '<tr><td>' + $t.esc(r.firm) + '<small>' + $t.esc(r.district || '') + ' · ' + $t.esc($t.hazard(r.hazard)) + '</small></td>'
+                + '<td class="text-right">' + r.visits + '</td><td class="text-right">' + r.tasks + '</td><td>'
+                + (r.error ? '<span class="kt-tr-err"><i class="fas fa-ban"></i> ' + $t.esc(r.error) + '</span>'
+                   : (r.warn ? '<span class="kt-tr-warn">' + $t.esc(r.warn) + '</span>' : '<i class="fas fa-check text-success"></i>'))
+                + (r.started ? ' <span class="kt-tr-warn">' + $t.esc($t.tr('TR_STARTED', r.started)) + '</span>' : '') + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+        $('#trPreview').html(h);
+        $('#trApply').prop('disabled', !o.ok);
+    },
+
+    /** Başlangıçta devir kaydı: önceki görevli sistemde yok; mevcut göreve tarih + önceki kişinin adı */
+    openPrevious: function () {
+        const $t = $.DLNFrame;
+        const staff = ($t.data.trStaff || []).filter(function (s) { return (s.role === 'UZMAN' || s.role === 'HEKIM') && s.firms > 0; });
+        $('#trpModal').remove();
+        $('body').append('<div class="modal fade" id="trpModal" tabindex="-1" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">'
+            + '<div class="modal-header"><h5 class="modal-title">' + $t.esc($t.tr('TR_PREV')) + '</h5></div><div class="modal-body">'
+            + '<div class="kt-intro">' + $t.esc($t.tr('TR_PREV_HELP')) + '</div>'
+            + '<label class="small mb-1">' + $t.esc($t.tr('TR_CURRENT')) + '</label><select class="form-control form-control-sm" id="trpStaff"><option value=""></option>'
+            + staff.map(function (s) { return '<option value="' + s.staffId + '">' + $t.esc(s.name) + ' · ' + $t.esc($t.role(s.role, s.uzmanClass)) + '</option>'; }).join('') + '</select>'
+            + '<label class="small mb-1 mt-2">' + $t.esc($t.tr('TR_FIRM')) + '</label><select class="form-control form-control-sm" id="trpFirm"></select>'
+            + '<label class="small mb-1 mt-2">' + $t.esc($t.tr('TR_PREV_NAME')) + '</label><input type="text" maxlength="200" class="form-control form-control-sm" id="trpName">'
+            + '<label class="small mb-1 mt-2">' + $t.esc($t.tr('TR_DATE')) + '</label><input type="date" class="form-control form-control-sm" id="trpDate">'
+            + '<label class="small mb-1 mt-2">' + $t.esc($t.tr('TR_NOTE')) + '</label><input type="text" maxlength="500" class="form-control form-control-sm" id="trpNote">'
+            + '</div><div class="modal-footer"><button type="button" class="btn btn-sm btn-default" data-dismiss="modal">' + $t.esc($t.tr('BTN_CLOSE')) + '</button>'
+            + '<button type="button" class="btn btn-sm btn-primary" id="trpSave"><i class="fas fa-save"></i> ' + $t.esc($t.tr('TR_SAVE')) + '</button></div>'
+            + '</div></div></div>');
+        const $m = $('#trpModal');
+        $m.on('change', '#trpStaff', function () {
+            if (!this.value) { $('#trpFirm').empty(); return; }
+            $t.post('getTransferFirms', { STAFF_ID: this.value }, function (r) {
+                $('#trpFirm').html(r['resObject'].firms.map(function (x) {
+                    return '<option value="' + x.assignId + '">' + $t.esc(x.firm) + (x.district ? ' · ' + $t.esc(x.district) : '') + '</option>';
+                }).join(''));
+            });
+        });
+        $m.on('click', '#trpSave', function () {
+            $t.post('setTransferPrevious', { ASSIGN_ID: $('#trpFirm').val(), NAME: $('#trpName').val(), DATE: $('#trpDate').val(), NOTE: $('#trpNote').val() }, function (r) {
+                $m.modal('hide');
+                $.fn.ntyi({ type: 'information', layout: 'topRight', text: r['resMsg'] });
+                $t.loadTransfers();
+            });
+        });
+        $m.on('hidden.bs.modal', function () { $(this).remove(); });
+        $m.modal('show');
+    },
+
+    cancelTransfer: function (id, firm) {
+        const $t = $.DLNFrame;
+        $.SHT.confirm('warning', $t.tr('TR_CANCEL_CONFIRM', firm), function () {
+            $t.post('setTransferCancel', { TRANSFER_ID: id }, function (r) {
+                $.fn.ntyi({ type: 'information', layout: 'topRight', text: r['resMsg'] });
+                $t.loadTransfers();
+                $t.loadStaff();
+            });
+        });
     },
 
     setStaffStatus: function (id, status) {

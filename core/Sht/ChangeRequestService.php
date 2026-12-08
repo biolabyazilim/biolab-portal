@@ -16,13 +16,23 @@ use Doctrine\ORM\EntityManagerInterface;
  *   Talep açılabilir: kişinin kendi görevi, Atandı (yola çıkılmamış), görev günü bugün ya da ileride, bekleyen talebi yok.
  *   MOVE: yeni gün bugün ya da ileride; saat boşsa aynı saat. Onayda görev yeni güne taşınır, süre aynı kalır.
  *   SKIP: onayda görev iptal edilir.
+ *   Telafi (kural 3): gün sonunda "Yapılmadı" kalmış görev için son 7 gün içinde yalnız MOVE talebi açılabilir (yeni gün
+ *   DaySuggest önerisinden ya da elle). Onayda görev Yapılmadı olarak kalır, aynı firma / iş / süre / personelle yeni gün
+ *   için telafi görevi açılır (TaskOps; geçmişe ikisine de yazılır).
  *   Her karar görev geçmişine yazılır (WEB_REQUEST) ve personele bildirim gider.
  * Hatalar RuntimeException mesajıyla (Türkçe, ekranda / telefonda doğrudan gösterilir).
  */
 final class ChangeRequestService
 {
+    public const MISSED_DAYS = 7;
+
     public function __construct(private EntityManagerInterface $em, private int $companyId)
     {
+    }
+
+    public static function isMakeup(ChangeRequest $r): bool
+    {
+        return $r->getTask()->getStatus() === Task::MISSED || ($r->getStatus() === ChangeRequest::APPROVED && $r->getTask()->getMissedAt() !== null);
     }
 
     public function create(Task $task, Personel $p, string $type, string $reason, ?string $date = null, ?string $time = null): ChangeRequest
@@ -30,10 +40,22 @@ final class ChangeRequestService
         $today = new \DateTimeImmutable('today');
         $reason = trim(preg_replace('/\s+/u', ' ', $reason));
         if ($task->getPersonel()?->getPersonelId() !== $p->getPersonelId()) { throw new \RuntimeException('Bu görev size ait değil.'); }
-        if ($task->getStatus() !== Task::ASSIGNED || $task->getOnTheWayAt() !== null) {
-            throw new \RuntimeException('Başlamış, bitmiş ya da iptal edilmiş görev için talep açılamaz.');
+        $missed = $task->getStatus() === Task::MISSED;
+        if ($missed) {
+            if ($type !== ChangeRequest::MOVE) { throw new \RuntimeException('Yapılmayan ziyaret için yalnız yeni gün istenebilir.'); }
+            if ($task->getPlannedAt() === null || $task->getPlannedAt() < $today->modify('-' . self::MISSED_DAYS . ' days')) {
+                throw new \RuntimeException('Yapılmayan ziyaret için yeni gün en geç ' . self::MISSED_DAYS . ' gün içinde istenir.');
+            }
+            if ($this->em->createQuery("SELECT COUNT(r) FROM BIO\SHT\ChangeRequest r WHERE r.task = :T AND r.status = :S AND r.recordFl > 0")
+                    ->setParameter('T', $task)->setParameter('S', ChangeRequest::APPROVED)->getSingleScalarResult() > 0) {
+                throw new \RuntimeException('Bu ziyaret için telafi günü zaten onaylandı.');
+            }
+        } else {
+            if ($task->getStatus() !== Task::ASSIGNED || $task->getOnTheWayAt() !== null) {
+                throw new \RuntimeException('Başlamış, bitmiş ya da iptal edilmiş görev için talep açılamaz.');
+            }
+            if ($task->getPlannedAt() === null || $task->getPlannedAt() < $today) { throw new \RuntimeException('Geçmiş günün görevi için talep açılamaz.'); }
         }
-        if ($task->getPlannedAt() === null || $task->getPlannedAt() < $today) { throw new \RuntimeException('Geçmiş günün görevi için talep açılamaz.'); }
         if ($this->pendingFor($task) !== null) { throw new \RuntimeException('Bu ziyaret için bekleyen bir talebiniz var.'); }
         if (mb_strlen($reason) < 5) { throw new \RuntimeException('Gerekçe yazın (en az 5 karakter).'); }
         if (!in_array($type, [ChangeRequest::MOVE, ChangeRequest::SKIP], true)) { throw new \RuntimeException('Talep türü geçersiz.'); }
@@ -48,6 +70,9 @@ final class ChangeRequestService
                 $min = (int) $m[1] * 60 + (int) $m[2];
             }
             [$s] = self::moved($task->getPlannedAt(), $task->getPlannedEndAt(), $d, $min);
+            if ($missed && $d->format('Y-m-d') === $today->format('Y-m-d') && $s < new \DateTimeImmutable()) {
+                throw new \RuntimeException('Telafi saati geçmiş olamaz.');
+            }
             if ($s == $task->getPlannedAt()) { throw new \RuntimeException('Yeni gün / saat şu ankiyle aynı.'); }
             $req->setMove($d, $min);
         }
@@ -68,11 +93,30 @@ final class ChangeRequestService
     {
         if (!$r->isPending()) { throw new \RuntimeException('Talep artık beklemede değil.'); }
         $t = $r->getTask();
+        $now = new \DateTimeImmutable();
+        $note = self::cleanNote($note);
+        if ($t->getStatus() === Task::MISSED && $r->getRequestType() === ChangeRequest::MOVE) {
+            [$s, $e] = self::moved($t->getPlannedAt(), $t->getPlannedEndAt(), $r->getNewDate(), $r->getNewStartMin());
+            $e ??= $s->modify('+60 minutes');
+            $new = (new TaskOps($this->em, $this->companyId))->save([
+                'customerId' => $t->getCustomer()->getCustomerId(), 'title' => $t->getTitle(),
+                'description' => mb_substr('Telafi: ' . self::when($t->getPlannedAt(), $t->getPlannedEndAt()) . ' ziyareti yapılmadı. '
+                                 . ($t->getDescription() ?? ''), 0, 1000),
+                'date' => $s->format('Y-m-d'), 'time' => $s->format('H:i'), 'endTime' => $e->format('H:i'),
+                'personelId' => $r->getPersonel()->getPersonelId(),
+            ], TaskLog::SRC_REQUEST)['task'];
+            TaskHistory::record($this->em, $t, TaskLog::UPDATED, TaskLog::SRC_REQUEST, $t->getStatus(), null, $now,
+                mb_substr('Telafi günü onaylandı: ' . self::when($s, $e) . ' (görev #' . $new->getTaskId() . ') · Gerekçe: ' . $r->getReason(), 0, 500));
+            $r->decide(ChangeRequest::APPROVED, $by, $note, $now);
+            $this->em->flush();
+            $this->notify($r, 'Telafi günü onaylandı · ' . $t->getCustomer()->getCustomerName(),
+                'Yeni ziyaret ' . self::when($s, $e) . ' programınıza eklendi.' . ($note ? "
+" . $note : ''));
+            return;
+        }
         if ($t->getStatus() !== Task::ASSIGNED || $t->getOnTheWayAt() !== null) {
             throw new \RuntimeException('Görev başlamış ya da kapanmış: talep onaylanamaz, reddedin.');
         }
-        $now = new \DateTimeImmutable();
-        $note = self::cleanNote($note);
         if ($r->getRequestType() === ChangeRequest::MOVE) {
             [$s, $e] = self::moved($t->getPlannedAt(), $t->getPlannedEndAt(), $r->getNewDate(), $r->getNewStartMin());
             $text = 'Değişiklik talebi onaylandı: ' . self::when($t->getPlannedAt(), $t->getPlannedEndAt()) . ' → ' . self::when($s, $e)
@@ -162,6 +206,7 @@ final class ChangeRequestService
                 'personelCode' => $r->getPersonel()->getPersonelCode(),
                 'oldStart' => $r->getOldStartAt()->format(DATE_ATOM), 'oldEnd' => $r->getOldEndAt()?->format(DATE_ATOM),
                 'decidedBy' => $r->getDecidedBy()?->getFullName(),
+                'makeup' => self::isMakeup($r),
             ];
             if ($r->getRequestType() === ChangeRequest::MOVE) {
                 [$s, $e] = self::moved($r->getOldStartAt(), $r->getOldEndAt(), $r->getNewDate(), $r->getNewStartMin());

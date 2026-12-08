@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Dokümanlarım</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/datetimepicker-4.17.47/css/bootstrap-datetimepicker.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <style>
+        .qm-info{ font-size: 12px; color: #667085; }
+        .qm-count{ font-size: 12px; font-weight: 400; color: #667085; }
+        .qm-docs{ max-height: calc(100vh - 190px); overflow: auto; overflow-x: hidden; }
+        .qm-only{ font-size: 12px; white-space: nowrap; }
+        /* Dosya listesi satırları (qms_record / pcr_document liste kartı düzeni) */
+        .custom-card .list-group-item.qm-row{ padding: .45rem .5rem .45rem 1.4rem; }
+        .custom-card .list-group-item.qm-row.is-current{ background: #eef6ff; }
+        .custom-card .list-group-item.qm-row.is-pending{ background: #fffcf2; }
+        .custom-card .list-group-item.qm-group{ background: #f7f8fa; color: #475467; font-weight: 600; font-size: 11px; text-transform: uppercase;
+                                                letter-spacing: .3px; padding: 5px 10px; cursor: default; }
+        /* Okuma onayı bekleyenler başlığı: amber vurgu, kalın ve okunaklı */
+        .custom-card .list-group-item.qm-group.is-pending{ display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fffbeb;
+                                                           color: #78350f; border-left: 4px solid #f59e0b; border-bottom: 1px solid #fde68a;
+                                                           text-transform: none; letter-spacing: 0; font-size: 13px; }
+        .qm-group-icon{ flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px;
+                        background: #fef3c7; color: #b45309; font-size: 13px; }
+        .qm-group-text{ flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+        .qm-group-text b{ font-size: 14px; font-weight: 700; color: #78350f; }
+        .qm-group-text small{ font-size: 11.5px; font-weight: 400; color: #92400e; }
+        .qm-group-count{ flex: 0 0 auto; min-width: 26px; padding: 2px 9px; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+        .custom-card .list-group-item.qm-group:hover, .custom-card .list-group-item.qm-empty:hover{ box-shadow: none; }
+        .custom-card .list-group-item.qm-empty{ color: #667085; font-size: 12px; }
+        .qm-row .widget-content{ padding: 0; }
+        .qm-row .widget-content, .qm-row .widget-content-wrapper, .qm-row-main{ min-width: 0; }
+        .qm-row-main{ cursor: pointer; }
+        .qm-icon{ font-size: 1.9rem; width: 2rem; text-align: center; margin-right: .6rem; flex: 0 0 auto; }
+        .qm-icon .fa-file-pdf{ color: #d92d20; }
+        .qm-row .widget-heading{ font-size: 12.5px; }
+        .qm-row .widget-heading .qm-badge{ margin-left: 2px; }
+        .qm-row .widget-title{ font-size: 12px; color: #344054; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .qm-row .widget-subheading{ font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .qm-actions{ flex: 0 0 auto; white-space: nowrap; margin-left: .25rem; align-self: center; }
+        .qm-actions .btn{ padding: .2rem .4rem; }
+        .qm-actions .btn-ack{ font-size: 11.5px; font-weight: 600; padding: .25rem .6rem; border-radius: 6px; opacity: 1; }
+        .qm-actions .btn-ack.is-locked{ background: #f1f5f9; border: 1px solid #94a3b8; color: #475569; cursor: not-allowed; }
+        .qm-actions .btn-ack.is-ready{ background: #16a34a; border: 1px solid #15803d; color: #fff; box-shadow: 0 1px 2px rgba(22,163,74,.35); }
+        .qm-actions .btn-ack.is-ready:hover{ background: #15803d; }
+        .qm-badge{ display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; background: #eceff3; color: #475467; }
+        .qm-badge-wait{ background: #fff4d6; color: #8a5a00; }
+        .qm-badge-late{ background: #fee4e2; color: #b42318; }
+        /* "Bu revizyonda değişen" notu: etiket + okunaklı metin */
+        .qm-row .qm-change{ margin-top: 3px; font-size: 12px; color: #334155; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .qm-chg-tag{ display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 10.5px; font-weight: 700;
+                     text-transform: uppercase; letter-spacing: .3px; vertical-align: 1px; }
+        .qm-badge-ok{ background: #dcfae6; color: #067647; }
+        .qm-badge-info{ background: #e0ecff; color: #1d4ed8; }
+        #PDFViewerFrame{ border: 0; width: 100%; height: 100%; }
+        #modalShowPDF .modal-footer{ justify-content: space-between; font-size: 12.5px; }
+        .qm-ack-table{ width: 100%; font-size: 12px; }
+        .qm-ack-table th{ font-size: 11px; color: #667085; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1px solid #e4e7ec; padding: 4px 6px; }
+        .qm-ack-table td{ padding: 5px 6px; border-bottom: 1px solid #f2f4f7; vertical-align: top; }
+        .qm-ack-head{ font-size: 13px; margin-bottom: 8px; }
+        .qm-ack-head .meta{ font-size: 12px; color: #667085; }
+        .qm-ack-tabs .btn{ font-size: 12px; }
+        .qm-ack-outside h6{ font-size: 11px; font-weight: 600; color: #667085; text-transform: uppercase; letter-spacing: .3px; margin: 14px 0 4px; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="row">
+
+            <!-- Dağıtımımdaki yürürlükteki dokümanlar (dosya listesi kartı); okuma onayı bekleyenler üstte -->
+            <div class="col-12">
+                <div class="card custom-card shadow-sm">
+                    <div class="card-header px-2">
+                        <div class="d-flex flex-wrap align-items-center mb-2">
+                            <h5 class="mb-0 flex-fill"><i class="fa fa-folder-open mr-1 text-primary"></i> <span data-tr="LIST_TITLE">Dokümanlarım</span>
+                                <span class="qm-count" id="docCount"></span>
+                                <span class="qm-badge qm-badge-wait ml-1" id="pendingCount" hidden></span></h5>
+                            <div class="custom-control custom-checkbox qm-only ml-2">
+                                <input type="checkbox" class="custom-control-input" id="onlyPending">
+                                <label class="custom-control-label" for="onlyPending" data-tr="ONLY_PENDING">Yalnızca onay bekleyenler</label>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-default ml-2" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH">Yenile</span></button>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <div class="input-group-prepend"><span class="input-group-text"><i class="fa fa-search"></i></span></div>
+                            <input type="text" id="searchField" class="form-control form-control-sm" data-trph="PH_SEARCH" placeholder="" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="card-body p-0 qm-docs">
+                        <ul class="list-wrapper list-group list-group-flush" id="docRows"></ul>
+                    </div>
+                    <div class="card-footer qm-info" data-tr="LIST_INFO"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- PDF görüntüleyici; okuma onayı bekleyen belgede altta "Okudum, anladım" -->
+<div class="modal fade modal-fit modal-fullscreen modal-fullscreen-w" id="modalShowPDF" tabindex="-1" role="dialog" aria-labelledby="modalShowPDFLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalShowPDFLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body d-flex flex-row m-0 p-0">
+                <iframe id="PDFViewerFrame" name="PDFViewerFrame" class="flex-fill"></iframe>
+            </div>
+            <div class="modal-footer" id="pdfAckBar" hidden>
+                <span id="pdfAckText"></span>
+                <button type="button" class="btn btn-sm btn-warning" id="btnAckModal"><i class="fas fa-check"></i> <span data-tr="BTN_ACK">Okudum, anladım</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Okuma durumu (kalite / denetçi): dağıtımdaki kişilerden kim onayladı -->
+<div class="modal fade" id="modalAck" tabindex="-1" role="dialog" aria-labelledby="modalAckLabel">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalAckLabel" data-tr="ACK_STATUS_TITLE">Okuma durumu</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="qm-ack-head" id="ackHead"></div>
+                <div class="btn-group btn-group-sm qm-ack-tabs mb-2" role="group" id="ackTabs">
+                    <button type="button" class="btn btn-default active" data-filter="ALL" data-tr="ACK_FILTER_ALL">Tümü</button>
+                    <button type="button" class="btn btn-default" data-filter="NO" data-tr="ACK_FILTER_NO">Onaylamayanlar</button>
+                    <button type="button" class="btn btn-default" data-filter="YES" data-tr="ACK_FILTER_YES">Onaylayanlar</button>
+                </div>
+                <table class="qm-ack-table">
+                    <thead><tr><th data-tr="COL_NAME">Ad Soyad</th><th data-tr="COL_UNIT">Birim / Görev</th><th data-tr="COL_STATUS">Durum</th><th data-tr="COL_ACKED_AT">Onay zamanı</th></tr></thead>
+                    <tbody id="ackRows"></tbody>
+                </table>
+                <div class="qm-ack-outside" id="ackOutside"></div>
+                <div class="qm-info mt-2" data-tr="ACK_STATUS_INFO"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="js/qmsMyDocs-1.0.0.js?v=1.0.1"></script>
+</body>
+</html>

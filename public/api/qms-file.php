@@ -10,8 +10,8 @@ declare(strict_types=1);
  *   GET ?record=ID                  doldurulmuş form (qms_form_record)
  *   &download=1                     tarayıcıda açmak yerine indirir (PDF'ler varsayılan olarak tarayıcıda açılır)
  *
- * Yetki: kalite, yönetici, yükleyici ve denetçi rolleri her revizyonu; diğerleri imza akışında adı geçen revizyonu ve
- * dokümanın yürürlükteki revizyonunu açar (form doldurmak için; dağıtıma göre süzme Dokümanlarım ekranında eklenecek).
+ * Yetki: kalite, yönetici, yükleyici ve denetçi rolleri her revizyonu; diğerleri imza akışında adı geçen revizyonu,
+ * dağıtımında oldukları (DocumentAccess) yürürlükteki revizyonu ve imzadaki revizyonun PDF'ini (özgün dosya hariç) açar.
  * Doldurulmuş formu dolduran kişi ile kalite, yönetici ve denetçi açar.
  * Sırası gelmiş imzacı açtığında "belge görüntülendi" denetim kaydına yazılır; İmzalarım ekranı bu kayıt olmadan imzaya izin vermez.
  */
@@ -20,6 +20,7 @@ use Biolab\Core\Http\Session;
 use Biolab\Core\Qms\AuditLogger;
 use Biolab\Core\Qms\Auth\QmsAuthService;
 use Biolab\Core\Qms\Auth\QmsFormAccess;
+use Biolab\Core\Qms\DocumentAccess;
 use Biolab\Core\Qms\FileStorage;
 use QMS\DOC\Revision;
 use QMS\REC\FormRecord;
@@ -83,7 +84,12 @@ try {
     $isCurrent = $rev->getRevStatus() === Revision::EFFECTIVE && $doc->getCurrentRevision() === $rev;
     $inFlow = (int) $em->createQuery("SELECT COUNT(s.signStepId) FROM QMS\SIGN\SignStep s WHERE s.revision = :REV AND IDENTITY(s.user) = :USER_ID AND s.recordFl > 0")
         ->setParameters(['REV' => $rev, 'USER_ID' => $user['userId']])->getSingleScalarResult() > 0;
-    if (!$inFlow && !$isCurrent && !array_intersect($roles, QMS_FILE_ROLES_ALL)) {
+    // Yürürlükteki revizyonu ve imzadaki revizyonun PDF'ini yalnızca dağıtımında olan açar (revizyon no'su tahmin edilerek
+    // açılamasın). İmzadaki revizyon bilgi içindir: kullanıcı yakında yürürlüğe girecek formu görür, özgün dosyayı indiremez.
+    $isSigning = $rev->getRevStatus() === Revision::SIGNING && ($_GET['kind'] ?? 'current') !== 'source';
+    $isDistributed = ($isCurrent || $isSigning)
+        && (new DocumentAccess($em))->canSeeRevision($user['userId'], $user['companyId'], (int) $rev->getRevisionId());
+    if (!$inFlow && !$isDistributed && !array_intersect($roles, QMS_FILE_ROLES_ALL)) {
         qmsFileFail(403, 'Bu dokümanı açma yetkiniz yok.');
     }
 

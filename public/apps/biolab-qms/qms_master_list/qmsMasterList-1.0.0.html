@@ -15,29 +15,76 @@
     <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
     <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
     <style>
-        .qm-tree{ list-style: none; margin: 0; padding: 0; font-size: 13px; }
-        .qm-tree li{ padding: 6px 8px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
-        .qm-tree li.is-child{ padding-left: 24px; }
+        /* Yerleşim: solda daraltılabilir arama filtreleri, sağda liste ve seçili dokümanın görünümü */
+        .qm-layout{ display: flex; gap: 16px; align-items: flex-start; }
+        .qm-side{ flex: 0 0 300px; max-width: 300px; transition: flex-basis .15s; }
+        .qm-main{ flex: 1 1 auto; min-width: 0; }
+        .qm-layout.is-collapsed .qm-side{ flex-basis: 42px; max-width: 42px; }
+        .qm-layout.is-collapsed .qm-side .qm-side-body, .qm-layout.is-collapsed .qm-side .card-title{ display: none; }
+        .qm-side .card-header{ display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; }
+        .qm-side .card-body{ padding: 10px; font-size: 12px; }
+        .qm-sec{ border-top: 1px solid #eef0f3; padding-top: 8px; margin-top: 8px; }
+        .qm-sec-title{ font-weight: 600; color: #475467; font-size: 11px; text-transform: uppercase; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; cursor: default; }
+        .qm-sec-title[data-toggle]{ cursor: pointer; }
+        .qm-saved{ list-style: none; margin: 0; padding: 0; max-height: 150px; overflow: auto; }
+        .qm-saved li{ display: flex; align-items: center; gap: 4px; padding: 3px 4px; border-radius: 4px; }
+        .qm-saved li:hover{ background: #f2f4f7; }
+        .qm-saved li.is-current{ background: #e0ecff; }
+        .qm-saved .name{ flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .qm-saved .btn{ padding: 0 4px; font-size: 11px; color: #98a2b3; }
+        .qm-saved .btn.is-default{ color: #d4a106; }
+        .qm-tree{ list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+        .qm-tree li{ padding: 4px 6px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
         .qm-tree li:hover{ background: #f2f4f7; }
         .qm-tree li.is-current{ background: #e0ecff; color: #1d4ed8; font-weight: 600; }
-        .qm-tree .count{ color: #667085; font-size: 12px; }
+        .qm-tree .count{ color: #667085; font-size: 11px; }
+        .qm-types{ max-height: 170px; overflow: auto; }
+        .qm-types .custom-control{ min-height: 1.2rem; }
+        .qm-side .custom-control-label{ line-height: 1.5; }
+        .qm-side .form-group{ margin-bottom: 6px; }
         .qm-badge{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: #eceff3; color: #475467; }
         .qm-badge-ok  { background: #e3f4e9; color: #1e6b3a; }
         .qm-badge-wait{ background: #fff4d6; color: #8a5a00; }
         .qm-badge-err { background: #fde8e8; color: #9b1c1c; }
         .qm-badge-sign{ background: #e0ecff; color: #1d4ed8; }
-        .qm-filters .btn{ font-size: 12px; }
-        .qm-table-wrap{ max-height: 46vh; overflow: auto; border: 1px solid #eef0f3; border-radius: 4px; }
+        /* Araç çubuğu ve liste */
+        .qm-toolbar{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+        .qm-toolbar .btn{ font-size: 12px; }
+        .qm-toolbar .sep{ width: 1px; align-self: stretch; background: #e4e7ec; margin: 0 2px; }
+        .qm-table-wrap{ max-height: 52vh; overflow: auto; border: 1px solid #eef0f3; border-radius: 4px; }
         .qm-table{ width: 100%; font-size: 12px; border-collapse: separate; border-spacing: 0; }
         .qm-table th{ position: sticky; top: 0; z-index: 1; background: #f7f8fa; color: #475467; font-weight: 600; padding: 6px; border-bottom: 1px solid #e4e7ec; white-space: nowrap; }
-        .qm-table td{ padding: 6px; border-bottom: 1px solid #f2f4f7; vertical-align: top; }
+        .qm-table th[data-sort]{ cursor: pointer; }
+        .qm-table th[data-sort]:hover{ color: #1d4ed8; }
+        .qm-table td{ padding: 5px 6px; border-bottom: 1px solid #f2f4f7; vertical-align: top; }
         .qm-table tbody tr{ cursor: pointer; }
         .qm-table tbody tr:hover td{ background: #fafbfc; }
         .qm-table tbody tr.is-current td{ background: #eef6ff; }
-        .qm-table .group td{ background: #f7f8fa; color: #475467; font-weight: 600; font-size: 11px; text-transform: uppercase; cursor: default; }
+        .qm-table tbody tr.is-checked td{ background: #f5f9ff; }
+        .qm-table .ic{ width: 24px; text-align: center; padding-left: 2px; padding-right: 2px; }
         .qm-table .code{ font-weight: 600; white-space: nowrap; }
         .qm-table .nowrap{ white-space: nowrap; }
+        .qm-table .overdue{ color: #b42318; font-weight: 600; }
+        .qm-star{ color: #c4c9d2; }
+        .qm-star.is-on{ color: #e0a500; }
+        .qm-star:hover{ color: #e0a500; }
+        .qm-sd-ok{ color: #1e8a4a; }
+        .qm-sd-sign{ color: #1d4ed8; }
+        .qm-sd-err{ color: #c81e1e; }
+        .qm-sd-off{ color: #98a2b3; }
+        .qm-ef{ color: #c0392b; }
+        .qm-std{ display: inline-block; margin-left: 2px; padding: 0 7px; border-radius: 999px; background: #ccfbf1; color: #115e59; font-size: 10.5px; font-weight: 700; white-space: nowrap; cursor: default; }
+        .qm-pager{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
+        .qm-pager .btn{ font-size: 12px; padding: 1px 8px; }
+        .qm-pager select{ width: auto; display: inline-block; }
+        /* Satır içi select2'ler: temanın %100 genişliği burada geçersiz */
+        .qm-pager #ROWS + .select2{ width: 80px !important; }
+        .qm-wf-bar #wfRound + .select2{ width: 220px !important; }
+        /* Seçili doküman */
         .qm-head .meta{ font-size: 12px; color: #667085; }
+        .qm-view-tabs{ display: flex; align-items: center; gap: 8px; }
+        .qm-view-tabs .label{ font-size: 12px; color: #667085; }
+        .qm-view-tabs .nav-link{ padding: 4px 10px; font-size: 13px; }
         .qm-viewer{ height: 70vh; overflow: auto; background: #525659; border-radius: 4px; padding: 10px 0; }
         .qm-viewer canvas{ display: block; margin: 0 auto 10px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); max-width: calc(100% - 20px); }
         .qm-viewer .qm-sep{ color: #fff; text-align: center; font-size: 12px; margin: 6px 0 10px; }
@@ -52,7 +99,44 @@
         .qm-steps .role{ font-weight: 600; display: inline-block; min-width: 92px; }
         .qm-steps .hash{ font-family: monospace; color: #98a2b3; font-size: 11px; }
         .qm-hash{ font-family: monospace; font-size: 11px; color: #667085; word-break: break-all; }
-        @media (max-width: 1199px){ .qm-col-list{ margin-top: 16px; } }
+        /* İş akışı diyagramı (inline SVG) */
+        .qm-wf-bar{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+        .qm-wf-wrap{ position: relative; overflow-x: auto; border: 1px solid #eef0f3; border-radius: 4px; background: #fff; }
+        .qm-wf-wrap svg{ display: block; min-width: 760px; width: 100%; height: auto; font-family: inherit; }
+        .qm-wf-node{ cursor: default; }
+        .qm-wf-node:hover .box{ filter: brightness(.97); }
+        .qm-wf-tip{ position: absolute; z-index: 5; pointer-events: none; background: #1f2937; color: #fff; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; max-width: 320px; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+        .qm-wf-tip b{ color: #fff; }
+        .qm-wf-tip .sub{ color: #cbd5e1; }
+        .qm-wf-tip hr{ border-color: #475569; margin: 4px 0; }
+        .qm-wf-legend{ display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: #667085; margin-top: 6px; }
+        .qm-wf-legend i{ display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; border: 1px solid; }
+        /* Dağıtım */
+        .qm-dist-wrap{ max-height: 40vh; }
+        .qm-dist-table tbody tr{ cursor: default; }
+        .qm-dist-table tr.is-excluded td:first-child{ color: #9b1c1c; text-decoration: line-through; }
+        .qm-dist-rec{ list-style: none; margin: 0; padding: 0; }
+        .qm-dist-rec li + li{ border-top: 1px dashed #eef0f3; margin-top: 4px; padding-top: 4px; }
+        .qm-dist-rec li.is-passive{ color: #98a2b3; }
+        .qm-dist-rec .meta{ font-size: 11px; color: #667085; }
+        .qm-dist-add{ background: #fafbfc; border: 1px solid #eef0f3; border-radius: 6px; padding: 10px; }
+        /* İlişkiler */
+        .qm-links h6{ font-size: 12px; font-weight: 600; color: #475467; margin: 10px 0 4px; }
+        .qm-links ul{ list-style: none; margin: 0; padding: 0; font-size: 12px; }
+        .qm-links li{ padding: 3px 0; border-bottom: 1px dashed #eef0f3; }
+        .qm-links .chain{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+        .qm-links a{ cursor: pointer; }
+        @media (max-width: 991px){
+            .qm-layout{ flex-direction: column; }
+            .qm-side, .qm-layout.is-collapsed .qm-side{ flex-basis: auto; max-width: none; width: 100%; }
+        }
+        /* Yazdır: yalnızca listenin bu sayfası */
+        @media print{
+            .qm-side, .qm-toolbar, .qm-pager, #detailCard, .qm-table .ic-chk{ display: none !important; }
+            .qm-table-wrap{ max-height: none; overflow: visible; border: 0; }
+            .qm-table th{ position: static; }
+            .qm-layout{ display: block; }
+        }
     </style>
     <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -62,78 +146,298 @@
 <input type="hidden" id="clientId" name="clientId"/>
 <div class="autoheight">
     <div class="container-fluid pt-3">
-        <div class="row">
+        <div class="qm-layout" id="layout">
 
-            <!-- Sol: klasör ağacı -->
-            <div class="col-xl-3">
+            <!-- Sol: arama filtreleri (daraltılabilir) -->
+            <aside class="qm-side">
                 <div class="card">
                     <div class="card-header" style="background-color: #c53cb61f">
-                        <h3 class="card-title" data-tr="TREE_TITLE">Klasörler</h3>
+                        <h3 class="card-title mb-0" data-tr="FILTERS_TITLE">Arama filtreleri</h3>
+                        <button type="button" class="btn btn-sm btn-default py-0 px-1" id="btnSide" data-trti="BTN_SIDE"><i class="fas fa-angle-double-left"></i></button>
                     </div>
-                    <div class="card-body">
-                        <ul class="qm-tree" id="tree"></ul>
-                        <div class="custom-control custom-checkbox mt-3">
-                            <input type="checkbox" class="custom-control-input" id="SHOW_CANCELLED">
-                            <label class="custom-control-label small" for="SHOW_CANCELLED" data-tr="SHOW_CANCELLED">İptal edilenleri de göster</label>
-                        </div>
+                    <div class="card-body qm-side-body">
+                        <form id="filterForm" method="post" action="javascript:" autocomplete="off" novalidate>
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="Q" class="form-control form-control-sm" data-trph="PH_SEARCH" placeholder="" maxlength="100">
+                                <div class="input-group-append">
+                                    <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search"></i></button>
+                                </div>
+                            </div>
+
+                            <!-- Kayıtlı aramalar (kullanıcıya özel) -->
+                            <div class="qm-sec">
+                                <div class="qm-sec-title"><span data-tr="SAVED_TITLE">Kaydedilen aramalar</span>
+                                    <button type="button" class="btn btn-sm btn-link p-0" id="btnSaveSearch"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_SEARCH">Kaydet</span></button>
+                                </div>
+                                <ul class="qm-saved" id="savedList"></ul>
+                            </div>
+
+                            <!-- Klasörler -->
+                            <div class="qm-sec">
+                                <div class="qm-sec-title"><span data-tr="TREE_TITLE">Klasörler</span></div>
+                                <ul class="qm-tree" id="tree"></ul>
+                                <div class="custom-control custom-checkbox mt-1">
+                                    <input type="checkbox" class="custom-control-input" id="INCLUDE_SUB" checked>
+                                    <label class="custom-control-label" for="INCLUDE_SUB" data-tr="INCLUDE_SUB">Alt seviyeler dahil</label>
+                                </div>
+                            </div>
+
+                            <!-- Tür (doküman tipleri) -->
+                            <div class="qm-sec">
+                                <div class="qm-sec-title"><span data-tr="TYPE_TITLE">Tür</span>
+                                    <button type="button" class="btn btn-sm btn-link p-0" id="btnTypesClear" data-tr="BTN_TYPES_ALL">Hepsi</button>
+                                </div>
+                                <div class="qm-types" id="typeList"></div>
+                            </div>
+
+                            <!-- Gelişmiş filtreler -->
+                            <div class="qm-sec">
+                                <div class="qm-sec-title" data-toggle="collapse" data-target="#advanced"><span data-tr="ADVANCED_TITLE">Gelişmiş filtreler</span><i class="fas fa-chevron-down"></i></div>
+                                <div class="collapse show" id="advanced">
+                                    <div class="form-group"><!--STATUS-->
+                                        <label for="STATUS" data-tr="F_STATUS" class="col-form-label-sm mb-0">§§F_STATUS</label>
+                                        <select id="STATUS" class="form-control form-control-sm base" data-trph="FILTER_ALL" placeholder="">
+                                            <option value=""></option>
+                                            <option value="EFFECTIVE" data-tr="FILTER_EFFECTIVE">Yürürlükte</option>
+                                            <option value="SIGNING" data-tr="FILTER_SIGNING">İmzada</option>
+                                            <option value="DRAFT" data-tr="FILTER_DRAFT">Reddedildi, taslakta</option>
+                                            <option value="OVERDUE" data-tr="FILTER_OVERDUE">Gözden geçirmesi gecikmiş</option>
+                                            <option value="CANCELLED" data-tr="FILTER_CANCELLED">İptal</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group"><!--OWNER_DEPT_ID-->
+                                        <label for="OWNER_DEPT_ID" data-tr="F_OWNER" class="col-form-label-sm mb-0">§§F_OWNER</label>
+                                        <select id="OWNER_DEPT_ID" class="form-control form-control-sm"></select>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="col-6 form-group"><!--REVIEW_FROM-->
+                                            <label for="REVIEW_FROM" data-tr="F_REVIEW_FROM" class="col-form-label-sm mb-0">§§F_REVIEW_FROM</label>
+                                            <input type="date" id="REVIEW_FROM" class="form-control form-control-sm px-1"/>
+                                        </div>
+                                        <div class="col-6 form-group"><!--REVIEW_TO-->
+                                            <label for="REVIEW_TO" data-tr="F_REVIEW_TO" class="col-form-label-sm mb-0">§§F_REVIEW_TO</label>
+                                            <input type="date" id="REVIEW_TO" class="form-control form-control-sm px-1"/>
+                                        </div>
+                                    </div>
+                                    <div class="form-group"><!--CONFIDENTIALITY-->
+                                        <label for="CONFIDENTIALITY" data-tr="F_CONFIDENTIALITY" class="col-form-label-sm mb-0">§§F_CONFIDENTIALITY</label>
+                                        <select id="CONFIDENTIALITY" class="form-control form-control-sm base" data-trph="FILTER_ALL" placeholder="">
+                                            <option value=""></option>
+                                            <option value="PUBLIC" data-tr="CONF_PUBLIC">Genel</option>
+                                            <option value="CONFIDENTIAL" data-tr="CONF_CONFIDENTIAL">Gizli</option>
+                                        </select>
+                                    </div>
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input" id="FAVORITES">
+                                        <label class="custom-control-label" for="FAVORITES" data-tr="F_FAVORITES">Yalnızca favorilerim</label>
+                                    </div>
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input" id="SHOW_CANCELLED">
+                                        <label class="custom-control-label" for="SHOW_CANCELLED" data-tr="SHOW_CANCELLED">İptal edilenleri de göster</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="qm-sec d-flex" style="gap: 6px;">
+                                <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="fas fa-search"></i> <span data-tr="BTN_SEARCH">Ara</span></button>
+                                <button type="button" class="btn btn-sm btn-default" id="btnClear"><i class="fas fa-eraser"></i> <span data-tr="BTN_CLEAR">Temizle</span></button>
+                            </div>
+                        </form>
                     </div>
                 </div>
-            </div>
+            </aside>
 
-            <!-- Sağ: doküman listesi -->
-            <div class="col-xl-9 qm-col-list">
+            <!-- Sağ: araç çubuğu, doküman listesi ve seçili doküman -->
+            <div class="qm-main">
                 <div class="card">
                     <div class="card-header" style="background-color: #a5ccdfba">
                         <h3 class="card-title" data-tr="LIST_TITLE">Dokümanlar</h3>
                     </div>
                     <div class="card-body">
-                        <div class="d-flex flex-wrap align-items-center mb-2" style="gap: 8px;">
-                            <div class="btn-group btn-group-sm qm-filters" role="group" id="filters">
-                                <button type="button" class="btn btn-default active" data-filter="ALL" data-tr="FILTER_ALL">Hepsi</button>
-                                <button type="button" class="btn btn-default" data-filter="EFFECTIVE" data-tr="FILTER_EFFECTIVE">Yürürlükte</button>
-                                <button type="button" class="btn btn-default" data-filter="SIGNING" data-tr="FILTER_SIGNING">İmzada</button>
-                                <button type="button" class="btn btn-default" data-filter="OVERDUE" data-tr="FILTER_OVERDUE">Gözden geçirmesi gecikmiş</button>
+                        <div class="qm-toolbar">
+                            <button type="button" class="btn btn-sm btn-default" id="btnOpen"><i class="fas fa-eye"></i> <span data-tr="BTN_OPEN">Görüntüle</span></button>
+                            <button type="button" class="btn btn-sm btn-default" id="btnPrint"><i class="fas fa-print"></i> <span data-tr="BTN_PRINT">Yazdır</span></button>
+                            <button type="button" class="btn btn-sm btn-default" id="btnExcel"><i class="fas fa-file-excel"></i> <span data-tr="BTN_EXCEL">Excel</span></button>
+                            <span class="sep"></span>
+                            <span class="small text-muted" data-tr="VIEW_LABEL">Görünüm:</span>
+                            <div class="btn-group btn-group-sm" role="group" id="viewMode">
+                                <button type="button" class="btn btn-default active" data-view="D" data-tr="VIEW_DETAILED">Detaylı</button>
+                                <button type="button" class="btn btn-default" data-view="S" data-tr="VIEW_SUMMARY">Özet</button>
                             </div>
-                            <input type="text" id="searchField" class="form-control form-control-sm" style="max-width: 260px" data-trph="PH_SEARCH" placeholder="" autocomplete="off">
                             <span class="small text-muted ml-auto" id="count"></span>
                         </div>
                         <div class="qm-table-wrap">
                             <table class="qm-table">
-                                <thead><tr>
-                                    <th data-tr="COL_CODE">Kod</th>
-                                    <th data-tr="COL_TITLE">Doküman adı</th>
-                                    <th data-tr="COL_REV">Rev</th>
-                                    <th data-tr="COL_STATUS">Durum</th>
-                                    <th data-tr="COL_EFFECTIVE">Yürürlük</th>
-                                    <th data-tr="COL_REVIEW">Gözden geçirme</th>
-                                    <th data-tr="COL_OWNER">Sahip</th>
-                                </tr></thead>
+                                <thead id="docHead"></thead>
                                 <tbody id="docRows"></tbody>
                             </table>
+                        </div>
+                        <div class="qm-pager" id="pager">
+                            <button type="button" class="btn btn-default" data-page="first"><i class="fas fa-angle-double-left"></i></button>
+                            <button type="button" class="btn btn-default" data-page="prev"><i class="fas fa-angle-left"></i></button>
+                            <span id="pageInfo"></span>
+                            <button type="button" class="btn btn-default" data-page="next"><i class="fas fa-angle-right"></i></button>
+                            <button type="button" class="btn btn-default" data-page="last"><i class="fas fa-angle-double-right"></i></button>
+                            <select id="ROWS" class="form-control form-control-sm ml-2 base" data-allow-clear="false">
+                                <option value="25">25</option>
+                                <option value="50" selected>50</option>
+                                <option value="100">100</option>
+                                <option value="200">200</option>
+                            </select>
+                            <span class="text-muted" data-tr="PER_PAGE">satır / sayfa</span>
+                            <span class="text-muted ml-auto" id="selInfo"></span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Seçili doküman: PDF önizleme, revizyon geçmişi ve imzalar -->
+                <!-- Seçili doküman: Görüntüle: Önizleme | İş akışı | Dağıtım | İlişkiler -->
                 <div class="card mt-3" id="detailCard" hidden>
                     <div class="card-header">
-                        <h3 class="card-title" data-tr="DETAIL_TITLE">Doküman</h3>
+                        <div class="qm-head" id="detailHead"></div>
                     </div>
                     <div class="card-body">
-                        <div class="qm-head mb-2" id="detailHead"></div>
-                        <div class="row">
-                            <div class="col-lg-7">
-                                <div class="qm-viewer" id="viewer"></div>
+                        <div class="qm-view-tabs mb-2">
+                            <span class="label" data-tr="VIEW_TABS_LABEL">Görüntüle:</span>
+                            <ul class="nav nav-tabs flex-grow-1" role="tablist" id="viewTabs">
+                                <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#tabPreview" role="tab" data-tr="TAB_PREVIEW">Önizleme</a></li>
+                                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabWorkflow" role="tab" data-tr="TAB_WORKFLOW">İş akışı</a></li>
+                                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabDist" role="tab" data-tr="TAB_DIST">Dağıtım</a></li>
+                                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabLinks" role="tab" data-tr="TAB_LINKS">İlişkiler</a></li>
+                            </ul>
+                        </div>
+                        <div class="tab-content">
+                            <!-- Önizleme: PDF ve revizyon geçmişi (imzalar) -->
+                            <div class="tab-pane fade show active" id="tabPreview" role="tabpanel">
+                                <div class="row">
+                                    <div class="col-lg-7">
+                                        <div class="qm-viewer" id="viewer"></div>
+                                    </div>
+                                    <div class="col-lg-5">
+                                        <h6 class="mt-2 mt-lg-0" data-tr="REVISIONS_TITLE">Revizyon geçmişi</h6>
+                                        <div class="qm-revs" id="revisions"></div>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="col-lg-5">
-                                <h6 class="mt-2 mt-lg-0" data-tr="REVISIONS_TITLE">Revizyon geçmişi</h6>
-                                <div class="qm-revs" id="revisions"></div>
+
+                            <!-- İş akışı: seçili revizyonun imza akışı (qms_sign_step) diyagramı -->
+                            <div class="tab-pane fade" id="tabWorkflow" role="tabpanel">
+                                <div class="qm-wf-bar">
+                                    <b id="wfTitle"></b>
+                                    <span id="wfRoundWrap" hidden>
+                                        <label for="wfRound" class="mb-0 ml-2" data-tr="WF_ROUND">İmza turu</label>
+                                        <select id="wfRound" class="form-control form-control-sm d-inline-block base" data-allow-clear="false"></select>
+                                    </span>
+                                    <span class="text-muted ml-auto" id="wfInfo"></span>
+                                </div>
+                                <div class="qm-wf-wrap" id="wfWrap">
+                                    <div id="wfBox"></div>
+                                    <div class="qm-wf-tip" id="wfTip" hidden></div>
+                                </div>
+                                <div class="qm-wf-legend" id="wfLegend"></div>
+                            </div>
+
+                            <!-- Dağıtım: yürürlükteki revizyonu kimlerin gördüğü; kalite yayın sonrası ekler, çıkarır, geri alır -->
+                            <div class="tab-pane fade" id="tabDist" role="tabpanel">
+                                <div id="distBox">
+                                    <div class="d-flex flex-wrap align-items-center mb-2" style="gap: 8px;">
+                                        <h6 class="mb-0" id="distTitle" data-tr="DIST_TITLE_NONE">Dağıtım</h6>
+                                        <div class="custom-control custom-checkbox ml-auto">
+                                            <input type="checkbox" class="custom-control-input" id="DIST_SHOW_PASSIVE">
+                                            <label class="custom-control-label small" for="DIST_SHOW_PASSIVE" data-tr="DIST_SHOW_PASSIVE">Pasif kayıtları da göster</label>
+                                        </div>
+                                    </div>
+                                    <div class="qm-info small text-muted mb-2" data-tr="DIST_INFO"></div>
+                                    <div id="distBody"></div>
+                                    <div class="alert alert-secondary py-2 small mt-2 mb-0" id="distReadonly" data-tr="DIST_READONLY" hidden></div>
+                                    <div class="qm-dist-add mt-2" id="distAdd" hidden>
+                                        <h6 class="mb-2" data-tr="DIST_ADD_TITLE">Yayın sonrası hedef ekle</h6>
+                                        <div class="row">
+                                            <div class="col-md-3 form-group mb-2"><!--DIST_SUBJECT_TYPE-->
+                                                <label for="DIST_SUBJECT_TYPE" data-tr="DIST_SUBJECT_TYPE" class="col-form-label-sm">§§DIST_SUBJECT_TYPE</label>
+                                                <select id="DIST_SUBJECT_TYPE" class="form-control form-control-sm base" data-allow-clear="false">
+                                                    <option value="DEPARTMENT" data-tr="SUBJECT_DEPARTMENT">Departman</option>
+                                                    <option value="POSITION" data-tr="SUBJECT_POSITION">Pozisyon</option>
+                                                    <option value="LOCATION" data-tr="SUBJECT_LOCATION">Lokasyon</option>
+                                                    <option value="USER" data-tr="SUBJECT_USER">Kişi</option>
+                                                    <option value="OWNER_DEPT" data-tr="SUBJECT_OWNER_DEPT">Dokümanın sahibi departman</option>
+                                                    <option value="ALL" data-tr="SUBJECT_ALL">Herkes</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-5 form-group mb-2" id="distSubjectWrap"><!--DIST_SUBJECT-->
+                                                <label for="DIST_SUBJECT" data-tr="DIST_SUBJECT" class="col-form-label-sm">§§DIST_SUBJECT</label>
+                                                <select id="DIST_SUBJECT" class="form-control form-control-sm"></select>
+                                            </div>
+                                            <div class="col-md-4 form-group mb-2"><!--DIST_REASON-->
+                                                <label for="DIST_REASON" data-tr="DIST_REASON" class="col-form-label-sm">§§DIST_REASON</label>
+                                                <input type="text" id="DIST_REASON" class="form-control form-control-sm" maxlength="500"/>
+                                            </div>
+                                        </div>
+                                        <div class="text-right">
+                                            <button type="button" class="btn btn-sm btn-primary" id="btnDistAdd"><i class="fas fa-user-plus"></i> <span data-tr="BTN_DIST_ADD">Ekle</span></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- İlişkiler: doküman ağacındaki yeri ve atıflar (salt okunur; yönetimi Doküman yükleme ekranında) -->
+                            <div class="tab-pane fade" id="tabLinks" role="tabpanel">
+                                <div class="qm-links" id="linksBox"></div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
+        </div>
+    </div>
+</div>
+
+<!-- Dağıtım değişikliğinin gerekçesi (zorunlu; denetim kaydına yazılır) -->
+<div class="modal fade" id="modalDistReason" tabindex="-1" role="dialog" aria-labelledby="modalDistReasonLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalDistReasonLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group mb-0"><!--DIST_REASON_TEXT-->
+                    <label for="DIST_REASON_TEXT" data-tr="DIST_REASON_PROMPT" class="col-form-label-sm">§§DIST_REASON_PROMPT</label>
+                    <textarea id="DIST_REASON_TEXT" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnDistReasonOk"><i class="fas fa-check"></i> <span data-tr="BTN_DIST_CONFIRM">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Aramayı kaydet (ad; aynı adlı arama varsa güncellenir) -->
+<div class="modal fade" id="modalSaveSearch" tabindex="-1" role="dialog" aria-labelledby="modalSaveSearchLabel">
+    <div class="modal-dialog modal-sm" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalSaveSearchLabel" data-tr="SAVE_SEARCH_TITLE">Aramayı kaydet</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group mb-2"><!--SEARCH_NAME-->
+                    <label for="SEARCH_NAME" data-tr="SEARCH_NAME" class="col-form-label-sm">§§SEARCH_NAME</label>
+                    <input type="text" id="SEARCH_NAME" class="form-control form-control-sm" maxlength="100" list="savedNames"/>
+                    <datalist id="savedNames"></datalist>
+                    <small class="text-muted" data-tr="SEARCH_NAME_HINT"></small>
+                </div>
+                <div class="custom-control custom-checkbox">
+                    <input type="checkbox" class="custom-control-input" id="SEARCH_DEFAULT">
+                    <label class="custom-control-label small" for="SEARCH_DEFAULT" data-tr="SEARCH_DEFAULT">Ekran açılınca bu arama uygulansın</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnSaveSearchOk"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_SEARCH">Kaydet</span></button>
+            </div>
         </div>
     </div>
 </div>
@@ -153,6 +457,6 @@
 <script src="../../../lib/plugins/pdfjs-2.6.347/pdf.js"></script>
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
-<script src="js/qmsMasterList-1.0.0.js?v=1.0.1"></script>
+<script src="js/qmsMasterList-1.0.0.js?v=1.1.0"></script>
 </body>
 </html>

@@ -8,6 +8,8 @@ declare(strict_types=1);
  *   php sht-test-sim.php hesap      → TEST HEKİM (SANAL) ve TEST UZMAN B (SANAL) için uygulama hesabı (yoksa).
  *                                     Geçici şifreler ekrana YAZILMAZ: ACCOUNTS_FILE'a yazılır (git dışı). İlk girişte kişi
  *                                     kendi şifresini belirler. Şifre sonradan Personeller ekranından sıfırlanabilir.
+ *   php sht-test-sim.php izleyici   → mobil yönetim denemesi: TEST İZLEYİCİ (yalnız harita + bildirim; SHT_IZLEYICI rolü) hesabı.
+ *                                     Geçici şifre ACCOUNTS_FILE'a. Koordinatör denemesi için sht.admin hesabı yeterli.
  *   php sht-test-sim.php plan       → 30.11.2026'dan 9 haftalık plan üret + onayla + Aralık ve Ocak'ı yayınla (görevler).
  *                                     Sanal hesapların görevleri atanır; gerçek personelinkiler "atanmadı" kalır (hesap yok).
  *   php sht-test-sim.php simdi      → E senaryoları için "şimdi" görevleri (saatler şu ana göre; kurallar sunucu saatiyle
@@ -93,6 +95,36 @@ switch ($cmd) {
             file_put_contents(ACCOUNTS_FILE, $head . implode("\n", $lines) . "\n", FILE_APPEND);
             echo "Geçici şifreler: " . ACCOUNTS_FILE . "\n";
         }
+        break;
+
+    // ---------------------------------------------------------------- mobil yönetim: izleyici hesabı
+    case 'izleyici':
+        $uname = 'testizleyici.sanal';
+        $u = $em->getRepository(\BIO\MNG\AppUser::class)->findOneBy(['username' => $uname]);
+        if ($u !== null) {
+            // Önceki denemede şirket bağlantısı eksik kaldıysa tamamla (giriş "aktif şirket yok" der)
+            if (!$em->getRepository(\BIO\MNG\UserCompany::class)->findOneBy(['user' => $u])) {
+                $em->persist(new \BIO\MNG\UserCompany($u, $em->getReference(\BIO\MNG\Company::class, $cid), true));
+                $em->flush();
+                echo "  TEST İZLEYİCİ: şirket bağlantısı eklendi\n";
+            }
+            echo "  TEST İZLEYİCİ: hesap zaten var ($uname). Şifre: " . ACCOUNTS_FILE . "\n";
+            break;
+        }
+        $role = $em->getRepository(\BIO\MNG\Role::class)->findOneBy(['roleCode' => 'SHT_IZLEYICI']);
+        if ($role === null) { exit("SHT_IZLEYICI rolü yok (Version20261202100000 uygulanmalı)\n"); }
+        $alpha = 'abcdefghjkmnpqrstuvwxyz23456789';
+        do { $pw = ''; for ($i = 0; $i < 10; $i++) { $pw .= $alpha[random_int(0, strlen($alpha) - 1)]; } }
+        while (!preg_match('/[a-z]/', $pw) || !preg_match('/\d/', $pw));
+        $u = new \BIO\MNG\AppUser($uname, 'TEST İZLEYİCİ (SANAL)', $pw);
+        $em->persist($u);
+        $em->persist(new \BIO\MNG\UserCompany($u, $em->getReference(\BIO\MNG\Company::class, $cid), true));
+        $em->persist(new \BIO\MNG\UserRole($u, $role, $em->getReference(\BIO\MNG\Company::class, $cid)));
+        $em->flush();
+        @mkdir(dirname(ACCOUNTS_FILE), 0777, true);
+        file_put_contents(ACCOUNTS_FILE, sprintf("TEST İZLEYİCİ (SANAL)\tkullanıcı: %s\tşifre: %s\trol: SHT_IZLEYICI (harita + bildirim)\t(%s)\n",
+            $uname, $pw, (new DateTimeImmutable('now', $tz))->format('d.m.Y H:i')), FILE_APPEND);
+        echo "  TEST İZLEYİCİ: hesap açıldı → kullanıcı $uname (şifre dosyada: " . ACCOUNTS_FILE . ")\n";
         break;
 
     // ---------------------------------------------------------------- plan + yayın
@@ -267,8 +299,9 @@ switch ($cmd) {
                 $scan('Tarama');
                 continue;
             }
-            $db->executeStatement("INSERT INTO sht_customer (CUSTOMER_NAME, CITY, LAT, LON, HAZARD, STAFF_COUNT, LOC_CONFIDENCE, NOTE, COMPANY_ID) VALUES (?, ?, ?, ?, ?, ?, 'STRONG', ?, ?)",
-                [trim($r[2]), trim((string) $r[3]), $r[4], $r[5], $HZ[\Biolab\Core\Sht\KatipImport::fold($r[6])], (int) $r[7], 'Yeni firma kaydı (test ' . $code . ')', $cid]);
+            // SGK no deneme değeri (TEST-C1): firma önerisinin "Ata → KATİP'te yaptım" adımı SGK no ister (gerçek dökümde yok)
+            $db->executeStatement("INSERT INTO sht_customer (CUSTOMER_NAME, CITY, LAT, LON, HAZARD, STAFF_COUNT, SGK_NO, LOC_CONFIDENCE, NOTE, COMPANY_ID) VALUES (?, ?, ?, ?, ?, ?, ?, 'STRONG', ?, ?)",
+                [trim($r[2]), trim((string) $r[3]), $r[4], $r[5], $HZ[\Biolab\Core\Sht\KatipImport::fold($r[6])], (int) $r[7], 'TEST-' . $code, 'Yeni firma kaydı (test ' . $code . ')', $cid]);
             echo "  eklendi: " . trim($r[2]) . " · {$r[6]} · {$r[7]} çalışan (görevlisi yok)\n";
             $scan('Tarama');
         }
@@ -363,6 +396,17 @@ function opt(array $argv, string $name): ?string
 /** Öneri denemesini sıfırlar: tüm öneriler, öneri bildirimleri, deneme firmaları (C1, C2) — yalnız test şirketinde */
 function oneriClean(\Doctrine\DBAL\Connection $db, int $cid): string
 {
+    // Öneriden atanmış deneme firmaları ("KATİP'te yaptım"): ön görevlendirme, plan ziyaretleri, görevler ve geçmişleri silinir
+    $fx = "SELECT CUSTOMER_ID FROM sht_customer WHERE COMPANY_ID = ? AND NOTE LIKE 'Yeni firma kayd% (test C%'";
+    $px = "SELECT ASSIGN_ID FROM sht_assignment WHERE COMPANY_ID = ? AND PROVISIONAL_FL = 'Y' AND CUSTOMER_ID IN ($fx)";
+    $tx = "SELECT TASK_ID FROM sht_task WHERE COMPANY_ID = ? AND CUSTOMER_ID IN ($fx)";
+    $db->executeStatement("DELETE FROM sht_task_log WHERE TASK_ID IN ($tx)", [$cid, $cid]);
+    $db->executeStatement("DELETE FROM sht_alert WHERE COMPANY_ID = ? AND TASK_ID IN ($tx)", [$cid, $cid, $cid]);
+    $db->executeStatement("DELETE FROM sht_change_request WHERE COMPANY_ID = ? AND TASK_ID IN ($tx)", [$cid, $cid, $cid]);
+    $db->executeStatement("DELETE FROM sht_task WHERE COMPANY_ID = ? AND CUSTOMER_ID IN ($fx)", [$cid, $cid]);
+    $db->executeStatement("DELETE FROM sht_plan_visit WHERE ASSIGN_ID IN ($px)", [$cid, $cid]);
+    $db->executeStatement("UPDATE sht_suggestion SET ASSIGN_ID = NULL WHERE ASSIGN_ID IN ($px)", [$cid, $cid]);
+    $db->executeStatement("DELETE FROM sht_assignment WHERE ASSIGN_ID IN ($px)", [$cid, $cid]);
     // Görevi / ataması olan deneme firması (ör. eski çoklu simülasyon seçmiş) silinemez: kalır, oneri onu yeniden kullanır
     $ids = array_map('intval', $db->fetchFirstColumn("SELECT c.CUSTOMER_ID FROM sht_customer c WHERE c.COMPANY_ID = ? AND c.NOTE LIKE 'Yeni firma kayd% (test C%'
                                                         AND NOT EXISTS (SELECT 1 FROM sht_task t WHERE t.CUSTOMER_ID = c.CUSTOMER_ID)

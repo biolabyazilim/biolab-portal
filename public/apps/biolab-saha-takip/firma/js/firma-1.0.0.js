@@ -296,6 +296,9 @@ $.DLNFrame = {
                 const key = 'mt_' + k.toLowerCase().replace(/_([a-z])/g, function (m, c) { return c.toUpperCase(); });
                 $(f + ' #' + k).val(r[key]);
             });
+            $(f + ' #SGK_NO').val(r['mt_sgkNo'] || '');
+            $(f + ' #HAZARD').val(r['mt_hazard'] || '');
+            $(f + ' #STAFF_COUNT').val(r['mt_staffCount'] != null ? r['mt_staffCount'] : '');
             $(f + ' #ACTIVE_FL').val(r['mt_activeFl']).change();
             $t.setLocation(r['mt_lat'] ? [parseFloat(r['mt_lat']), parseFloat(r['mt_lon'])] : null, true);
             $t.showLocState(r);

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Denetim kaydı</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/datetimepicker-4.17.47/css/bootstrap-datetimepicker.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <style>
+        .qm-info{ margin-bottom: 8px; font-size: 12px; color: #667085; }
+        .qm-badge{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #eceff3; color: #475467; }
+        .qm-act-CREATE, .qm-act-UPLOAD, .qm-act-PUBLISH, .qm-act-EFFECTIVE { background: #e3f4e9; color: #1e6b3a; }
+        .qm-act-UPDATE, .qm-act-SUBMIT, .qm-act-RESUBMIT, .qm-act-SIGN { background: #e6effa; color: #1d4f91; }
+        .qm-act-DELETE, .qm-act-REJECT, .qm-act-AUTH_FAIL { background: #fdecec; color: #a12622; }
+        .qm-summary{ color: #475467; font-size: 12px; }
+        .qm-muted{ color: #98a2b3; }
+        .qm-meta{ width: 100%; font-size: 13px; margin-bottom: 12px; }
+        .qm-meta th{ width: 150px; color: #667085; font-weight: 600; padding: 3px 6px; vertical-align: top; }
+        .qm-meta td{ padding: 3px 6px; word-break: break-all; }
+        .qm-detail{ width: 100%; font-size: 12px; table-layout: fixed; }
+        .qm-detail th{ color: #667085; font-weight: 600; padding: 4px 6px; border-bottom: 1px solid #eef0f3; }
+        .qm-detail td{ padding: 4px 6px; border-bottom: 1px solid #f4f5f7; vertical-align: top; white-space: pre-wrap; word-break: break-word; }
+        .qm-detail td.qm-field{ font-family: Consolas, monospace; width: 28%; }
+        .qm-detail tr.qm-changed td{ background: #fff8e1; }
+        .qm-detail tr.qm-changed td.qm-before{ color: #a12622; }
+        .qm-detail tr.qm-changed td.qm-after{ color: #1e6b3a; font-weight: 600; }
+        .qm-raw{ max-height: 260px; overflow: auto; font-size: 12px; background: #f7f8fa; border: 1px solid #eef0f3; padding: 8px; white-space: pre-wrap; word-break: break-word; }
+        .qm-hash{ font-family: Consolas, monospace; font-size: 12px; }
+        .qm-verify .alert{ margin-bottom: 6px; padding: 8px 12px; font-size: 13px; }
+        .qm-actions{ display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+
+        <!-- Süzgeç paneli -->
+        <div class="card">
+            <div class="card-header" style="background-color: #a5ccdfba">
+                <h3 class="card-title" data-tr="FILTER_TITLE">Süzgeç</h3>
+            </div>
+            <div class="card-body pb-1">
+                <form id="filterForm" method="post" action="javascript:" autocomplete="off" novalidate>
+                <div class="row">
+                    <div class="col-lg-2 col-sm-4"><!--DATE_FROM-->
+                        <div class="form-group">
+                            <label for="DATE_FROM" data-tr="DATE_FROM" class="col-form-label-sm">§§DATE_FROM</label>
+                            <input type="date" id="DATE_FROM" name="DATE_FROM" class="form-control form-control-sm"/>
+                        </div>
+                    </div>
+                    <div class="col-lg-2 col-sm-4"><!--DATE_TO-->
+                        <div class="form-group">
+                            <label for="DATE_TO" data-tr="DATE_TO" class="col-form-label-sm">§§DATE_TO</label>
+                            <input type="date" id="DATE_TO" name="DATE_TO" class="form-control form-control-sm"/>
+                        </div>
+                    </div>
+                    <div class="col-lg-3 col-sm-4"><!--USER_ID-->
+                        <div class="form-group">
+                            <label for="USER_ID" data-tr="USER_ID" class="col-form-label-sm">§§USER_ID</label>
+                            <select id="USER_ID" name="USER_ID" class="form-control form-control-sm"></select>
+                        </div>
+                    </div>
+                    <div class="col-lg-3 col-sm-4"><!--ENTITY_NAME-->
+                        <div class="form-group">
+                            <label for="ENTITY_NAME" data-tr="ENTITY_NAME" class="col-form-label-sm">§§ENTITY_NAME</label>
+                            <select id="ENTITY_NAME" name="ENTITY_NAME" class="form-control form-control-sm"></select>
+                        </div>
+                    </div>
+                    <div class="col-lg-2 col-sm-4"><!--ACTION-->
+                        <div class="form-group">
+                            <label for="ACTION" data-tr="ACTION" class="col-form-label-sm">§§ACTION</label>
+                            <select id="ACTION" name="ACTION" class="form-control form-control-sm"></select>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-2 col-sm-4"><!--ENTITY_ID-->
+                        <div class="form-group">
+                            <label for="ENTITY_ID" data-tr="ENTITY_ID" class="col-form-label-sm">§§ENTITY_ID</label>
+                            <input type="text" id="ENTITY_ID" name="ENTITY_ID" class="form-control form-control-sm" inputmode="numeric" maxlength="19"/>
+                        </div>
+                    </div>
+                    <div class="col-lg-5 col-sm-8"><!--Q-->
+                        <div class="form-group">
+                            <label for="Q" data-tr="Q" class="col-form-label-sm">§§Q</label>
+                            <input type="text" id="Q" name="Q" class="form-control form-control-sm" data-trph="PH_Q" placeholder="" maxlength="200"/>
+                        </div>
+                    </div>
+                    <div class="col-lg-5 col-sm-12 pt-lg-4">
+                        <div class="qm-actions mt-lg-2 mb-3">
+                            <button type="submit" class="btn btn-sm btn-primary" id="btnFilter"><i class="fas fa-filter"></i> <span data-tr="BTN_FILTER_TEXT">Süz</span></button>
+                            <button type="button" class="btn btn-sm btn-default" id="btnClear"><i class="fas fa-eraser"></i> <span data-tr="BTN_CLEAR_TEXT">Temizle</span></button>
+                            <button type="button" class="btn btn-sm btn-outline-success" id="btnExcel"><i class="fas fa-file-excel"></i> <span data-tr="BTN_EXCEL_TEXT">Excel</span></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnVerify"><i class="fas fa-link"></i> <span data-tr="BTN_VERIFY_TEXT">İmza zincirini doğrula</span></button>
+                        </div>
+                    </div>
+                </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Zincir doğrulama sonucu (düğmeye basılınca görünür) -->
+        <div class="card mt-3 qm-verify" id="verifyCard" hidden>
+            <div class="card-header">
+                <h3 class="card-title" data-tr="VERIFY_TITLE">Zincir doğrulama</h3>
+            </div>
+            <div class="card-body">
+                <div id="verifyBody"></div>
+                <div class="qm-info mb-0" data-tr="VERIFY_INFO"></div>
+            </div>
+        </div>
+
+        <!-- Liste -->
+        <div class="card mt-3">
+            <div class="card-header" style="background-color: #c53cb61f">
+                <h3 class="card-title" data-tr="LIST_TITLE">Denetim kaydı</h3>
+            </div>
+            <div class="card-body">
+                <div class="qm-info" data-tr="LIST_INFO"></div>
+                <div class="row">
+                    <div class="form-group col-sm-12">
+                        <table id="jqGrid"></table>
+                        <div id="jqGridPager"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Satır ayrıntısı (salt okunur) -->
+<div class="modal fade" id="modalDetail" tabindex="-1" role="dialog" aria-labelledby="modalDetailLabel">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalDetailLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <table class="qm-meta"><tbody id="detailMeta"></tbody></table>
+                <div id="detailBody"></div>
+                <h6 class="mt-3" id="detailRawTitle" data-tr="DETAIL_RAW">Ham ayrıntı (JSON)</h6>
+                <pre class="qm-raw" id="detailRaw"></pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CLOSE_TEXT">Kapat</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="js/qmsAuditLog-1.0.0.js?v=1.0.0"></script>
+</body>
+</html>

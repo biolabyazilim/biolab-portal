@@ -14,8 +14,10 @@ use Doctrine\ORM\Mapping as ORM;
  *              CLASS    görevlinin sınıfı firmaya uymuyor (KATİP'ten gelen görev) → sınıfı uygun aday
  *              OVERLOAD personel dolu (yük / boş kapasite) → B uzmana devredilebilir firmalar ve alıcılar
  *   SUG_KEY:   aynı durumun ikinci kez açılmaması için (ör. "NEED:123:UZMAN"); şirket içinde tekil.
- *   STATUS:    OPEN · ACCEPTED (uygun bulundu; kayda geçirme sonraki adım) · REJECTED (gerekçeyle; bir daha açılmaz) ·
- *              SNOOZED (SNOOZE_UNTIL'e kadar) · CLOSED (durum kendiliğinden düzeldi)
+ *   STATUS:    OPEN · ACCEPTED (personel + gün seçildi, KATİP'te görevlendirilmesi bekleniyor) ·
+ *              APPLIED ("KATİP'te yaptım": ön görevlendirme açıldı, ziyaretler programa eklendi; CONFIRMED_AT = dökümde görüldü) ·
+ *              REJECTED (gerekçeyle; bir daha açılmaz) · SNOOZED (SNOOZE_UNTIL'e kadar) · CLOSED (durum kendiliğinden düzeldi)
+ *   PLAN_DAY / START_DATE: koordinatörün seçtiği ziyaret günü (1 = Pazartesi) ve ilk ziyaretin en erken tarihi.
  *   PAYLOAD:   önerinin ayrıntısı (JSON, ASCII; adaylar, devir listesi).
  */
 #[ORM\Entity]
@@ -26,6 +28,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'IDX_sht_suggestion_CUSTOMER', columns: ['CUSTOMER_ID'])]
 #[ORM\Index(name: 'IDX_sht_suggestion_ASSIGN', columns: ['ASSIGN_ID'])]
 #[ORM\Index(name: 'IDX_sht_suggestion_DECIDED_BY', columns: ['DECIDED_BY'])]
+#[ORM\Index(name: 'IDX_sht_suggestion_APPLIED_BY', columns: ['APPLIED_BY'])]
 class Suggestion
 {
     public const NEED = 'NEED';
@@ -35,6 +38,7 @@ class Suggestion
 
     public const OPEN = 'OPEN';
     public const ACCEPTED = 'ACCEPTED';
+    public const APPLIED = 'APPLIED';
     public const REJECTED = 'REJECTED';
     public const SNOOZED = 'SNOOZED';
     public const CLOSED = 'CLOSED';
@@ -90,6 +94,25 @@ class Suggestion
 
     #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $decisionNote = null;          // DECISION_NOTE
+
+    #[ORM\Column(name: 'PLAN_DAY', type: 'smallint', nullable: true)]
+    private ?int $planDay = null;                  // PLAN_DAY (1 = Pazartesi)
+
+    #[ORM\Column(name: 'START_DATE', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $startDate = null; // START_DATE
+
+    #[ORM\ManyToOne(targetEntity: AppUser::class)]
+    #[ORM\JoinColumn(name: 'APPLIED_BY', referencedColumnName: 'USER_ID', nullable: true)]
+    private ?AppUser $appliedBy = null;            // APPLIED_BY ("KATİP'te yaptım" diyen)
+
+    #[ORM\Column(name: 'APPLIED_AT', type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $appliedAt = null; // APPLIED_AT
+
+    #[ORM\Column(name: 'CONFIRMED_AT', type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $confirmedAt = null; // CONFIRMED_AT (KATİP dökümünde görüldü)
+
+    #[ORM\Column(name: 'KATIP_NOTE', length: 300, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $katipNote = null;             // KATIP_NOTE
 
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;         // CREATED_AT

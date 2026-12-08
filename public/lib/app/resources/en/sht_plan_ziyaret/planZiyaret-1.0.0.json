@@ -118,6 +118,8 @@
     "F_NEW_TIP": "Excel'deki planda olmayan görev: sistem ekledi",
     "F_CHANGED": "Süre değişti",
     "F_CHANGED_TIP": "KATİP süresi değiştiği için ziyaret süresi / sıklığı güncellendi",
+    "F_TRANSFER": "Handover",
+    "F_TRANSFER_TIP": "Moved to this staff member by a firm handover (Planning → KATİP export → Firm handover)",
     "T_NEW": "yeni görev eklendi",
     "T_CHANGED": "süresi değişen görev",
     "BTN_PUBLISH": "Yayınla",
@@ -132,5 +134,11 @@
     "INF_PUBLISHED": "Yayınlandı: %s görev (%s tanesi hesabı olmayan personelde, atanmadı).",
     "ERR_NOT_APPROVED": "Yalnız onaylı plan yayınlanır.",
     "ERR_MONTH": "Ay geçersiz.",
-    "ERR_MONTH_PAST": "Bu ayın yayınlanacak günü kalmadı (geçmiş ya da plan dışı)."
+    "ERR_MONTH_PAST": "Bu ayın yayınlanacak günü kalmadı (geçmiş ya da plan dışı).",
+    "F_TIMED": "Sabit saat",
+    "F_TIMED_TIP": "Firma ziyaret saati kuralı: ziyaret firmanın saat aralığında",
+    "F_OFF_TIME": "Saat dışı",
+    "F_OFF_TIME_TIP": "Firmanın ziyaret saati aralığına sığmadı (aynı gün aynı saati isteyen başka firma ya da mesai bitişi). Kuralları ya da günü kontrol edin.",
+    "F_JOINT": "Ortak ziyaret",
+    "F_JOINT_TIP": "Aynı yerdeki firmalarla tek ziyaret: arka arkaya, süre KATİP oranıyla bölündü"
 }

@@ -42,7 +42,7 @@
 
     {
       "code": "QMS",
-      "name": "Biolab QMS",
+      "name": "Biolab KYS (Kalite Yönetim Sistemi)",
       "description": "Management of documents",
       "icon": "fa-file-signature",
       "url": "./apps/biolab-qms/login.html",

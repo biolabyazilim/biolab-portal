@@ -15,7 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *
  * Bir görev, kapanış saati VE planlanan bitişi (hangisi geçse) geçince ele alınır (akşam bitecek görev erken kesilmez):
  *   Firmada (ON_SITE)          → otomatik DONE: AUTO_CLOSED = Y, bitiş = planlanan bitiş (gerçek çıkış bilinmiyor, süre şişmesin)
- *   Atandı / Yolda             → MISSED ("Yapılmadı"); telafi görevi Görevler ekranından açılır
+ *   Atandı / Yolda             → MISSED ("Yapılmadı"); telafi: personel telefonda yeni gün seçer (DaySuggest → talep → onay) ya da Görevler ekranından açılır
  * Atanmamış görev (NEW) dokunulmaz: kimseye verilmemiş görev "yapılmadı" sayılmaz.
  * Her işlem görev geçmişine yazılır (kaynak: Sistem). Bildirimleri AlertService yazar.
  */

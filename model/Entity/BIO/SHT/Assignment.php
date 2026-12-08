@@ -18,6 +18,10 @@ use Biolab\Model\Common\AuditTrait;
  * PLAN_DAYS / PLAN_WEEKS: planlama Excel'indeki "Plan günü" (1 = Pazartesi, virgüllü) ve "Plan haftaları" (döngü haftaları,
  * boş = her hafta). Plan üretimi bunları korur (sahadaki program değişmesin); yeni / değişen görevi kendisi yerleştirir.
  * KATİP dökümü yeniden yüklenince silinmez.
+ * PROVISIONAL_FL: öneriden açılan ön görevlendirme (core/Sht/SuggestApply) — koordinatör KATİP'te yaptı, döküm henüz gelmedi.
+ * Plan / kapasite gerçek görev gibi sayar; döküm onu bitirmez, aynı anahtar gelince işaret kalkar (KatipImport::apply).
+ * START_DATE / END_DATE / PREV_ASSIGN_ID: tarihli devir (core/Sht/Transfer). Devreden görevin son günü END_DATE, devralanın ilk günü
+ * START_DATE; plan üretimi o tarihten önce eskiyi, sonra yeniyi planlar. KATİP dökümü bu alanlara dokunmaz.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'sht_assignment')]
@@ -80,6 +84,21 @@ class Assignment
     #[ORM\Column(length: 120, nullable: true)]
     private ?string $planWeeks = null;             // PLAN_WEEKS ("3,7,11,15,19,23"; boş = her hafta)
 
+    #[ORM\Column(name: 'PROVISIONAL_FL', length: 1, options: ['fixed' => true, 'default' => 'N'])]
+    private string $provisionalFl = 'N';           // PROVISIONAL_FL (Y = ön görevlendirme: KATİP'te yapıldı, dökümde henüz yok)
+
+    #[ORM\Column(name: 'SUGGESTION_ID', type: 'integer', nullable: true)]
+    private ?int $suggestionId = null;             // SUGGESTION_ID (ön görevlendirmeyi açan öneri)
+
+    #[ORM\Column(name: 'START_DATE', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $startDate = null; // START_DATE (devirle gelen görevin ilk günü; boş = baştan beri)
+
+    #[ORM\Column(name: 'END_DATE', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $endDate = null;   // END_DATE (devredilen görevin son günü; boş = sürüyor)
+
+    #[ORM\Column(name: 'PREV_ASSIGN_ID', type: 'integer', nullable: true)]
+    private ?int $prevAssignId = null;             // PREV_ASSIGN_ID (devralınan görev)
+
     public function __construct(Customer $customer, Staff $staff, string $role, KatipFile $file)
     {
         $this->customer = $customer;
@@ -114,4 +133,14 @@ class Assignment
     public function getPlanDays(): ?string                    { return $this->planDays; }
     public function getPlanWeeks(): ?string                   { return $this->planWeeks; }
     public function setPlanSlot(?string $days, ?string $weeks): self { $this->planDays = $days; $this->planWeeks = $weeks; return $this; }
+    public function isProvisional(): bool                     { return $this->provisionalFl === 'Y'; }
+    public function setProvisional(bool $v): self             { $this->provisionalFl = $v ? 'Y' : 'N'; return $this; }
+    public function getSuggestionId(): ?int                   { return $this->suggestionId; }
+    public function setSuggestionId(?int $v): self            { $this->suggestionId = $v; return $this; }
+    public function getStartDate(): ?\DateTimeImmutable       { return $this->startDate; }
+    public function setStartDate(?\DateTimeImmutable $v): self { $this->startDate = $v; return $this; }
+    public function getEndDate(): ?\DateTimeImmutable         { return $this->endDate; }
+    public function setEndDate(?\DateTimeImmutable $v): self  { $this->endDate = $v; return $this; }
+    public function getPrevAssignId(): ?int                   { return $this->prevAssignId; }
+    public function setPrevAssignId(?int $v): self            { $this->prevAssignId = $v; return $this; }
 }

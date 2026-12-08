@@ -153,6 +153,21 @@ switch ($query) {
                 || ($latRaw !== "" && (!is_numeric($latRaw) || abs((float) $latRaw) > 90 || !is_numeric($lonRaw) || abs((float) $lonRaw) > 180))) {
                 $error = $lang["ERR_LOCATION"];
             }
+            // Yeni firma (KATİP'te henüz yok): SGK no + tehlike + çalışan → öneri (görevlisi olmayan firma) açılabilsin.
+            // KATİP dökümü firmayı SGK no ile eşleştirir; sonra bu üçü dökümden güncellenir.
+            $sgk = $text("SGK_NO", 30);
+            $hazard = strtoupper(trim((string) ($_POST["HAZARD"] ?? "")));
+            $staffCountRaw = trim((string) ($_POST["STAFF_COUNT"] ?? ""));
+            if ($error === null && $sgk !== null && !preg_match('/^[0-9A-Za-z.\-\/ ]{4,30}$/', $sgk)) { $error = $lang["ERR_SGK_NO"] ?? "SGK sicil no geçersiz."; }
+            if ($error === null && $hazard !== "" && !in_array($hazard, array("AZ", "T", "CT"), true)) { $error = $lang["ERR_HAZARD"] ?? "Tehlike sınıfı geçersiz."; }
+            if ($error === null && $staffCountRaw !== "" && (!ctype_digit($staffCountRaw) || (int) $staffCountRaw < 1 || (int) $staffCountRaw > 100000)) {
+                $error = $lang["ERR_STAFF_COUNT"] ?? "Çalışan sayısı geçersiz.";
+            }
+            if ($error === null && $sgk !== null) {
+                $dup = $db->getConnection()->fetchOne("SELECT CUSTOMER_NAME FROM sht_customer WHERE COMPANY_ID = ? AND SGK_NO = ? AND RECORD_FL > 0 AND CUSTOMER_ID <> ?",
+                                                      array($companyId, $sgk, $customerId));
+                if ($dup !== false) { $error = sprintf($lang["ERR_SGK_DUP"] ?? "Bu SGK sicil no başka firmada kayıtlı: %s", $dup); }
+            }
             if ($error !== null) {
                 $resCode = 1;
                 $resMsg = $error;
@@ -180,6 +195,9 @@ switch ($query) {
                      ->setContactName($text("CONTACT_NAME", 100))
                      ->setPhone($text("PHONE", 20))
                      ->setIsgKatipNo($text("ISG_KATIP_NO", 50))
+                     ->setSgkNo($sgk)
+                     ->setHazard($hazard !== "" ? $hazard : null)
+                     ->setStaffCount($staffCountRaw !== "" ? (int) $staffCountRaw : null)
                      ->setNote($text("NOTE", 500))
                      ->setLocation($latRaw !== "" ? (float) $latRaw : null, $lonRaw !== "" ? (float) $lonRaw : null);
             $customer->setActive(($_POST["ACTIVE_FL"] ?? "Y") === "Y");

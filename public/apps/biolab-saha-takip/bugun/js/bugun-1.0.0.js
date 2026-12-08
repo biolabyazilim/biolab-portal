@@ -47,6 +47,9 @@ $.DLNFrame = {
         $('#attn').on('click', 'li[data-pid]', function () { $t.openMap($(this).data('pid')); });
         $('#offsList').on('click', '.db-offs-top', function () { const $a = $(this).siblings('.db-offs-act'); $a.prop('hidden', !$a.prop('hidden')); });
         $('#offsList').on('click', '[data-dec]', function () { $t.decideOffsite($(this).closest('li'), $(this).data('dec')); });
+        $('#unplList').on('click', '.db-offs-top', function () { const $a = $(this).siblings('.db-offs-act'); $a.prop('hidden', !$a.prop('hidden')); });
+        $('#unplList').on('click', '[data-dec]', function () { $t.decideUnplanned($(this).closest('li'), $(this).data('dec')); });
+        $('#unplList').on('click', '.db-offs-map', function () { $t.openMap($(this).closest('li').data('pid')); });
         $('#offsList').on('click', '.db-offs-map', function () { $t.openMap($(this).closest('li').data('pid')); });
         $('.db-link[data-open]').on('click', function (e) { e.preventDefault(); $t.open($(this).data('open')); });
         $('#timeline').on('mouseenter', '.db-blk', function () { $t.showTip(this); })
@@ -144,6 +147,7 @@ $.DLNFrame = {
     /* ---------- Çizim ---------- */
     render: function () {
         this.renderOffsite();
+        this.renderUnplanned();
         this.renderHero();
         this.renderKpis();
         this.renderFlow();
@@ -375,6 +379,50 @@ $.DLNFrame = {
                 + (o.personelId ? '<button type="button" class="db-btn ghost db-offs-map"><i class="fas fa-map-marker-alt"></i> ' + $t.esc($t.tr('OPEN_MAP')) + '</button>' : '')
                 + '</div></div></li>';
         }).join(''));
+    },
+
+    /** Plan dışı ziyaret onay kartı: kişi · firma · saat · durum · gerekçe; tıklayınca karar alanı */
+    renderUnplanned: function () {
+        const $t = this, list = $t.data.res.unplanned || [];
+        $('#unplCard').prop('hidden', !list.length);
+        $('#unplCount').text(list.length);
+        const open = {};
+        $('#unplList > li').each(function () { if (!$(this).find('.db-offs-act').prop('hidden')) { open[$(this).data('id')] = true; } });
+        $('#unplList').html(list.map(function (o) {
+            let when = '';
+            if (o.start) {
+                const d = $t.d(o.start.substr(0, 10));
+                when = (o.start.substr(0, 10) === $t.data.res.today ? '' : d.getDate() + '.' + $t.two(d.getMonth() + 1) + ' ')
+                    + $t.hm(o.start) + (o.end ? '–' + $t.hm(o.end) : '');
+            }
+            const st = $t.tr('UNPL_ST_' + o.status) || o.status;
+            return '<li data-id="' + o.taskId + '" data-pid="' + (o.personelId || 0) + '">'
+                + '<div class="db-offs-top"><span class="db-attn-ic"><i class="fas fa-calendar-plus"></i></span><div>'
+                + '<div class="db-attn-t">' + $t.esc(o.personel) + ' · ' + $t.esc(o.customer) + '</div>'
+                + '<div class="db-attn-s">' + $t.esc(when + ' · ' + st) + '</div>'
+                + (o.ownFirm ? '' : '<span class="db-offs-why">' + $t.esc($t.tr('UNPL_NOT_OWN')) + '</span>')
+                + (o.reason ? '<div class="db-offs-note">“' + $t.esc(o.reason) + '”</div>' : '')
+                + '</div></div>'
+                + '<div class="db-offs-act"' + (open[o.taskId] ? '' : ' hidden') + '>'
+                + '<textarea maxlength="500" placeholder="' + $t.esc($t.tr('OFFS_PH_NOTE')) + '"></textarea>'
+                + '<div class="db-offs-btns">'
+                + '<button type="button" class="db-btn ok" data-dec="APPROVE"><i class="fas fa-check"></i> ' + $t.esc($t.tr('OFFS_APPROVE')) + '</button>'
+                + '<button type="button" class="db-btn no" data-dec="REJECT"><i class="fas fa-times"></i> ' + $t.esc($t.tr('OFFS_REJECT')) + '</button>'
+                + (o.personelId ? '<button type="button" class="db-btn ghost db-offs-map"><i class="fas fa-map-marker-alt"></i> ' + $t.esc($t.tr('OPEN_MAP')) + '</button>' : '')
+                + '</div></div></li>';
+        }).join(''));
+    },
+
+    decideUnplanned: function ($li, dec) {
+        const $t = this;
+        const data = { TASK_ID: $li.data('id'), DECISION: dec, NOTE: $li.find('textarea').val() };
+        const name = $li.find('.db-attn-t').text();
+        $.SHT.confirm(dec === 'APPROVE' ? 'information' : 'warning', $t.tr(dec === 'APPROVE' ? 'UNPL_CONFIRM_OK' : 'UNPL_CONFIRM_NO', name), function () {
+            $.SHT.post(modulePath, 'setUnplanned', data, function (r) {
+                $.fn.ntyi({ type: 'success', layout: 'topRight', text: r['resMsg'] });
+                $t.load(true);
+            });
+        });
     },
 
     decideOffsite: function ($li, dec) {

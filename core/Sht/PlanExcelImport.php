@@ -30,6 +30,7 @@ final class PlanExcelImport
     private const CONFIDENCE = ['GUCLU' => Customer::LOC_STRONG, 'KONTROL' => Customer::LOC_CHECK,
                                 'ZAYIF' => Customer::LOC_WEAK, 'SEMT MERKEZI' => Customer::LOC_DISTRICT];
     private const RULE_TYPES = ['FIRMA SABIT GUN' => PlanRule::FIRM_FIXED_DAY, 'FIRMA SABIT GUNU' => PlanRule::FIRM_FIXED_DAY,
+                                'FIRMA ZIYARET SAATI' => PlanRule::FIRM_HOURS, 'FIRMA SABIT SAAT' => PlanRule::FIRM_HOURS,
                                 'PERSONEL KAPALI GUN' => PlanRule::STAFF_OFF_DAY, 'PERSONEL CALISMA SAATI' => PlanRule::STAFF_HOURS,
                                 'FIRMA ZIYARET ARALIGI' => PlanRule::FIRM_INTERVAL, 'FIRMA ZIYARET SURESI' => PlanRule::FIRM_DURATION,
                                 'FIRMA DEVREDILMEZ' => PlanRule::FIRM_NO_TRANSFER];
@@ -276,6 +277,7 @@ final class PlanExcelImport
                 if ($d === null) { $why = 'gün tanınmadı (' . $raw . ')'; return null; }
                 return (string) $d;
             case PlanRule::STAFF_HOURS:
+            case PlanRule::FIRM_HOURS:
                 if (!preg_match('/^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/u', $raw, $m)) { $why = 'saat aralığı tanınmadı (' . $raw . ')'; return null; }
                 return sprintf('%02d:%02d-%02d:%02d', $m[1], $m[2], $m[3], $m[4]);
             case PlanRule::FIRM_INTERVAL:

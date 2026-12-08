@@ -50,6 +50,7 @@
         .qm-badge-new{ background: #dcfae6; color: #067647; }
         #PDFViewerFrame{ border: 0; width: 100%; height: 100%; }
         .qm-tools{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .qm-tools #markSize + .select2{ width: 100px !important; }   /* temanın %100 genişliği araç çubuğunda geçersiz */
         .qm-tools .btn.active{ background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
         .qm-hint{ font-size: 12px; color: #667085; margin: 6px 0; }
         .qm-viewer{ height: 70vh; overflow: auto; background: #525659; border-radius: 4px; padding: 10px 0; }
@@ -63,6 +64,74 @@
                         font-family: Arial, sans-serif; padding: 0 2px; line-height: 1.2; min-width: 60px; outline: none; }
         .qm-viewer .qm-msg{ color: #fff; text-align: center; padding: 40px 10px; }
         @media (max-width: 1199px){ .qm-col-form{ margin-top: 16px; } }
+        /* Formun bağlı olduğu dokümanlar (katlanabilir panel) */
+        .qm-lineage{ border: 1px solid #e4e7ec; border-radius: 6px; background: #fafbfc; margin-bottom: 8px; font-size: 12.5px; }
+        .qm-lineage-head{ display: flex; align-items: center; gap: 6px; padding: 6px 10px; color: #344054; font-weight: 600; cursor: pointer; }
+        .qm-lineage-head:hover{ text-decoration: none; color: #1d4ed8; }
+        .qm-lineage-head .qm-caret{ width: 12px; transition: transform .15s; }
+        .qm-lineage.is-collapsed .qm-caret{ transform: rotate(-90deg); }
+        .qm-lineage-sum{ font-weight: 400; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .qm-lineage-body{ padding: 2px 10px 8px; }
+        .qm-lineage.is-collapsed .qm-lineage-body{ display: none; }
+        .qm-lineage h6{ font-size: 11px; font-weight: 600; color: #667085; text-transform: uppercase; letter-spacing: .3px; margin: 8px 0 4px; }
+        .qm-lineage ul{ list-style: none; margin: 0; padding: 0; }
+        .qm-lineage li{ padding: 2px 0; }
+        .qm-lineage li.is-self{ font-weight: 600; }
+        .qm-lineage .qm-up{ color: #98a2b3; display: inline-block; width: 16px; text-align: center; }
+        .qm-lineage .qm-note{ color: #667085; }
+        /* Doldurma yolu ve taranmış form yükleme */
+        .qm-modes{ margin-bottom: 8px; }
+        .qm-modes .btn.active{ background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+        .qm-upload{ border: 1px dashed #c4cad3; border-radius: 6px; background: #fafbfc; padding: 12px 14px; }
+        .qm-upload .qm-file{ font-size: 12px; color: #344054; margin-top: 4px; }
+        .qm-badge-upload{ background: #e0eaff; color: #3538cd; }
+        .qm-context{ font-size: 11px; color: #475467; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .qm-context .fas{ color: #98a2b3; margin-right: 3px; }
+        #modalShowPDFInfo{ margin-top: 2px; }
+        /* ---- Modern görünüm (Form doldur) ---- */
+        .qr-head{ display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .qr-head-icon{ width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+                       background: linear-gradient(135deg, #6941c6, #8b5cf6); color: #fff; font-size: 18px; box-shadow: 0 4px 10px rgba(105,65,198,.3); }
+        .qr-head h1{ margin: 0; font-size: 18px; font-weight: 700; color: #0f2a43; }
+        .qr-head p{ margin: 2px 0 0; font-size: 12.5px; color: #667085; }
+        .qr-card.card{ border: 1px solid #e4e7ec; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.06); overflow: hidden; }
+        .qr-card .card-header{ background: #fff !important; border-bottom: 1px solid #eef0f3; padding: 10px 14px; }
+        .qr-card .card-header h5, .qr-card .card-header .card-title{ margin: 0; font-size: 14px; font-weight: 700; color: #1f2d3d; }
+        .qr-card .card-header h5 .fa, .qr-card .card-header h5 .fas{ width: 28px; height: 28px; line-height: 28px; border-radius: 8px; background: #ede9fe; color: #6941c6 !important;
+                                                                    text-align: center; font-size: 13px; margin-right: 8px !important; }
+        .qr-card .card-header .mb-2{ margin-bottom: 8px !important; }
+        .qr-card .card-body{ padding: 14px; }
+        .qr-card .card-body.p-0{ padding: 0; }
+        .qr-card .card-footer{ background: #fafbfc; border-top: 1px solid #eef0f3; padding: 8px 14px; }
+        .qr-card .input-group-text{ background: #f8fafc; border-color: #d0d5dd; color: #667085; border-radius: 8px 0 0 8px; }
+        .qr-card #searchField{ border-radius: 0 8px 8px 0; border-color: #d0d5dd; }
+        .qr-card #searchField:focus{ border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,.15); }
+        .qm-count{ display: inline-block; min-width: 22px; padding: 0 7px; margin-left: 6px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 700; text-align: center; vertical-align: 1px; }
+        .qm-count:empty{ display: none; }
+        .qr-card .list-group-item.qm-group{ background: #f8fafc; color: #64748b; font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding: 7px 14px; border-top: 1px solid #eef0f3; border-bottom: 1px solid #eef0f3; }
+        .qr-card .list-group-item.qm-row{ border-bottom: 1px solid #f1f5f9; padding: .6rem .75rem .6rem 1.5rem; transition: background .15s; }
+        .qr-card .list-group-item.qm-row:hover{ background: #faf8ff; }
+        .qr-card .list-group-item.qm-row.is-current{ background: #f3efff; }
+        .qr-card .list-group-item.qm-row .widget-heading{ font-weight: 700; color: #0f2a43; }
+        .qr-card .list-group-item.qm-row .widget-title{ color: #475467; }
+        .qr-card .list-group-item.qm-empty{ padding: 22px 14px; text-align: center; background: #fafbfc; }
+        .qm-badge{ padding: 1px 8px; background: #f1f5f9; color: #475569; }
+        .qm-badge-wait{ background: #fef3c7; color: #92400e; }
+        .qm-badge-new{ background: #dcfae6; color: #067647; }
+        .qr-card .qm-actions .btn{ border-radius: 8px; }
+        /* Sağ taraf: boş durum, araçlar, okuyucu */
+        .qr-empty{ text-align: center; color: #667085; padding: 60px 10px; font-size: 13.5px; }
+        .qr-empty i{ display: block; margin: 0 auto 12px; width: 64px; height: 64px; line-height: 64px; border-radius: 50%; background: #ede9fe; color: #6941c6; font-size: 26px; }
+        .qm-tools{ padding: 8px 10px; background: #f8fafc; border: 1px solid #eef0f3; border-radius: 10px; }
+        .qm-modes .btn, #tools .btn{ font-weight: 600; }
+        .qm-modes .btn.active, .qm-tools .btn.active{ background: #6941c6; border-color: #6941c6; color: #fff; box-shadow: 0 1px 3px rgba(105,65,198,.4); }
+        .qm-hint{ padding: 6px 10px; border-radius: 8px; background: #f8fafc; border-left: 3px solid #8b5cf6; }
+        .qm-hint:empty{ display: none; }
+        .qm-viewer{ background: #3f444a; border-radius: 10px; padding: 12px 0; }
+        .qm-page{ box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+        .qm-lineage{ border-radius: 10px; }
+        .qm-upload{ border: 2px dashed #c4b5fd; border-radius: 12px; background: #faf8ff; padding: 16px; }
+        .qm-filter{ background: #ede9fe; color: #6941c6; }
     </style>
     <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -72,11 +141,18 @@
 <input type="hidden" id="clientId" name="clientId"/>
 <div class="autoheight">
     <div class="container-fluid pt-3">
+        <div class="qr-head">
+            <span class="qr-head-icon"><i class="fas fa-pen-nib"></i></span>
+            <div>
+                <h1 data-tr="PAGE_TITLE">Form doldur</h1>
+                <p data-tr="HEAD_LEAD"></p>
+            </div>
+        </div>
         <div class="row">
 
             <!-- Sol: formlar ve seçili formun kayıtları (dosya listesi kartı) -->
             <div class="col-xl-3">
-                <div class="card custom-card shadow-sm">
+                <div class="card custom-card qr-card">
                     <div class="card-header px-2">
                         <h5 class="mb-2"><i class="fa fa-folder-open mr-1 text-primary"></i> <span data-tr="FORMS_TITLE">Formlar</span>
                             <span class="qm-count" id="formCount"></span></h5>
@@ -90,7 +166,7 @@
                     </div>
                     <div class="card-footer qm-info" data-tr="FORMS_INFO"></div>
                 </div>
-                <div class="card custom-card shadow-sm mt-3" id="recordsCard">
+                <div class="card custom-card qr-card mt-3" id="recordsCard">
                     <div class="card-header px-2 d-flex align-items-center">
                         <h5 class="mb-0 flex-fill"><i class="fa fa-database mr-1 text-primary"></i> <span data-tr="RECORDS_TITLE">Kayıtlar</span>
                             <span class="qm-count" id="recordCount"></span></h5>
@@ -106,14 +182,29 @@
 
             <!-- Sağ: araçlar ve form -->
             <div class="col-xl-9 qm-col-form">
-                <div class="card">
-                    <div class="card-header" style="background-color: #a5ccdfba">
+                <div class="card qr-card">
+                    <div class="card-header">
                         <h3 class="card-title" data-tr="FORM_TITLE">Form</h3>
                     </div>
                     <div class="card-body">
-                        <div id="formEmpty" class="text-muted" data-tr="FORM_EMPTY">Soldan doldurmak istediğiniz formu seçin.</div>
+                        <div id="formEmpty" class="qr-empty"><i class="fas fa-pen-nib"></i><div data-tr="FORM_EMPTY">Soldan doldurmak istediğiniz formu seçin.</div></div>
                         <div id="formArea" hidden>
                             <div class="mb-2" id="formHead"></div>
+                            <!-- Formun bağlı olduğu talimat / prosedür zinciri ve referansları (getLineage); başlığa tıklayınca katlanır -->
+                            <div class="qm-lineage" id="lineagePanel" hidden>
+                                <a href="javascript:" class="qm-lineage-head" id="lineageToggle">
+                                    <i class="fas fa-chevron-down qm-caret"></i><i class="fas fa-sitemap text-primary"></i>
+                                    <span data-tr="LINEAGE_TITLE">Bu formun bağlı olduğu dokümanlar</span>
+                                    <span class="qm-lineage-sum" id="lineageSummary"></span>
+                                </a>
+                                <div class="qm-lineage-body" id="lineageBody"></div>
+                            </div>
+                            <!-- Doldurma yolu: ekranda doldurmak ya da kağıtta doldurulmuş formun taramasını yüklemek (setUpload) -->
+                            <div class="btn-group btn-group-sm qm-modes" role="group" id="fillModes">
+                                <button type="button" class="btn btn-default active" data-mode="screen"><i class="fas fa-pen-nib"></i> <span data-tr="MODE_SCREEN">Ekranda doldur</span></button>
+                                <button type="button" class="btn btn-default" data-mode="upload"><i class="fas fa-file-upload"></i> <span data-tr="MODE_UPLOAD">Taranmış formu yükle</span></button>
+                            </div>
+                            <div id="screenArea">
                             <div class="qm-tools">
                                 <div class="btn-group btn-group-sm" role="group" id="tools">
                                     <button type="button" class="btn btn-default active" data-tool="pan"><i class="fas fa-hand-paper"></i> <span data-tr="TOOL_PAN">Kaydır</span></button>
@@ -124,7 +215,7 @@
                                     <button type="button" class="btn btn-default" data-tool="eraser"><i class="fas fa-eraser"></i> <span data-tr="TOOL_ERASER">Silgi</span></button>
                                 </div>
                                 <label for="markSize" class="sr-only" data-tr="SIZE"></label>
-                                <select id="markSize" class="form-control form-control-sm" style="width:auto">
+                                <select id="markSize" class="form-control form-control-sm base" data-allow-clear="false">
                                     <option value="S" data-tr="SIZE_S">Küçük</option>
                                     <option value="M" data-tr="SIZE_M" selected>Orta</option>
                                     <option value="L" data-tr="SIZE_L">Büyük</option>
@@ -134,6 +225,43 @@
                             </div>
                             <div class="qm-hint" id="hint"></div>
                             <div class="qm-viewer is-pan" id="viewer"></div>
+                            </div>
+                            <div id="uploadArea" hidden>
+                                <div class="qm-upload">
+                                    <div class="form-group mb-2"><!--RECORD_FILE-->
+                                        <label for="RECORD_FILE" data-tr="UPLOAD_FILE" class="col-form-label-sm">§§UPLOAD_FILE</label>
+                                        <input type="file" id="RECORD_FILE" class="form-control-file form-control-sm" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+                                        <div class="qm-file" id="uploadFileInfo"></div>
+                                        <div class="qm-hint" id="uploadHint"></div>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="col-md-3"><!--PERIOD_TYPE-->
+                                            <label for="PERIOD_TYPE" data-tr="PERIOD" class="col-form-label-sm">§§PERIOD</label>
+                                            <select id="PERIOD_TYPE" class="form-control form-control-sm base" data-trph="PERIOD_NONE" placeholder="">
+                                                <option value=""></option>
+                                                <option value="month" data-tr="PERIOD_MONTH">Ay</option>
+                                                <option value="range" data-tr="PERIOD_RANGE">Tarih aralığı</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3 qm-period" data-period="month" hidden><!--PERIOD_MONTH-->
+                                            <label for="PERIOD_MONTH" data-tr="PERIOD_MONTH" class="col-form-label-sm">§§PERIOD_MONTH</label>
+                                            <select id="PERIOD_MONTH" class="form-control form-control-sm base" data-allow-clear="false"></select>
+                                        </div>
+                                        <div class="col-md-2 qm-period" data-period="month" hidden><!--PERIOD_YEAR-->
+                                            <label for="PERIOD_YEAR" data-tr="PERIOD_YEAR" class="col-form-label-sm">§§PERIOD_YEAR</label>
+                                            <input type="number" id="PERIOD_YEAR" class="form-control form-control-sm" min="2000" max="2100" step="1">
+                                        </div>
+                                        <div class="col-md-3 qm-period" data-period="range" hidden><!--PERIOD_START-->
+                                            <label for="PERIOD_START" data-tr="PERIOD_START" class="col-form-label-sm">§§PERIOD_START</label>
+                                            <input type="date" id="PERIOD_START" class="form-control form-control-sm">
+                                        </div>
+                                        <div class="col-md-3 qm-period" data-period="range" hidden><!--PERIOD_END-->
+                                            <label for="PERIOD_END" data-tr="PERIOD_END" class="col-form-label-sm">§§PERIOD_END</label>
+                                            <input type="date" id="PERIOD_END" class="form-control form-control-sm">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="card-footer" id="saveBar" hidden>
@@ -159,7 +287,11 @@
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="modalShowPDFLabel"></h5>
+                <div class="flex-fill" style="min-width:0">
+                    <h5 class="modal-title" id="modalShowPDFLabel"></h5>
+                    <!-- Kayıt açılınca: doldurma yolu, dönem ve kayıt anında bağlı olduğu dokümanlar -->
+                    <div class="qm-info" id="modalShowPDFInfo" hidden></div>
+                </div>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body d-flex flex-row m-0 p-0">
@@ -184,6 +316,6 @@
 <script src="../../../lib/plugins/pdfjs-2.6.347/pdf.js"></script>
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
-<script src="js/qmsRecord-1.0.0.js?v=1.0.6"></script>
+<script src="js/qmsRecord-1.0.0.js?v=1.0.10"></script>
 </body>
 </html>

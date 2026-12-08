@@ -19,6 +19,8 @@ declare(strict_types=1);
  *   php sht-test-coklu.php temizle          → çoklu simülasyonun görevleri, mesaileri, firma izleri (personel ve hesaplar kalır)
  *
  * Gerçek şirkete dokunmaz. Görev adımları API kuralları atlanarak doğrudan yazılır (simülasyon); geçmişe "MOBILE" kaydedilir.
+ * Yönetici bildirimleri (Yola çıktı / Vardı / Tamamladı · kısa ziyaret) telefondakiyle aynı yerden üretilir
+ * (AlertService::taskStep): zile ve yöneticilerin telefonlarına düşer.
  */
 const TEST_CODE = 'SHTTEST';
 const NAME_PREFIX = 'SİM PERSONEL ';
@@ -194,6 +196,7 @@ switch ($cmd) {
                         if ($r) { $t->setRoute($r, $now); }
                         TaskHistory::record($em, $t, TaskLog::ON_THE_WAY, TaskLog::SRC_MOBILE, $from, $t->getPersonel(), $now, 'Çoklu simülasyon');
                         $em->flush();
+                        simAlert($em, $cid, $t, Task::ON_THE_WAY, $now);
                         $q['phase'] = 'DRIVE';
                         break;
 
@@ -217,6 +220,7 @@ switch ($cmd) {
                             TaskHistory::record($em, $t, TaskLog::ON_SITE, TaskLog::SRC_MOBILE, Task::ON_THE_WAY, $t->getPersonel(), $now,
                                 ($off ? 'KONUM DIŞI (' . $off['reason'] . ') · yönetici onayı bekliyor · ' : '') . 'Firmaya uzaklık: ' . $dist . ' m');
                             $em->flush();
+                            simAlert($em, $cid, $t, Task::ON_SITE, $now, (bool) $off);
                             $q['phase'] = 'SITE';
                             $q['until'] = time() + (int) (60 + 30 * ($q['ti'] % 3));   // firmada 1–2 dk (hızlandırılmış)
                         }
@@ -232,6 +236,7 @@ switch ($cmd) {
                             $t->markDone($now, $q['pos'][0], $q['pos'][1], 'Çoklu simülasyon', 'Simülasyon (hızlandırılmış)');
                             TaskHistory::record($em, $t, TaskLog::DONE, TaskLog::SRC_MOBILE, Task::ON_SITE, $t->getPersonel(), $now, 'Çoklu simülasyon');
                             $em->flush();
+                            simAlert($em, $cid, $t, Task::DONE, $now);
                             $q['ti']++;
                             $q['phase'] = isset($q['tasks'][$q['ti']]) ? 'WAIT' : 'END';
                             $q['until'] = time() + 15;
@@ -346,4 +351,14 @@ function cokluClean(\Doctrine\DBAL\Connection $db, int $cid): int
         $db->executeStatement("DELETE FROM sht_shift WHERE COMPANY_ID = ? AND PERSONEL_ID IN ($in)", [$cid]);
     }
     return $n;
+}
+
+/** Görev adımının yönetici bildirimi (telefon API'siyle aynı: AlertService::taskStep). Hata simülasyonu durdurmaz. */
+function simAlert(\Doctrine\ORM\EntityManagerInterface $em, int $cid, Task $t, string $step, DateTimeImmutable $at, bool $offsite = false): void
+{
+    try {
+        (new \Biolab\Core\Sht\AlertService($em, $cid))->taskStep($t, $step, $at, $offsite);
+    } catch (\Throwable $e) {
+        error_log('[SHT çoklu] bildirim: ' . $e->getMessage());
+    }
 }

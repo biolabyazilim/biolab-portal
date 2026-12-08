@@ -106,6 +106,8 @@ $.DLNFrame = {
         $('.qm-flag').on('change', function () {
             $($(this).attr('data-target')).val(this.checked ? 'Y' : 'N');
         });
+        // Onay süresi yalnızca okuma onayı açıkken girilir
+        $('#CB_READ_ACK_FL').on('change', function () { $('#ACK_DAYS').prop('readonly', !this.checked); });
         $('#CB_EXTERNAL_FL').on('change', $t.applyExternal);
 
         // Yeni kayıtta klasör seçilince ad boşsa klasör adıyla dolar (ör. TALİMATLAR); istenirse değiştirilir
@@ -131,14 +133,16 @@ $.DLNFrame = {
                 CODE_PREFIX: { required: true, maxlength: 20 },
                 DOC_TYPE_NAME: { required: true, maxlength: 150 },
                 REVIEW_MONTHS: { required: true, min: 1, max: 120 },
-                RETENTION_YEARS: { required: true, min: 1, max: 100 }
+                RETENTION_YEARS: { required: true, min: 1, max: 100 },
+                ACK_DAYS: { required: true, digits: true, min: 1, max: 90 }
             },
             messages: {
                 CATEGORY_ID: $d.lang['ERR_CATEGORY_ID'],
                 CODE_PREFIX: $d.lang['ERR_CODE_PREFIX'],
                 DOC_TYPE_NAME: $d.lang['ERR_DOC_TYPE_NAME'],
                 REVIEW_MONTHS: $d.lang['ERR_PERIOD'],
-                RETENTION_YEARS: $d.lang['ERR_PERIOD']
+                RETENTION_YEARS: $d.lang['ERR_PERIOD'],
+                ACK_DAYS: $d.lang['ERR_ACK_DAYS']
             }
         });
     },
@@ -171,25 +175,31 @@ $.DLNFrame = {
             $type.append(new Option($d.lang['SUBJECT_' + st], st, false, st === type));
         });
         const $subject = $('<select class="form-control form-control-sm qm-dist-subject">');
+        const $subjectWrap = $('<div class="qm-dist-cell">').append($subject);   // select2 kabıyla birlikte gizlenir
         const $remove = $('<button type="button" class="btn btn-sm btn-outline-danger" title="Kaldır"><i class="fas fa-times"></i></button>');
 
+        // base düzeni: boş seçenek metinsiz (placeholder), X ile temizlenir
         function fillSubjects(selectedId) {
             const st = $type.val();
             const needsId = $t.opt.noSubjectId.indexOf(st) < 0;
-            $subject.empty().prop('hidden', !needsId);
+            if ($subject.data('select2')) { $subject.select2('destroy'); }
+            $subject.empty();
+            $subjectWrap.prop('hidden', !needsId);
             if (!needsId) { return; }
-            $subject.append(new Option($d.lang['SUBJECT_SELECT'], '', false, !selectedId));
+            $subject.append(new Option('', '', false, !selectedId));
             ($d.subjects[st] || []).forEach(function (s) {
                 const sel = String(s.id) === String(selectedId);
                 if (s.activeFl !== 'Y' && !sel) { return; }
                 $subject.append(new Option(s.name + (s.activeFl !== 'Y' ? ' (' + $d.lang['STATUS_PASSIVE'] + ')' : ''), s.id, false, sel));
             });
+            $subject.select2({ width: '100%', allowClear: true, placeholder: '', minimumResultsForSearch: 0 });
         }
         $type.on('change', function () { fillSubjects(null); });
         $remove.on('click', function () { $row.remove(); $t.refreshDistEmpty(); });
 
-        $row.append($type, $subject, $remove);
+        $row.append($('<div class="qm-dist-cell">').append($type), $subjectWrap, $remove);
         $('#distRows').append($row);
+        $type.select2({ width: '100%', minimumResultsForSearch: -1 });   // tür zorunlu: temizlenmez
         fillSubjects(id);
         $t.refreshDistEmpty();
     },
@@ -319,6 +329,7 @@ $.DLNFrame = {
         $(f + ' #REVIEW_MONTHS').val(data['REVIEW_MONTHS']);
         $(f + ' #RETENTION_YEARS').val(data['RETENTION_YEARS']);
         $t.setFlag('READ_ACK_FL', data['READ_ACK_FL']);
+        $(f + ' #ACK_DAYS').val(data['ACK_DAYS']).prop('readonly', data['READ_ACK_FL'] !== 'Y');
         $t.setFlag('EXTERNAL_FL', data['EXTERNAL_FL']);
         $t.setFlag('FILLABLE_FL', data['FILLABLE_FL']);
         $t.setFlag('ESIGN_FL', data['ESIGN_FL']);
@@ -493,6 +504,7 @@ $.DLNFrame = {
         $('#externalInfo').prop('hidden', true);
         $('#REVIEW_MONTHS').val(24);
         $('#RETENTION_YEARS').val(10);
+        $('#ACK_DAYS').val(7).prop('readonly', false);
         $($o.editFormDocType).find('.valid').removeClass('valid').closest('.form-group').removeClass('has-error has-success');
         $($o.editFormDocType).clearValidation();
         $('#jqGrid').jqGrid('resetSelection');

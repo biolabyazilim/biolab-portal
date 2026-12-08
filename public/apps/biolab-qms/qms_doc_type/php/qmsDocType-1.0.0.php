@@ -201,7 +201,8 @@ switch ($query) {
             $review     = (int) ($_POST["REVIEW_MONTHS"] ?? 0);
             $retention  = (int) ($_POST["RETENTION_YEARS"] ?? 0);
             $readAck    = ($_POST["READ_ACK_FL"] ?? "Y") === "N" ? "N" : "Y";
-            $external   = ($_POST["EXTERNAL_FL"] ?? "N") === "Y" ? "Y" : "N";
+            $ackDays    = (string) ($_POST["ACK_DAYS"] ?? "7");
+            $external  = ($_POST["EXTERNAL_FL"] ?? "N") === "Y" ? "Y" : "N";
             $fillable   = ($_POST["FILLABLE_FL"] ?? "N") === "Y" ? "Y" : "N";
             $esign      = ($_POST["ESIGN_FL"] ?? "N") === "Y" ? "Y" : "N";
             $activeFl   = ($_POST["ACTIVE_FL"] ?? "Y") === "N" ? "N" : "Y";
@@ -235,6 +236,8 @@ switch ($query) {
                 $error = $lang["ERR_PATTERN_INVALID"];
             } elseif ($review < 1 || $review > 120 || $retention < 1 || $retention > 100) {
                 $error = $lang["ERR_PERIOD"];
+            } elseif (!ctype_digit($ackDays) || (int) $ackDays < DocType::ACK_DAYS_MIN || (int) $ackDays > DocType::ACK_DAYS_MAX) {
+                $error = $lang["ERR_ACK_DAYS"];
             } elseif (($steps !== null && !is_array($steps)) || !is_array($dists)) {
                 $error = "Geçersiz istek.";
             } elseif (count(array_filter($prefixes, fn ($p) => !preg_match('/^[A-ZÇĞİÖŞÜ]{1,6}$/u', $p))) > 0) {
@@ -250,7 +253,7 @@ switch ($query) {
                 $resCode = 1;
                 $resMsg = $error;
             } else {
-                $db->wrapInTransaction(function () use ($db, &$type, $category, $prefix, $name, $pattern, $standard, $review, $retention, $readAck, $external, $fillable, $esign, $activeFl, $steps, $dists, $lang, &$resMsg) {
+                $db->wrapInTransaction(function () use ($db, &$type, $category, $prefix, $name, $pattern, $standard, $review, $retention, $readAck, $ackDays, $external, $fillable, $esign, $activeFl, $steps, $dists, $lang, &$resMsg) {
                     $isNew  = $type === null;
                     $before = $isNew ? null : qmsDocTypeData($db, $type);
 
@@ -270,6 +273,7 @@ switch ($query) {
                     $type->setReviewMonths($review)
                          ->setRetentionYears($retention)
                          ->setReadAck($readAck === "Y")
+                         ->setAckDays((int) $ackDays)
                          ->setExternal($external === "Y")
                          ->setFillable($fillable === "Y")
                          ->setESign($esign === "Y");
@@ -391,6 +395,7 @@ function qmsDocTypeData($db, DocType $type): array
         "REVIEW_MONTHS"   => $type->getReviewMonths(),
         "RETENTION_YEARS" => $type->getRetentionYears(),
         "READ_ACK_FL"     => $type->requiresReadAck() ? "Y" : "N",
+        "ACK_DAYS"        => $type->getAckDays(),
         "EXTERNAL_FL"     => $type->isExternal() ? "Y" : "N",
         "FILLABLE_FL"     => $type->isFillable() ? "Y" : "N",
         "ESIGN_FL"        => $type->isESign() ? "Y" : "N",

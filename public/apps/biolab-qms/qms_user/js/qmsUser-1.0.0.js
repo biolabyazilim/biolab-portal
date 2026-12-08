@@ -66,13 +66,14 @@ $.DLNFrame = {
         const $d = $.DLNFrame.data;
         const keep = selectedId !== null && selectedId !== undefined ? String(selectedId) : '';
         if ($sel.data('select2')) { $sel.select2('destroy'); }
-        $sel.empty().append(new Option(emptyText || $d.lang['SELECT'], '', false, keep === ''));
+        // base düzeni: boş seçenek metinsiz, açıklama placeholder olarak görünür, X ile temizlenir
+        $sel.empty().append(new Option('', '', false, keep === ''));
         items.forEach(function (i) {
             const id = String(i.id);
             if (i.activeFl !== 'Y' && id !== keep) { return; }
             $sel.append(new Option(i.name + (i.activeFl !== 'Y' ? ' (' + $d.lang['STATUS_PASSIVE'] + ')' : ''), id, false, id === keep));
         });
-        $sel.select2({ width: '100%', minimumResultsForSearch: 0 });
+        $sel.select2({ width: '100%', allowClear: true, placeholder: emptyText || '', minimumResultsForSearch: 0 });
     },
 
     buildSelects: function () {

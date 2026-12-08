@@ -5,15 +5,37 @@
  * Kalite uzmanı klasörü ya da dosyaları sürükler; sistem kod, ad, varyant ve revizyonu dosya ve klasör adından okur
  * (Biolab\Core\Qms\FileNameParser), kontrol tablosunu gösterir. Uzman imzacıları seçer, satırlar tek tek yüklenir.
  *
- *   getOptions  → doküman tipleri, departmanlar, imzacı olabilecek kullanıcılar (aktif ve güncel görevi olan)
+ *   getOptions  → doküman tipleri, departmanlar, imzacı olabilecek kullanıcılar (aktif ve güncel görevi olan),
+ *                 tiplerin varsayılan dağıtımı (DIST_DEFAULT: tip no → [{type, id}])
+ *   getDistSubjects → dağıtım seçicisinin listeleri: departman, pozisyon, lokasyon, kullanıcı (pasifler activeFl = N ile;
+ *                 yeni seçimde gösterilmez, kayıtlı hedefin adı için gelir)
  *   parseFiles  → PATHS[n] (dosyaların göreli yolları; n = ekrandaki dosya numarası) → kontrol tablosu satırları
  *   checkRows   → ROWS[i][DOC_CODE, DOC_TITLE, …] (tabloda düzeltilen satırlar) → aynı kontroller yeniden
  *                 (max_input_vars sınırı için ekran satırları parça parça gönderir)
  *   setUpload   → tek satır: DOC_TYPE_ID, DOC_CODE, … + MAIN_FILE (+ SOURCE_FILE) + CHANGE_REASON
- *                 doküman (yeniyse) + revizyon + dosyalar + imza adımları + varsayılan dağıtım; revizyon imzaya gider
+ *                 [+ DIST_ADD[i][SUBJECT_TYPE, SUBJECT_ID, REASON] + DIST_REMOVE[i][SUBJECT_TYPE, SUBJECT_ID, REASON]]
+ *                 doküman (yeniyse) + revizyon + dosyalar + imza adımları + dağıtım; revizyon imzaya gider
  *                 (e-imzasız tipte imza adımı açılmaz, revizyon doğrudan yürürlüğe girer)
  *   getUploaded → son QMS_DOCUMENT_UPLOADED_DAYS günde yüklenen revizyonlar ("Yüklendi" süzgeci; sayfa yenilense de görünür)
  *                 imzacılar ve imzanın hangi adımda beklediği ile
+ *
+ * Doküman ilişkileri (qms_document_link; kurallar Biolab\Core\Qms\DocumentLinkRules):
+ *   getLinkDocuments → şirketin silinmemiş dokümanları (önekleriyle; ilişki seçicisi için)
+ *   getLinks    → DOCUMENT_ID → dokümanın ilişki ağacı (Biolab\Core\Qms\DocumentLineage) + bağlanabileceği üst önekler
+ *   setLink     → DOCUMENT_ID, RELATED_DOCUMENT_ID, LINK_TYPE (PARENT/REFERENCE) [, PRIMARY_FL, NOTE, SORT_NO]
+ *                 ilişkiyi ekler ya da (varsa) birincilliğini, notunu, sırasını günceller; silinmiş ilişki geri açılır.
+ *                 Dokümanın ilk üstü kendiliğinden birincil olur; bir üst birincil yapılınca diğerlerininki kalkar.
+ *   deleteLink  → DOCUMENT_LINK_ID → yumuşak silme; silinen birincil üstse kalan ilk üst birincil olur
+ *   Yazma yalnızca kalite (QMS_QUALITY) ve yükleyici (QMS_UPLOAD) rollerinde; her değişiklik qms_audit_log'a yazılır.
+ *
+ * Dağıtım (qms_revision_distribution; kim görür, uygulaması Biolab\Core\Qms\DocumentAccess):
+ *   - Tipin varsayılanı revizyona ADD / DEFAULT olarak kopyalanır. Satırda eklenen hedef ADD / MANUAL (kişi hedefi
+ *     gerekçe ister); varsayılandan çıkarılan hedef REMOVE / MANUAL ve gerekçe zorunlu.
+ *   - UQ_qms_revision_distribution (REVISION_ID, SUBJECT_TYPE, SUBJECT_ID; SUBJECT_ID dolu satırlarda) aynı hedefe iki
+ *     kayıt açtırmaz: hedefli (departman / pozisyon / lokasyon / kişi) varsayılan çıkarılınca ADD kopyalanmaz, yalnızca
+ *     REMOVE kaydı yazılır. Hedefsiz (ALL, OWNER_DEPT) varsayılanda ADD + REMOVE birlikte durur. Sonuç ikisinde de aynı.
+ *   - Düzeltmede (reddedilmiş revizyon yeniden gönderilirken) ilk yüklemedeki dağıtım korunur; değişiklik kabul edilmez.
+ *   - İmzaya gönderildikten sonra dağıtım yalnızca doküman ana listesinden (kalite, AFTER_PUBLISH) değişir.
  *
  * Kurallar:
  *   - Sistem kod ya da ad üretmez. Kod isteğe bağlıdır; verilirse tipin kod kalıbına uymalı. Kodsuz doküman başlığıyla tanımlanır.
@@ -31,12 +53,17 @@
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
 use Biolab\Core\Qms\AuditLogger;
+use Biolab\Core\Qms\Auth\QmsFormAccess;
+use Biolab\Core\Qms\DocumentLineage;
+use Biolab\Core\Qms\DocumentLinkRules;
 use Biolab\Core\Qms\FileNameParser;
 use Biolab\Core\Qms\FileStorage;
+use Biolab\Core\Qms\Notifier;
 use QMS\DOC\DocType;
-use QMS\DOC\DocTypeDistribution;
+use QMS\DOC\Distribution;
 use QMS\DOC\DocTypeStep;
 use QMS\DOC\Document;
+use QMS\DOC\DocumentLink;
 use QMS\DOC\Revision;
 use QMS\DOC\RevisionDistribution;
 use QMS\MNG\AppUser;
@@ -56,6 +83,8 @@ $sessionUserId = (int) $_SESSION["USER_ID"];
 
 const QMS_DOCUMENT_UPLOADED_DAYS = 30;
 const QMS_DOCUMENT_UPLOADED_MAX  = 500;
+const QMS_DOCUMENT_LINK_ROLES    = array("QMS_QUALITY", "QMS_UPLOAD");   // ilişki ekleyip silebilenler
+const QMS_DOCUMENT_DIST_REASON_MAX = 500;                                // qms_revision_distribution.REASON
 
 switch ($query) {
 
@@ -69,7 +98,20 @@ switch ($query) {
                 "DEPARTMENT" => $db->createQuery("SELECT d.departmentId id, d.departmentName name FROM QMS\ORG\Department d WHERE IDENTITY(d.company) = :COMPANY_ID AND d.activeFl = 'Y' AND d.recordFl > 0 ORDER BY d.departmentName")
                     ->setParameter("COMPANY_ID", $companyId)->getArrayResult(),
                 "USER"       => qmsDocumentSigners($db, $companyId),
+                "DIST_DEFAULT" => qmsDocumentDistDefaults($db, $companyId),
             );
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "getDistSubjects":
+        $execType = ET_DEFAULT;
+        try{
+            $resObject = qmsDocumentDistSubjects($db, $companyId);
             $resCode = 0;
             $resMsg = "Ok";
         }catch(Exception $exMain){
@@ -152,6 +194,21 @@ switch ($query) {
                 $checked = qmsDocumentCheck($db, $companyId, array($row), $lang, true)[0];
                 if ($checked["errors"]) {
                     $error = implode(" ", $checked["errors"]);
+                } else {
+                    // Dağıtım: tipin varsayılanı + satırdaki eklemeler / çıkarmalar (düzeltmede değişiklik yok)
+                    $distAdd = qmsDocumentDistFromPost($_POST["DIST_ADD"] ?? array());
+                    $distRemove = qmsDocumentDistFromPost($_POST["DIST_REMOVE"] ?? array());
+                    if ($checked["resubmitRevisionId"]) {
+                        $distPlan = array();
+                        if ($distAdd || $distRemove) {
+                            $error = $lang["ERR_DIST_RESUBMIT"];
+                        }
+                    } else {
+                        $distPlan = qmsDocumentDistPlan($db, $companyId, (int) $checked["docTypeId"], $distAdd, $distRemove, $lang);
+                        if (is_string($distPlan)) {
+                            $error = $distPlan;
+                        }
+                    }
                 }
             }
 
@@ -159,7 +216,7 @@ switch ($query) {
                 $resCode = 1;
                 $resMsg = $error;
             } else {
-                $result = $db->wrapInTransaction(function () use ($db, $companyId, $sessionUserId, $checked, $reason, $main, $source, $mainExt, $sourceExt, &$stored) {
+                $result = $db->wrapInTransaction(function () use ($db, $companyId, $sessionUserId, $checked, $reason, $main, $source, $mainExt, $sourceExt, $distPlan, &$stored) {
                     $now  = new DateTimeImmutable();
                     $type = $db->find(DocType::class, $checked["docTypeId"]);
                     $doc  = $checked["documentId"] ? $db->find(Document::class, $checked["documentId"]) : null;
@@ -238,15 +295,11 @@ switch ($query) {
                         $steps[] = array("role" => $s["role"], "userId" => $s["userId"]);
                     }
 
-                    // Dağıtım: tipin varsayılanı revizyona kopyalanır (düzeltmede ilk yüklemedeki dağıtım kalır)
+                    // Dağıtım: tipin varsayılanı + satırdaki düzenlemeler (qmsDocumentDistPlan); düzeltmede ilk yüklemedeki dağıtım kalır
                     $dist = array();
-                    foreach ($resubmit ? array() : $db->getRepository(DocTypeDistribution::class)->findBy(array("docType" => $type, "activeFl" => "Y")) as $d) {
-                        if ($d->isDeleted()) {
-                            continue;
-                        }
-                        $db->persist(new RevisionDistribution($rev, $d->getSubjectType(), $d->getSubjectId(), RevisionDistribution::MODE_ADD,
-                                                              RevisionDistribution::SOURCE_DEFAULT, "Doküman tipi varsayılanı"));
-                        $dist[] = array("type" => $d->getSubjectType(), "id" => $d->getSubjectId());
+                    foreach ($resubmit ? array() : $distPlan as $d) {
+                        $db->persist(new RevisionDistribution($rev, $d["type"], $d["id"], $d["mode"], $d["source"], $d["reason"]));
+                        $dist[] = $d;
                     }
                     $db->flush();
 
@@ -265,6 +318,12 @@ switch ($query) {
                         AuditLogger::log($db, "qms_revision", $rev->getRevisionId(), "PUBLISH", array(
                             "documentId" => $doc->getDocumentId(), "revisionNo" => $rev->getRevisionNo(),
                             "effectiveDate" => $rev->getEffectiveDate()->format("Y-m-d"), "esign" => false));
+                    }
+                    // Anlık bildirim: imzaya gittiyse sırası gelen imzacıya; doğrudan yürürlüğe girdiyse dağıtımdakilere
+                    if ($type->isESign()) {
+                        (new Notifier($db))->revisionSubmitted($rev);
+                    } else {
+                        (new Notifier($db))->revisionEffective($rev);
                     }
 
                     return array("DOCUMENT_ID" => $doc->getDocumentId(), "REVISION_ID" => $rev->getRevisionId(), "NEW" => $isNew,
@@ -285,6 +344,221 @@ switch ($query) {
             }
         }
         break;
+
+    case "getLinkDocuments":
+        $execType = ET_DEFAULT;
+        try{
+            $dtResponse = array_map(fn ($d) => array(
+                "documentId"  => (int) $d["documentId"],
+                "docCode"     => $d["docCode"],
+                "variantName" => $d["variantName"],
+                "docTitle"    => $d["docTitle"],
+                "docTypeName" => $d["docTypeName"],
+                "prefix"      => DocumentLinkRules::prefixOf($d["docCode"], (string) $d["codePrefix"], $d["externalFl"] === "Y"),
+                "cancelled"   => $d["docStatus"] === Document::STATUS_CANCELLED,
+            ), $db->createQuery("
+                SELECT d.documentId, d.docCode, d.variantName, d.docTitle, d.docStatus, t.docTypeName, t.codePrefix, t.externalFl,
+                       CASE WHEN d.docCode IS NULL THEN 1 ELSE 0 END AS HIDDEN noCode
+                  FROM QMS\DOC\Document d JOIN d.docType t
+                 WHERE IDENTITY(d.company) = :COMPANY_ID AND d.recordFl > 0
+                 ORDER BY noCode, d.docCode, d.docTitle, d.variantName")
+                ->setParameter("COMPANY_ID", $companyId)->getArrayResult());
+            // Ekran üst seçicisini bu kurallarla süzer; asıl kontrol setLink'te
+            $resObject = array("RULES" => DocumentLinkRules::PARENT_RULES, "CAN_EDIT" => qmsDocumentCanEditLinks($db, $sessionUserId, $companyId));
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "getLinks":
+        $execType = ET_DEFAULT;
+        try{
+            $lineage = DocumentLineage::build($db, $companyId, (int) ($_POST["DOCUMENT_ID"] ?? 0));
+            if ($lineage === null) {
+                $resCode = 21;
+                $resMsg = $lang["ERR_LINK_NOT_FOUND"];
+            } else {
+                $prefix = $lineage["document"]["prefix"];
+                $resObject = array(
+                    "LINEAGE"         => $lineage,
+                    "PREFIX"          => $prefix,
+                    "ALLOWED_PARENTS" => DocumentLinkRules::allowedParentPrefixes($prefix),
+                    "CAN_EDIT"        => qmsDocumentCanEditLinks($db, $sessionUserId, $companyId),
+                );
+                $resCode = 0;
+                $resMsg = "Ok";
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setLink":
+        $execType = ET_SAVE;
+        try{
+            $doc = qmsDocumentFind($db, (int) ($_POST["DOCUMENT_ID"] ?? 0), $companyId);
+            $related = qmsDocumentFind($db, (int) ($_POST["RELATED_DOCUMENT_ID"] ?? 0), $companyId);
+            $linkType = (string) ($_POST["LINK_TYPE"] ?? "");
+            $wantPrimary = ($_POST["PRIMARY_FL"] ?? "") === "Y";
+            $note = trim((string) ($_POST["NOTE"] ?? ""));
+            $sortRaw = trim((string) ($_POST["SORT_NO"] ?? ""));
+            $sortNo = $sortRaw === "" ? 0 : (ctype_digit($sortRaw) ? (int) $sortRaw : -1);
+
+            $error = null;
+            $link = null;
+            if (!qmsDocumentCanEditLinks($db, $sessionUserId, $companyId)) {
+                $error = $lang["ERR_LINK_ROLE"];
+            } elseif ($doc === null || $related === null) {
+                $error = $lang["ERR_LINK_NOT_FOUND"];
+            } elseif (mb_strlen($note) > 500 || $sortNo < 0 || $sortNo > 32767) {
+                $error = $lang["ERR_LINK_INPUT"];
+            } else {
+                $link = $db->getRepository(DocumentLink::class)->findOneBy(array("document" => $doc, "relatedDocument" => $related, "linkType" => $linkType));
+                // Yeni (ya da silinmişken geri açılan) ilişki kurallardan geçer; mevcut ilişkide yalnızca birincillik, not ve sıra değişir
+                if (($link === null || $link->isDeleted()) && ($fail = DocumentLinkRules::check($db, $doc, $related, $linkType)) !== null) {
+                    $error = vsprintf($lang[$fail["code"]] ?? $fail["code"], $fail["args"]);
+                }
+            }
+
+            if ($error !== null) {
+                $resCode = 1;
+                $resMsg = $error;
+            } else {
+                $result = $db->wrapInTransaction(function () use ($db, $doc, $related, $linkType, $wantPrimary, $note, $sortNo, $link) {
+                    $action = $link === null ? "CREATE" : ($link->isDeleted() ? "RESTORE" : "UPDATE");
+                    $before = $action === "UPDATE" ? qmsDocumentLinkData($link) : null;
+                    if ($link === null) {
+                        $link = new DocumentLink($doc, $related, $linkType, $note, $sortNo);
+                        $db->persist($link);
+                    } else {
+                        if ($link->isDeleted()) {
+                            $link->restore();
+                        }
+                        $link->setNote($note)->setSortNo($sortNo);
+                    }
+
+                    // Tek birincil üst: istenirse ya da dokümanın başka birincil üstü yoksa bu ilişki birincil olur
+                    $cleared = array();
+                    if ($link->isParent()) {
+                        $others = array_filter($db->createQuery("
+                            SELECT l FROM QMS\DOC\DocumentLink l
+                             WHERE l.document = :DOC AND l.linkType = 'PARENT' AND l.primaryFl = 'Y' AND l.recordFl > 0 AND l.activeFl = 'Y'")
+                            ->setParameter("DOC", $doc)->getResult(), fn (DocumentLink $l) => $l !== $link);
+                        if ($wantPrimary || $link->isPrimary() || !$others) {
+                            foreach ($others as $o) {
+                                $o->setPrimary(false);
+                                $cleared[] = $o->getDocumentLinkId();
+                            }
+                            $link->setPrimary(true);
+                        }
+                    }
+                    $db->flush();
+
+                    AuditLogger::log($db, "qms_document_link", $link->getDocumentLinkId(), $action,
+                        qmsDocumentLinkData($link) + array("before" => $before, "clearedPrimaryLinkIds" => $cleared));
+                    return array("DOCUMENT_LINK_ID" => $link->getDocumentLinkId(), "PRIMARY" => $link->isPrimary());
+                });
+                $resObject = $result;
+                $resCode = 0;
+                $resMsg = $lang["LINK_SAVED"];
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "deleteLink":
+        $execType = ET_DELETE;
+        try{
+            $link = qmsDocumentLinkFind($db, (int) ($_POST["DOCUMENT_LINK_ID"] ?? 0), $companyId);
+            if (!qmsDocumentCanEditLinks($db, $sessionUserId, $companyId)) {
+                $resCode = 1;
+                $resMsg = $lang["ERR_LINK_ROLE"];
+            } elseif ($link === null) {
+                $resCode = 21;
+                $resMsg = $lang["ERR_LINK_NOT_FOUND"];
+            } else {
+                $db->wrapInTransaction(function () use ($db, $link) {
+                    $snapshot = qmsDocumentLinkData($link);
+                    $wasPrimary = $link->isPrimary();
+                    $link->setPrimary(false);
+                    $link->softDelete();
+                    $link->setActive(false);
+
+                    // Birincil üst silinince kalan ilk üst (sıra, sonra eklenme) birincil olur
+                    $promoted = null;
+                    if ($wasPrimary) {
+                        $promoted = $db->createQuery("
+                            SELECT l FROM QMS\DOC\DocumentLink l
+                             WHERE l.document = :DOC AND l.linkType = 'PARENT' AND l.documentLinkId <> :ID AND l.recordFl > 0 AND l.activeFl = 'Y'
+                             ORDER BY l.sortNo, l.documentLinkId")
+                            ->setParameters(array("DOC" => $link->getDocument(), "ID" => $link->getDocumentLinkId()))
+                            ->setMaxResults(1)->getOneOrNullResult();
+                        $promoted?->setPrimary(true);
+                    }
+                    $db->flush();   // D_BY, D_AT QmsAuditListener ile dolar
+
+                    AuditLogger::log($db, "qms_document_link", $link->getDocumentLinkId(), "DELETE",
+                        $snapshot + array("promotedPrimaryLinkId" => $promoted?->getDocumentLinkId()));
+                });
+                $resCode = 0;
+                $resMsg = $lang["LINK_DELETED"];
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+}
+
+// İlişki ekleyip silebilir mi: kalite ya da yükleyici rolü (ekran yetkisine ek olarak)
+function qmsDocumentCanEditLinks($db, int $userId, int $companyId): bool
+{
+    static $can = null;
+    return $can ??= count(array_intersect((new QmsFormAccess($db))->roleCodes($userId, $companyId), QMS_DOCUMENT_LINK_ROLES)) > 0;
+}
+
+// Doküman yalnızca oturumdaki şirkette ve silinmemişse bulunur
+function qmsDocumentFind($db, int $id, int $companyId): ?Document
+{
+    if ($id <= 0) {
+        return null;
+    }
+    $doc = $db->find(Document::class, $id);
+    return $doc !== null && !$doc->isDeleted() && $doc->getCompany()?->getCompanyId() === $companyId ? $doc : null;
+}
+
+// İlişki yalnızca oturumdaki şirketin dokümanındaysa ve silinmemişse bulunur
+function qmsDocumentLinkFind($db, int $id, int $companyId): ?DocumentLink
+{
+    if ($id <= 0) {
+        return null;
+    }
+    return $db->createQuery("
+        SELECT l FROM QMS\DOC\DocumentLink l JOIN l.document d
+         WHERE l.documentLinkId = :ID AND IDENTITY(d.company) = :COMPANY_ID AND l.recordFl > 0")
+        ->setParameters(array("ID" => $id, "COMPANY_ID" => $companyId))->getOneOrNullResult();
+}
+
+// Denetim kaydına giden ilişki bilgisi
+function qmsDocumentLinkData(DocumentLink $link): array
+{
+    $label = fn (Document $d) => ($d->getDocCode() ?? $d->getDocTitle()) . ($d->getVariantName() !== "" ? " · " . $d->getVariantName() : "");
+    return array(
+        "documentId"        => $link->getDocument()->getDocumentId(),
+        "document"          => $label($link->getDocument()),
+        "relatedDocumentId" => $link->getRelatedDocument()->getDocumentId(),
+        "relatedDocument"   => $label($link->getRelatedDocument()),
+        "linkType"          => $link->getLinkType(),
+        "primary"           => $link->isPrimary(),
+        "sortNo"            => $link->getSortNo(),
+        "note"              => $link->getNote(),
+    );
 }
 
 /**
@@ -381,6 +655,190 @@ function qmsDocumentRejection($db, int $revisionId, array $lang): ?string
 function qmsDocumentPersonName(?string $title, string $fullName): string
 {
     return trim(($title !== null && $title !== "" ? $title . " " : "") . $fullName);
+}
+
+// Hedef anahtarı: "DEPARTMENT:12", "ALL:" (ekranla aynı biçim)
+function qmsDocumentDistKey(string $type, ?int $id): string
+{
+    return $type . ":" . ($id ?? "");
+}
+
+/**
+ * Doküman tiplerinin varsayılan dağıtımı (qms_doc_type_distribution; etkin ve silinmemiş satırlar).
+ * @return array<int, list<array{type:string, id:?int}>> tip no → hedefler
+ */
+function qmsDocumentDistDefaults($db, int $companyId): array
+{
+    $out = array();
+    foreach ($db->createQuery("
+        SELECT IDENTITY(d.docType) docTypeId, d.subjectType, d.subjectId
+          FROM QMS\DOC\DocTypeDistribution d JOIN d.docType t
+         WHERE IDENTITY(t.company) = :COMPANY_ID AND d.activeFl = 'Y' AND d.recordFl > 0
+         ORDER BY d.subjectType, d.subjectId")
+        ->setParameter("COMPANY_ID", $companyId)->getArrayResult() as $d) {
+        $out[(int) $d["docTypeId"]][] = array("type" => $d["subjectType"], "id" => $d["subjectId"] !== null ? (int) $d["subjectId"] : null);
+    }
+    return $out;
+}
+
+/**
+ * Dağıtım seçicisinin listeleri (şirketin silinmemiş kayıtları). Pasifler activeFl = N ile gelir: yeni seçimde
+ * gösterilmez, kayıtlı bir hedefin adı için kullanılır. Pozisyonda departman adı, kişide unvan ve güncel görev de gelir.
+ */
+function qmsDocumentDistSubjects($db, int $companyId): array
+{
+    $p = array("COMPANY_ID" => $companyId);
+    return array(
+        "DEPARTMENT" => $db->createQuery("SELECT x.departmentId id, x.departmentName name, x.activeFl activeFl FROM QMS\ORG\Department x WHERE IDENTITY(x.company) = :COMPANY_ID AND x.recordFl > 0 ORDER BY x.departmentName")->setParameters($p)->getArrayResult(),
+        "POSITION"   => $db->createQuery("
+            SELECT x.positionId id, x.positionName name, x.activeFl activeFl, dep.departmentName departmentName
+              FROM QMS\ORG\Position x LEFT JOIN x.department dep
+             WHERE IDENTITY(x.company) = :COMPANY_ID AND x.recordFl > 0 ORDER BY x.positionName")->setParameters($p)->getArrayResult(),
+        "LOCATION"   => $db->createQuery("SELECT x.locationId id, x.locationName name, x.activeFl activeFl FROM QMS\ORG\Location x WHERE IDENTITY(x.company) = :COMPANY_ID AND x.recordFl > 0 ORDER BY x.locationName")->setParameters($p)->getArrayResult(),
+        "USER"       => qmsDocumentDistUsers($db, $companyId),
+    );
+}
+
+// Dağıtımda seçilebilecek kişiler: şirketteki kullanıcılar (güncel görevi varsa pozisyonuyla; birden çok görevde ilki)
+function qmsDocumentDistUsers($db, int $companyId): array
+{
+    $out = array();
+    foreach ($db->createQuery("
+        SELECT u.userId, u.title, u.fullName, u.activeFl, p.positionName
+          FROM QMS\MNG\AppUser u
+          JOIN QMS\MNG\UserCompany uc WITH uc.user = u AND IDENTITY(uc.company) = :COMPANY_ID AND uc.recordFl > 0
+          LEFT JOIN QMS\ORG\UserAssignment a WITH a.user = u AND a.company = uc.company AND a.validTo IS NULL AND a.recordFl > 0
+          LEFT JOIN a.position p
+         WHERE u.recordFl > 0
+         ORDER BY u.fullName")
+        ->setParameter("COMPANY_ID", $companyId)->getArrayResult() as $u) {
+        $out[(int) $u["userId"]] ??= array(
+            "id"           => (int) $u["userId"],
+            "name"         => qmsDocumentPersonName($u["title"], $u["fullName"]),
+            "activeFl"     => $u["activeFl"],
+            "positionName" => $u["positionName"],
+        );
+    }
+    return array_values($out);
+}
+
+// DIST_ADD[i] / DIST_REMOVE[i] form alanları → [{type, id, reason}] (sayı olmayan hedef -1 olur, kontrolde düşer)
+function qmsDocumentDistFromPost($raw): array
+{
+    return array_map(function ($d) {
+        $id = trim((string) ($d["SUBJECT_ID"] ?? ""));
+        return array(
+            "type"   => (string) ($d["SUBJECT_TYPE"] ?? ""),
+            "id"     => $id === "" ? null : (ctype_digit($id) ? (int) $id : -1),
+            "reason" => trim((string) ($d["REASON"] ?? "")),
+        );
+    }, array_values(array_filter(is_array($raw) ? $raw : array(), "is_array")));
+}
+
+// Yeni seçilen hedef bu şirkette ve etkin mi (ALL / OWNER_DEPT hedef almaz)
+function qmsDocumentDistExists($db, int $companyId, string $type, ?int $id): bool
+{
+    $dql = array(
+        Distribution::DEPARTMENT => "SELECT COUNT(x.departmentId) FROM QMS\ORG\Department x WHERE x.departmentId = :ID AND IDENTITY(x.company) = :COMPANY_ID AND x.activeFl = 'Y' AND x.recordFl > 0",
+        Distribution::POSITION   => "SELECT COUNT(x.positionId) FROM QMS\ORG\Position x WHERE x.positionId = :ID AND IDENTITY(x.company) = :COMPANY_ID AND x.activeFl = 'Y' AND x.recordFl > 0",
+        Distribution::LOCATION   => "SELECT COUNT(x.locationId) FROM QMS\ORG\Location x WHERE x.locationId = :ID AND IDENTITY(x.company) = :COMPANY_ID AND x.activeFl = 'Y' AND x.recordFl > 0",
+        Distribution::USER       => "SELECT COUNT(x.userCompanyId) FROM QMS\MNG\UserCompany x JOIN x.user u WHERE u.userId = :ID AND IDENTITY(x.company) = :COMPANY_ID AND x.recordFl > 0 AND u.activeFl = 'Y' AND u.recordFl > 0",
+    );
+    if ($id === null) {
+        return in_array($type, Distribution::NO_SUBJECT_ID, true);
+    }
+    return isset($dql[$type]) && (int) $db->createQuery($dql[$type])->setParameters(array("ID" => $id, "COMPANY_ID" => $companyId))->getSingleScalarResult() > 0;
+}
+
+// Hata metinlerinde hedefin adı: "Departman: İnsan Kaynakları" (bulunamazsa numarası)
+function qmsDocumentDistLabel($db, string $type, ?int $id, array $lang): string
+{
+    $typeName = $lang["SUBJECT_" . $type] ?? $type;
+    $dql = array(
+        Distribution::DEPARTMENT => "SELECT x.departmentName n FROM QMS\ORG\Department x WHERE x.departmentId = :ID",
+        Distribution::POSITION   => "SELECT x.positionName n FROM QMS\ORG\Position x WHERE x.positionId = :ID",
+        Distribution::LOCATION   => "SELECT x.locationName n FROM QMS\ORG\Location x WHERE x.locationId = :ID",
+        Distribution::USER       => "SELECT x.fullName n FROM QMS\MNG\AppUser x WHERE x.userId = :ID",
+    );
+    if ($id === null || !isset($dql[$type])) {
+        return $typeName;
+    }
+    $name = $db->createQuery($dql[$type])->setParameter("ID", $id)->getArrayResult()[0]["n"] ?? ("#" . $id);
+    return $typeName . ": " . $name;
+}
+
+/**
+ * Yüklenen revizyonun dağıtım satırları: tipin varsayılanı (ADD / DEFAULT) + satırdaki eklemeler (ADD / MANUAL) ve
+ * varsayılandan çıkarmalar (REMOVE / MANUAL). Hata varsa metni döner.
+ *   - Hedef geçerli olmalı (Distribution::assertValid), eklenen hedef bu şirkette ve etkin olmalı; aynı hedef bir kez.
+ *   - Eklenen hedef tipin varsayılanında olamaz; kişi hedefi gerekçe ister.
+ *   - Çıkarılan hedef tipin varsayılanında olmalı ve gerekçe zorunlu.
+ *   - Tekil indeks (SUBJECT_ID dolu satırlarda aynı hedefe tek kayıt): hedefli varsayılan çıkarılınca ADD yazılmaz,
+ *     yalnızca REMOVE kaydı kalır; hedefsiz varsayılanda (ALL, OWNER_DEPT) ADD ve REMOVE birlikte yazılır.
+ * @return list<array{type:string, id:?int, mode:string, source:string, reason:?string}>|string
+ */
+function qmsDocumentDistPlan($db, int $companyId, int $typeId, array $adds, array $removes, array $lang): array|string
+{
+    $defaults = array();
+    foreach (qmsDocumentDistDefaults($db, $companyId)[$typeId] ?? array() as $d) {
+        $defaults[qmsDocumentDistKey($d["type"], $d["id"])] = $d;
+    }
+    $seen = array();
+    $removed = array();
+    foreach (array(RevisionDistribution::MODE_ADD => $adds, RevisionDistribution::MODE_REMOVE => $removes) as $mode => $list) {
+        foreach ($list as $d) {
+            try {
+                Distribution::assertValid($d["type"], $d["id"]);
+            } catch (InvalidArgumentException $e) {
+                return $lang["ERR_DIST_INVALID"];
+            }
+            $key = qmsDocumentDistKey($d["type"], $d["id"]);
+            if (isset($seen[$key])) {
+                return $lang["ERR_DIST_DUPLICATE"];
+            }
+            $seen[$key] = true;
+            if (mb_strlen($d["reason"]) > QMS_DOCUMENT_DIST_REASON_MAX) {
+                return sprintf($lang["ERR_DIST_REASON_LONG"], QMS_DOCUMENT_DIST_REASON_MAX);
+            }
+            if ($mode === RevisionDistribution::MODE_ADD) {
+                if (isset($defaults[$key])) {
+                    return sprintf($lang["ERR_DIST_IN_DEFAULT"], qmsDocumentDistLabel($db, $d["type"], $d["id"], $lang));
+                }
+                if (!qmsDocumentDistExists($db, $companyId, $d["type"], $d["id"])) {
+                    return $lang["ERR_DIST_INVALID"];
+                }
+                if ($d["type"] === Distribution::USER && $d["reason"] === "") {
+                    return sprintf($lang["ERR_DIST_USER_REASON"], qmsDocumentDistLabel($db, $d["type"], $d["id"], $lang));
+                }
+            } else {
+                if (!isset($defaults[$key])) {
+                    return sprintf($lang["ERR_DIST_NOT_DEFAULT"], qmsDocumentDistLabel($db, $d["type"], $d["id"], $lang));
+                }
+                if ($d["reason"] === "") {
+                    return sprintf($lang["ERR_DIST_REMOVE_REASON"], qmsDocumentDistLabel($db, $d["type"], $d["id"], $lang));
+                }
+                $removed[$key] = $d;
+            }
+        }
+    }
+
+    $plan = array();
+    foreach ($defaults as $key => $d) {
+        if (isset($removed[$key]) && $d["id"] !== null) {
+            continue;
+        }
+        $plan[] = array("type" => $d["type"], "id" => $d["id"], "mode" => RevisionDistribution::MODE_ADD,
+                        "source" => RevisionDistribution::SOURCE_DEFAULT, "reason" => "Doküman tipi varsayılanı");
+    }
+    foreach ($removed as $d) {
+        $plan[] = array("type" => $d["type"], "id" => $d["id"], "mode" => RevisionDistribution::MODE_REMOVE,
+                        "source" => RevisionDistribution::SOURCE_MANUAL, "reason" => $d["reason"]);
+    }
+    foreach ($adds as $d) {
+        $plan[] = array("type" => $d["type"], "id" => $d["id"], "mode" => RevisionDistribution::MODE_ADD,
+                        "source" => RevisionDistribution::SOURCE_MANUAL, "reason" => $d["reason"] !== "" ? $d["reason"] : null);
+    }
+    return $plan;
 }
 
 // Ekrandan gelen satır alanları (ROWS[i][…] ya da setUpload'ın düz alanları) iç adlara çevrilir

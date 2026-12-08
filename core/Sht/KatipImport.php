@@ -242,7 +242,8 @@ final class KatipImport
         };
 
         $L = ['added' => [], 'removed' => [], 'renewed' => [], 'minutes' => [], 'firm' => [], 'newFirm' => [],
-              'newStaff' => [], 'staffChanged' => [], 'autoOff' => [], 'belowLaw' => []];
+              'newStaff' => [], 'staffChanged' => [], 'autoOff' => [], 'belowLaw' => [],
+              'provConfirmed' => [], 'provWaiting' => []];   // öneriden açılan ön görevlendirmeler (core/Sht/SuggestApply)
         $other = ['added' => 0, 'removed' => 0, 'changed' => 0, 'pending' => 0];   // pending: karar bekleyen yeni kişilerin görevleri
         $minutesOld = 0;
         $minutesNew = 0;
@@ -285,6 +286,8 @@ final class KatipImport
                 $minutesNew += $r['minutes'];
                 if ($a === null) {
                     $L['added'][] = $item;
+                } elseif ($a->isProvisional()) {
+                    $L['provConfirmed'][] = $item + ['old' => $a->getMonthlyMin()];   // KATİP'te yapılmış: ön görevlendirme gerçek olur
                 } else {
                     if ($a->getContractNo() !== $r['contract']) {
                         $L['renewed'][] = $item + ['oldContract' => $a->getContractNo()];
@@ -325,6 +328,11 @@ final class KatipImport
             $s = $a->getStaff();
             if ($s->getRole() !== Staff::ROLE_DSP && $s->isPlanned()) { $minutesOld += $a->getMonthlyMin(); }
             if (isset($inFile[$key])) { continue; }
+            if ($a->isProvisional()) {   // öneriden: KATİP'e henüz girilmemiş olabilir, bitirilmez
+                $L['provWaiting'][] = ['firm' => $a->getCustomer()->getCustomerName(), 'sgk' => $a->getCustomer()->getSgkNo(),
+                                       'name' => $s->getFullName(), 'role' => $a->getRole(), 'minutes' => $a->getMonthlyMin()];
+                continue;
+            }
             if ($a->getRole() !== Staff::ROLE_DSP && $s->isPlanned()) {
                 $L['removed'][] = ['firm' => $a->getCustomer()->getCustomerName(), 'sgk' => $a->getCustomer()->getSgkNo(),
                                    'name' => $s->getFullName(), 'role' => $a->getRole(), 'hazard' => $a->getCustomer()->getHazard(),
@@ -427,10 +435,12 @@ final class KatipImport
         // Dökümde olmayan açık görevler biter
         $inFile = array_flip(array_column($rows, 'key'));
         foreach ($byKey as $key => $a) {
-            if (!isset($inFile[$key]) && !$a->isEnded()) {
+            if (!isset($inFile[$key]) && !$a->isEnded() && !$a->isProvisional()) {
                 $a->setEndFile($file);
             }
         }
+        // Öneriden açılan ön görevlendirmeler: dökümde varsa gerçek olur, yoksa öneriye not (bitirilmez)
+        $report['provisional'] = SuggestApply::confirm($this->em, $this->companyId, $file, $inFile, $rows);
 
         $file->setStatus(KatipFile::APPLIED)->setRowCount(count($rows))->setSummary($report)->setPayload(null);
         $this->em->flush();

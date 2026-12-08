@@ -27,6 +27,11 @@ use Doctrine\ORM\EntityManagerInterface;
  *   AUTOCLOSE gün sonu: "Tamamladım" basılmadı, görev kendiliğinden kapandı (E10; personele de bildirim gider)
  *   MISSED   gün sonu: firmaya varılmayan görevler "Yapılmadı" (E8; personel + gün başına bir bildirim, telafi Görevler'den)
  *            (gün sonu işi core/Sht/DayClose; ayar DAY_CLOSE_ON / DAY_CLOSE_AT)
+ *   PLAN     plan onayı / yayını hatırlatması: taslak onaylanmadı, bir ay yayınlanmadı (7 / 3 gün kala, ay başlayınca), plan dönemi
+ *            bitiyor, onaylı plan yok (core/Sht/PlanReminder; mobil Bugün'de aynı bilgi salt okunur satır)
+ *   WAY / ARRIVE / FINISH / SHIFT  bilgi: yola çıktı / personel vardı / tamamladı / mesaiye başladı-bitirdi (mobil API anında yazar; event())
+ * Yeni yazılan her bildirim, yetkisi olan yöneticilerin telefonlarına da gider (ManagerAccess::pushAlert; kişinin kapattığı
+ * türler hariç). Mobil yönetim: public/api/saha-yonetim.php.
  * Süreler: Planlama → Ayarlar → Yönetici bildirimleri (PlanSettings).
  *
  * Kimin neyi okuduğu: sht_alert_user.LAST_READ_ID (zil açılınca hepsi okundu sayılır). Kapatılan türler: MUTED.
@@ -125,6 +130,8 @@ final class AlertService
             $set = PlanSettings::load($this->em, $this->companyId);
             $n = $this->scanRequests($now)
                + $this->scanOffsite($now)
+               + $this->scanUnplanned($now)
+               + $this->scanPlan($now)
                + $this->scanLate($now, (int) $set['ALERT_LATE_MIN']);
             try {   // A7: öneri kutusu taraması (kendi aralığı 5 dk; Öneriler kapalıysa çalışmaz). Zil bildirimini SuggestScan yazar
                 $n += count((new SuggestScan($this->em, $this->companyId))->scan()['opened'] ?? []);
@@ -174,6 +181,32 @@ final class AlertService
                 'Değişiklik talebi: ' . $r['FULL_NAME'],
                 $r['CUSTOMER_NAME'] . ' · ' . $what . ' · “' . mb_substr(trim((string) $r['REASON']), 0, 120) . '”',
                 (int) $r['PERSONEL_ID'], (int) $r['TASK_ID'], (int) $r['REQUEST_ID']);
+        }
+        return $n;
+    }
+
+    /** Plan onayı / yayını hatırlatması (PlanReminder::events; her eşik bir kez) */
+    private function scanPlan(\DateTimeImmutable $now): int
+    {
+        $n = 0;
+        foreach (PlanReminder::status($this->em, $this->companyId, $now)['events'] as $e) {
+            $n += $this->add(Alert::PLAN, $e['key'], $now, $e['title'], $e['body'], null, null, null);
+        }
+        return $n;
+    }
+
+    /** Plan dışı ziyaret — yönetici onayı bekleyenler (son 2 gün açılanlar). Anahtar görev başına */
+    private function scanUnplanned(\DateTimeImmutable $now): int
+    {
+        $n = 0;
+        foreach (UnplannedVisit::pending($this->em, $this->companyId, 100) as $r) {
+            if ($r['createdAt'] === null || $r['createdAt'] < $now->modify('-2 days')->format('Y-m-d\TH:i:s')) { continue; }
+            $n += $this->add(Alert::UNPLANNED, 'UNPL:' . $r['taskId'], $now,
+                'Plan dışı ziyaret: ' . $r['personel'],
+                $r['customer'] . ' · ' . substr((string) $r['start'], 11, 5) . '–' . substr((string) $r['end'], 11, 5)
+                    . ($r['ownFirm'] ? '' : ' · kendi firması değil')
+                    . ($r['reason'] ? ' · “' . mb_substr((string) $r['reason'], 0, 120) . '”' : '') . ' · onay bekliyor',
+                $r['personelId'], $r['taskId'], null);
         }
         return $n;
     }
@@ -357,15 +390,73 @@ final class AlertService
 
     // ---------------------------------------------------------------- yardımcılar
 
-    /** Yoksa yazar (aynı anahtar ikinci kez yazılmaz). Dönüş: 1 yazıldı, 0 zaten vardı */
+    /**
+     * Görev adımı olayları (mobil API ve çoklu simülasyon aynı yerden çağırır):
+     *   ON_THE_WAY → "Yola çıktı" (firma, saat, plan saati) · ON_SITE → "Vardı" (geç ise kaç dk, konum dışı ise not)
+     *   DONE → E5 erken / kısa bitirme (visitFinished) yoksa "Tamamladı" (firmada kaç dk)
+     * Dönüş: yazılan bildirim sayısı
+     */
+    public function taskStep(Task $t, string $new, \DateTimeImmutable $at, bool $offsite = false): int
+    {
+        $who = $t->getPersonel()?->getUser()->getFullName() ?? '';
+        $firm = $t->getCustomer()->getCustomerName();
+        $pid = $t->getPersonel()?->getPersonelId();
+        $id = $t->getTaskId();
+        if ($new === Task::ON_THE_WAY) {
+            $plan = $t->getPlannedAt() !== null ? 'plan ' . $t->getPlannedAt()->format('H:i') : null;
+            return $this->event(Alert::WAY, 'WAY:' . $id . ':' . $at->format('His'), 'Yola çıktı: ' . $who,
+                implode(' · ', array_filter([$firm, $at->format('H:i'), $plan])), $pid, $id);
+        }
+        if ($new === Task::ON_SITE) {
+            $late = null;
+            $start = $t->getPlannedAt();
+            if ($t->hasTimeWindow() && $at->getTimestamp() > $start->getTimestamp() + 120) {
+                $late = 'geç: +' . $this->dur(intdiv($at->getTimestamp() - $start->getTimestamp(), 60));
+            }
+            return $this->event(Alert::ARRIVE, 'ARR:' . $id, 'Vardı: ' . $who,
+                implode(' · ', array_filter([$firm, $at->format('H:i'), $late, $offsite ? 'konum dışı, onay bekliyor' : null])), $pid, $id);
+        }
+        if ($new === Task::DONE) {
+            if ($this->visitFinished($t) > 0) { return 1; }
+            $stay = $t->getArrivedAt() !== null && $t->getDoneAt() !== null
+                ? intdiv($t->getDoneAt()->getTimestamp() - $t->getArrivedAt()->getTimestamp(), 60) : null;
+            return $this->event(Alert::FINISH, 'FIN:' . $id, 'Tamamladı: ' . $who,
+                $firm . ' · ' . $t->getDoneAt()?->format('H:i') . ($stay !== null ? ' · firmada ' . $this->dur($stay) : ''), $pid, $id);
+        }
+        return 0;
+    }
+
+    /**
+     * Bilgi olayı (mobil API: Vardı, Tamamladı, Mesai). Anahtar aynı olay iki kez gelirse (kuyruk) tek yazılsın diye.
+     * Dönüş: 1 yazıldı, 0 zaten vardı / tür bilinmiyor
+     */
+    public function event(string $type, string $key, string $title, string $body, ?int $personelId, ?int $taskId = null): int
+    {
+        if (!in_array($type, [Alert::WAY, Alert::ARRIVE, Alert::FINISH, Alert::SHIFT], true)) { return 0; }
+        return $this->add($type, $key, $this->now(), $title, $body, $personelId, $taskId, null);
+    }
+
+    /** Yoksa yazar (aynı anahtar ikinci kez yazılmaz). Yeni yazıldıysa yönetici telefonlarına da gönderir. Dönüş: 1 / 0 */
     private function add(string $type, string $key, \DateTimeImmutable $now, string $title, string $body, ?int $personelId, ?int $taskId, ?int $requestId): int
     {
-        return $this->db->executeStatement("
+        $title = mb_substr($title, 0, 200);
+        $body = mb_substr($body, 0, 400);
+        $n = $this->db->executeStatement("
             INSERT INTO sht_alert (COMPANY_ID, ALERT_TYPE, ALERT_KEY, PERSONEL_ID, TASK_ID, REQUEST_ID, TITLE, BODY, CREATED_AT)
             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
              WHERE NOT EXISTS (SELECT 1 FROM sht_alert WITH (UPDLOCK, HOLDLOCK) WHERE COMPANY_ID = ? AND ALERT_KEY = ?)",
-            [$this->companyId, $type, $key, $personelId, $taskId, $requestId, mb_substr($title, 0, 200), mb_substr($body, 0, 400),
+            [$this->companyId, $type, $key, $personelId, $taskId, $requestId, $title, $body,
              $now->format('Y-m-d H:i:s'), $this->companyId, $key]);
+        if ($n > 0) {
+            try {
+                $id = (int) $this->db->fetchOne("SELECT ALERT_ID FROM sht_alert WHERE COMPANY_ID = ? AND ALERT_KEY = ?", [$this->companyId, $key]);
+                (new ManagerAccess($this->em))->pushAlert($this->companyId, $id, $type, $title, $body,
+                    ['personelId' => $personelId, 'taskId' => $taskId, 'requestId' => $requestId]);
+            } catch (\Throwable $e) {
+                error_log('[SHT alert] yönetici bildirimi: ' . $e->getMessage());
+            }
+        }
+        return $n;
     }
 
     /** @return array{0: int, 1: list<string>} [son okunan, kapatılan türler] */
