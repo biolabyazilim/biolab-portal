@@ -39,7 +39,7 @@ final class DayOverview
 
         $tasks = $db->fetchAllAssociative("
             SELECT t.TASK_ID, t.PERSONEL_ID, t.STATUS, t.TITLE, t.PLANNED_AT, t.PLANNED_END_AT,
-                   t.ON_THE_WAY_AT, t.ARRIVED_AT, t.DONE_AT, t.OFFSITE_STATUS, t.ARRIVE_DISTANCE_M, c.CUSTOMER_ID, c.CUSTOMER_NAME
+                   t.ON_THE_WAY_AT, t.ARRIVED_AT, t.DONE_AT, t.OFFSITE_STATUS, t.UNPLANNED_STATUS, t.ARRIVE_DISTANCE_M, c.CUSTOMER_ID, c.CUSTOMER_NAME
               FROM sht_task t
               JOIN sht_customer c ON c.CUSTOMER_ID = t.CUSTOMER_ID
              WHERE t.COMPANY_ID = ? AND t.RECORD_FL > 0 AND t.PLANNED_AT >= ? AND t.PLANNED_AT < ?
@@ -114,6 +114,7 @@ final class DayOverview
                 'arrived'  => $this->iso($t['ARRIVED_AT']),
                 'doneAt'   => $this->iso($t['DONE_AT']),
                 'offsite'  => $t['OFFSITE_STATUS'],
+                'unplanned' => $t['UNPLANNED_STATUS'],
                 'distanceM' => $t['ARRIVE_DISTANCE_M'] !== null ? (int) $t['ARRIVE_DISTANCE_M'] : null,
             ];
             if ($st !== 'CANCELLED') {
@@ -176,6 +177,10 @@ final class DayOverview
             'pending' => $pending,
             // Konum dışı "Vardım" onay bekleyenler (her gün görünür; karar verilene kadar)
             'offsite' => OffsiteArrival::pending($this->em, $this->companyId, 30),
+            // Plan dışı ziyaret onay bekleyenler (kural 4)
+            'unplanned' => UnplannedVisit::pending($this->em, $this->companyId, 30),
+            // Plan onayı / yayını durumu (salt okunur; mobil Bugün satırı)
+            'planStatus' => array_diff_key(PlanReminder::status($this->em, $this->companyId), ['events' => 1]),
             // A7: açık otomatik öneriler (Planlama → Öneriler)
             'suggestions' => (int) $db->fetchOne("SELECT COUNT(*) FROM sht_suggestion WHERE COMPANY_ID = ? AND STATUS = 'OPEN'", [$this->companyId]),
         ];

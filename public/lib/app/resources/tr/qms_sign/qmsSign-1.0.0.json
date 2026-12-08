@@ -1,6 +1,7 @@
 {
     "PAGE_TITLE": "İmzalarım",
     "LIST_TITLE": "İmzamı bekleyenler",
+    "HEAD_LEAD": "İmzanızı bekleyen belgeleri okuyup imzalayın; attığınız imzaları izleyin.",
     "LIST_INFO": "Belgeyi açıp sonuna kadar okuyun; açılmamış belge imzalanamaz. Birden çok belgeyi işaretleyip tek imzayla imzalayabilirsiniz.",
     "SIGNED_TITLE": "İmzaladıklarım",
     "SIGNED_INFO": "Attığınız imzalar ve belgenin bugünkü durumu. Satıra tıklayınca belge onay sayfasıyla birlikte açılır.",

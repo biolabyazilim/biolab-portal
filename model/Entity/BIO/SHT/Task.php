@@ -29,6 +29,8 @@ use Biolab\Model\Common\AuditTrait;
 #[ORM\Index(name: 'IX_sht_task_COMPANY_PLANNED', columns: ['COMPANY_ID', 'PLANNED_AT'])]
 #[ORM\Index(name: 'IX_sht_task_COMPANY_OFFSITE', columns: ['COMPANY_ID', 'OFFSITE_STATUS'])]
 #[ORM\Index(name: 'IDX_sht_task_OFFSITE_BY', columns: ['OFFSITE_BY'])]
+#[ORM\Index(name: 'IX_sht_task_COMPANY_UNPLANNED', columns: ['COMPANY_ID', 'UNPLANNED_STATUS'])]
+#[ORM\Index(name: 'IDX_sht_task_UNPLANNED_BY', columns: ['UNPLANNED_BY'])]
 class Task
 {
     use AuditTrait;   // C_BY, C_AT, U_BY, U_AT, D_BY, D_AT, ACTIVE_FL, RECORD_FL
@@ -172,6 +174,25 @@ class Task
     #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $offsiteDecisionNote = null;       // OFFSITE_DECISION_NOTE (yöneticinin notu, personele gider)
 
+    // --- Plan dışı ziyaret (kural 4, E9): personel telefondan açar, ziyareti hemen yapabilir; yönetici onaylar / reddeder.
+    // Reddedilen ziyaret süreye sayılmaz (başlanmamışsa iptal edilir). Ayrıntı: core/Sht/UnplannedVisit
+
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $unplannedStatus = null;           // UNPLANNED_STATUS (PENDING / APPROVED / REJECTED; boş = planlı / yönetici açtı)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $unplannedReason = null;           // UNPLANNED_REASON (personelin gerekçesi)
+
+    #[ORM\ManyToOne(targetEntity: AppUser::class)]
+    #[ORM\JoinColumn(name: 'UNPLANNED_BY', referencedColumnName: 'USER_ID', nullable: true)]
+    private ?AppUser $unplannedBy = null;              // UNPLANNED_BY → mng_user (karar veren)
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $unplannedAt = null;   // UNPLANNED_AT (karar zamanı)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $unplannedNote = null;             // UNPLANNED_NOTE (yöneticinin notu, personele gider)
+
     /** Ziyaret planından yayınlandıysa plandaki ziyaret (boş = elle açılmış görev). Yayın: core/Sht/PlanPublisher */
     #[ORM\ManyToOne(targetEntity: PlanVisit::class)]
     #[ORM\JoinColumn(name: 'PLAN_VISIT_ID', referencedColumnName: 'VISIT_ID', nullable: true)]
@@ -263,6 +284,31 @@ class Task
         $this->offsiteDecisionNote = null;
         return $this;
     }
+
+    /** Personelin telefondan açtığı plan dışı ziyaret: yönetici onayı bekler */
+    public function markUnplanned(string $reason): self
+    {
+        $this->unplannedStatus = self::OFFSITE_PENDING;
+        $this->unplannedReason = mb_substr(trim($reason), 0, 500);
+        return $this;
+    }
+
+    public function decideUnplanned(bool $approve, ?AppUser $by, \DateTimeImmutable $now, ?string $note): self
+    {
+        $note = trim((string) $note);
+        $this->unplannedStatus = $approve ? self::OFFSITE_APPROVED : self::OFFSITE_REJECTED;
+        $this->unplannedBy = $by;
+        $this->unplannedAt = $now;
+        $this->unplannedNote = $note !== '' ? mb_substr($note, 0, 500) : null;
+        return $this;
+    }
+
+    public function getUnplannedStatus(): ?string          { return $this->unplannedStatus; }
+    public function isUnplannedPending(): bool             { return $this->unplannedStatus === self::OFFSITE_PENDING; }
+    public function getUnplannedReason(): ?string          { return $this->unplannedReason; }
+    public function getUnplannedBy(): ?AppUser             { return $this->unplannedBy; }
+    public function getUnplannedAt(): ?\DateTimeImmutable  { return $this->unplannedAt; }
+    public function getUnplannedNote(): ?string            { return $this->unplannedNote; }
 
     public function decideOffsite(bool $approve, ?AppUser $by, \DateTimeImmutable $now, ?string $note): self
     {

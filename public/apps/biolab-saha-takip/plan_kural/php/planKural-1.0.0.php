@@ -19,6 +19,7 @@ use BIO\SHT\Customer;
 use BIO\SHT\Staff;
 use BIO\SHT\PlanRule;
 use Biolab\Core\Sht\PlanSettings;
+use Biolab\Core\Sht\VisitNeed;
 use Biolab\Core\Sht\VisitRule;
 
 $db = $dbm->getDB();
@@ -37,15 +38,20 @@ function shtStaffRoleText(string $role, ?string $class, array $lang): string
 }
 
 /** Değerin okunur hali: "Cuma", "09:00–17:00", "4 hafta (4 haftada 1)", "90 dk" */
-function shtRuleValueText(string $type, ?string $value, array $lang): string
+function shtRuleValueText(string $type, ?string $value, array $lang, array $firms = array()): string
 {
     if ($value === null || $value === "") { return "–"; }
     switch ($type) {
-        case PlanRule::STAFF_OFF_DAY:
-        case PlanRule::FIRM_FIXED_DAY: return $lang["DAY_" . $value] ?? $value;
-        case PlanRule::STAFF_HOURS:    return str_replace("-", "–", $value);
+        case PlanRule::STAFF_OFF_DAY:  return $lang["DAY_" . $value] ?? $value;
+        case PlanRule::FIRM_FIXED_DAY:
+            $dl = VisitNeed::dayList((string) $value);
+            // Tek gün tam adıyla ("Salı"), birden çok gün kısaltmayla ("Pzt – Çar – Cum")
+            return implode(" – ", array_map(fn ($d) => count($dl) > 1 ? mb_substr($lang["DAY_" . $d] ?? (string) $d, 0, 3) : ($lang["DAY_" . $d] ?? (string) $d), $dl));
+        case PlanRule::STAFF_HOURS:
+        case PlanRule::FIRM_HOURS:     return str_replace("-", "–", $value);
         case PlanRule::FIRM_INTERVAL:  return $value . " " . $lang["WEEK"] . " (" . VisitRule::label((int) $value) . ")";
         case PlanRule::FIRM_DURATION:  return $value . " " . $lang["MIN"];
+        case PlanRule::FIRM_JOINT:     return sprintf($lang["JOINT_WITH"], $firms[(int) $value] ?? "#" . $value);
     }
     return $value;
 }
@@ -57,16 +63,22 @@ function shtRuleValueText(string $type, ?string $value, array $lang): string
 function shtRuleValidate(string $type, ?Staff $p, ?Customer $c, string $raw, array $s, array $lang): array
 {
     if (!in_array($type, PlanRule::TYPES, true))                { return array($lang["ERR_TYPE"], null); }
-    $staffRule = in_array($type, array(PlanRule::STAFF_OFF_DAY, PlanRule::STAFF_HOURS), true);
+    $staffRule = in_array($type, array(PlanRule::STAFF_OFF_DAY, PlanRule::STAFF_HOURS, PlanRule::STAFF_LEAVE), true);
     if ($staffRule && $p === null)                             { return array($lang["ERR_PERSONEL"], null); }
     if (!$staffRule && $c === null)                            { return array($lang["ERR_CUSTOMER"], null); }
     switch ($type) {
-        case PlanRule::STAFF_OFF_DAY:
         case PlanRule::FIRM_FIXED_DAY:
+            // Tek gün ("2") ya da birden çok ("1,3,5": Pzt-Çar-Cum); sıralı, tekil, hepsi çalışma günü
+            $days = VisitNeed::dayList($raw);
+            if (!$days || !preg_match('/^[1-7](,[1-7])*$/', str_replace(' ', '', $raw))) { return array($lang["ERR_DAY"], null); }
+            foreach ($days as $dn) { if (!in_array($dn, PlanSettings::intList($s["WORK_DAYS"]), true)) { return array($lang["ERR_NOT_WORK_DAY"], null); } }
+            return array(null, implode(',', $days));
+        case PlanRule::STAFF_OFF_DAY:
             if (!preg_match('/^[1-7]$/', $raw)) { return array($lang["ERR_DAY"], null); }
             if (!in_array((int) $raw, PlanSettings::intList($s["WORK_DAYS"]), true)) { return array($lang["ERR_NOT_WORK_DAY"], null); }
             return array(null, $raw);
         case PlanRule::STAFF_HOURS:
+        case PlanRule::FIRM_HOURS:
             if (!preg_match('/^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/', $raw, $m)) { return array($lang["ERR_HOURS"], null); }
             if ($m[1] * 60 + $m[2] >= $m[3] * 60 + $m[4]) { return array($lang["ERR_HOURS"], null); }
             return array(null, $raw);
@@ -79,7 +91,13 @@ function shtRuleValidate(string $type, ?Staff $p, ?Customer $c, string $raw, arr
             $hi = (int) $s["DAY_FIRM_MAX_MIN"];
             if (!ctype_digit($raw) || (int) $raw < $lo || (int) $raw > $hi) { return array(sprintf($lang["ERR_DURATION"], $lo, $hi), null); }
             return array(null, (string) (int) $raw);
+        case PlanRule::FIRM_JOINT:
+            // Değer: ana firma (aynı şirket, kendisi değil)
+            if (!ctype_digit($raw) || ($c !== null && (int) $raw === $c->getCustomerId())) { return array($lang["ERR_JOINT"], null); }
+            return array(null, (string) (int) $raw);
         case PlanRule::FIRM_NO_TRANSFER:
+        case PlanRule::FIRM_MONTH_EXACT:
+        case PlanRule::STAFF_LEAVE:
             return array(null, null);
     }
     return array($lang["ERR_TYPE"], null);
@@ -172,6 +190,15 @@ switch ($query) {
             " . $from . $where . " ORDER BY " . $sortBy . " " . $direction . ", mt.ruleId DESC")
                 ->setParameters($params)->setMaxResults($rows)->setFirstResult(($page - 1) * $rows)->getArrayResult();
 
+            // Ortak ziyaret kurallarının ana firma adları
+            $firms = array();
+            $jointIds = array_map("intval", array_column(array_filter($list, fn ($r) => $r["ruleType"] === PlanRule::FIRM_JOINT), "ruleValue"));
+            if ($jointIds) {
+                foreach ($db->createQuery("SELECT c.customerId, c.customerName FROM BIO\SHT\Customer c WHERE c.customerId IN (:I) AND IDENTITY(c.company) = :C")
+                             ->setParameter("I", $jointIds)->setParameter("C", $companyId)->getArrayResult() as $f) {
+                    $firms[(int) $f["customerId"]] = $f["customerName"];
+                }
+            }
             $dtResponse = array();
             foreach ($list as $r) {
                 $state = $r["startDate"] > $today ? "FUTURE" : (($r["endDate"] !== null && $r["endDate"] < $today) ? "PAST" : "ACTIVE");
@@ -181,7 +208,7 @@ switch ($query) {
                     "typeText"  => $lang["T_" . $r["ruleType"]] ?? $r["ruleType"],
                     "personel"  => $r["fullName"] ? $r["fullName"] . " · " . shtStaffRoleText($r["role"], $r["uzmanClass"], $lang) : null,
                     "customer"  => $r["customerName"] ? $r["customerName"] . ($r["city"] ? " · " . $r["city"] : "") : null,
-                    "valueText" => shtRuleValueText($r["ruleType"], $r["ruleValue"], $lang),
+                    "valueText" => shtRuleValueText($r["ruleType"], $r["ruleValue"], $lang, $firms),
                     "period"    => $r["startDate"]->format("d.m.Y") . " – " . ($r["endDate"]?->format("d.m.Y") ?? $lang["NO_END"]),
                     "state"     => $state,
                     "source"    => $r["source"],
@@ -251,7 +278,7 @@ switch ($query) {
             $rule = $ruleId > 0 ? $db->getRepository(PlanRule::class)->findOneBy(array("ruleId" => $ruleId, "company" => $companyId)) : null;
             $settings = PlanSettings::load($db, $companyId);
             // Personel kuralında firma, firma kuralında yalnız "personel" (isteğe bağlı) anlamlı: diğeri temizlenir
-            $staffRule = in_array($type, array(PlanRule::STAFF_OFF_DAY, PlanRule::STAFF_HOURS), true);
+            $staffRule = in_array($type, array(PlanRule::STAFF_OFF_DAY, PlanRule::STAFF_HOURS, PlanRule::STAFF_LEAVE), true);
             if ($staffRule) { $customer = null; }
 
             [$error, $value] = shtRuleValidate($type, $personel, $customer, trim((string) ($_POST["RULE_VALUE"] ?? "")), $settings, $lang);
@@ -260,6 +287,7 @@ switch ($query) {
                 elseif ($source === "" || mb_strlen($source) > 200)       { $error = $lang["ERR_SOURCE"]; }
                 elseif ($start === null)                                  { $error = $lang["ERR_START"]; }
                 elseif ($end === false || ($end !== null && $end < $start)) { $error = $lang["ERR_END"]; }
+                elseif ($type === PlanRule::STAFF_LEAVE && $end === null)  { $error = $lang["ERR_LEAVE_END"]; }   // izin açık uçlu olmaz
             }
             // Çakışma: aynı tür + aynı personel / firma, tarihleri kesişen, uygulanan başka kural
             if ($error === null && ($_POST["APPLY_FL"] ?? "Y") === "Y") {

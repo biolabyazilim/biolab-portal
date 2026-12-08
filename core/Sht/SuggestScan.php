@@ -196,15 +196,20 @@ final class SuggestScan
              ORDER BY CASE SUG_TYPE WHEN 'NEED' THEN 1 WHEN 'CLASS' THEN 2 ELSE 3 END, CREATED_AT DESC", array_merge([$companyId], $statuses)));
     }
 
-    /** Karar: ACCEPTED / REJECTED / SNOOZED (7 gün). Kayıt (atama, devir) değişmez — sonraki adım. */
+    /** Karar: ACCEPTED / REJECTED / SNOOZED (7 gün). Devir / sınıf önerisinde ACCEPTED yalnız not (kayıt değişmez, C6/C7/C9);
+     *  firma önerisi (NEED) SuggestApply::accept ile kabul edilir. */
     public static function decide(EntityManagerInterface $em, int $companyId, int $id, string $decision, ?int $userId, ?string $note): void
     {
         if (!in_array($decision, [Suggestion::ACCEPTED, Suggestion::REJECTED, Suggestion::SNOOZED], true)) {
             throw new \InvalidArgumentException('Geçersiz karar.');
         }
         $db = $em->getConnection();
-        $st = $db->fetchOne("SELECT STATUS FROM sht_suggestion WHERE SUGGESTION_ID = ? AND COMPANY_ID = ?", [$id, $companyId]);
-        if ($st === false) { throw new \RuntimeException('Öneri bulunamadı.'); }
+        $row = $db->fetchAssociative("SELECT STATUS, SUG_TYPE FROM sht_suggestion WHERE SUGGESTION_ID = ? AND COMPANY_ID = ?", [$id, $companyId]);
+        if ($row === false) { throw new \RuntimeException('Öneri bulunamadı.'); }
+        $st = $row['STATUS'];
+        if ($decision === Suggestion::ACCEPTED && $row['SUG_TYPE'] === Suggestion::NEED) {
+            throw new \RuntimeException('Firma önerisinde personel ve gün seçin ("Ata").');   // SuggestApply::accept
+        }
         if ($st !== Suggestion::OPEN) { throw new \RuntimeException('Bu öneri artık açık değil.'); }
         $now = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Istanbul'));
         $note = trim((string) $note);

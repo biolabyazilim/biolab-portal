@@ -18,6 +18,7 @@ use Biolab\Model\Common\Qms\QmsAuditTrait;
  *   REVIEW_MONTHS    yürürlüğe girişten kaç ay sonra gözden geçirilecek
  *   RETENTION_YEARS  geçersiz olan revizyon kaç yıl saklanacak
  *   READ_ACK_FL      yayımlanınca dağıtımdakilerden "okudum, anladım" onayı istensin mi
+ *   ACK_DAYS         onayın termini: yürürlüğe girişten kaç gün içinde (1–90, varsayılan 7); geçerse "gecikmiş"
  *   FILLABLE_FL      bu tipteki dokümanlar varsayılan olarak doldurulacak form mu (yüklemede satır satır değiştirilebilir)
  *   ESIGN_FL         'Y': yüklenen revizyon elektronik imza akışından geçer (Form, Liste). 'N': ıslak imza basılı nüshaya
  *                    atılır; revizyon yüklendiği gün imzacısız yürürlüğe girer
@@ -68,6 +69,9 @@ class DocType
     #[ORM\Column(length: 1, options: ['fixed' => true, 'default' => 'Y'])]
     private string $readAckFl = 'Y';               // READ_ACK_FL
 
+    #[ORM\Column(type: 'smallint', options: ['default' => 7])]
+    private int $ackDays = 7;                      // ACK_DAYS
+
     #[ORM\Column(length: 1, options: ['fixed' => true, 'default' => 'N'])]
     private string $externalFl = 'N';              // EXTERNAL_FL
 
@@ -112,6 +116,11 @@ class DocType
     public function setRetentionYears(int $v): self { $this->retentionYears = $v; return $this; }
     public function requiresReadAck(): bool        { return $this->readAckFl === 'Y'; }
     public function setReadAck(bool $v): self      { $this->readAckFl = $v ? 'Y' : 'N'; return $this; }
+    public function getAckDays(): int              { return $this->ackDays; }
+    public function setAckDays(int $v): self       { $this->ackDays = max(self::ACK_DAYS_MIN, min(self::ACK_DAYS_MAX, $v)); return $this; }
+
+    public const ACK_DAYS_MIN = 1;
+    public const ACK_DAYS_MAX = 90;
 
     /** @return list<string> CODE_PREFIX'teki önekler (ör. "RH,KEK,KP,NEK" → [RH, KEK, KP, NEK]) */
     public function getPrefixes(): array

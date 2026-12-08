@@ -13,7 +13,11 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final class DocumentStatus
 {
-    /** @return array<int, array{revisionId:int, revisionNo:int, revStatus:string, waitingRole:?string}> doküman no → son açık revizyon */
+    /**
+     * waitingUser: sırası gelen imzacının adı (imzada değilse ya da adım atanmamışsa boş)
+     *
+     * @return array<int, array{revisionId:int, revisionNo:int, revStatus:string, waitingRole:?string, waitingUser:?string}> doküman no → son açık revizyon
+     */
     public static function pending(EntityManagerInterface $em, array $documentIds): array
     {
         if (!$documentIds) {
@@ -28,7 +32,7 @@ final class DocumentStatus
              ORDER BY p.revisionId DESC")
             ->setParameter('IDS', array_values(array_unique($documentIds)))->getArrayResult() as $p) {
             $out[(int) $p['documentId']] ??= ['revisionId' => (int) $p['revisionId'], 'revisionNo' => (int) $p['revisionNo'],
-                                               'revStatus' => $p['revStatus'], 'waitingRole' => null];
+                                               'revStatus' => $p['revStatus'], 'waitingRole' => null, 'waitingUser' => null];
         }
         if ($out) {
             $byRevision = [];   // revizyon no → doküman no
@@ -36,10 +40,11 @@ final class DocumentStatus
                 $byRevision[$p['revisionId']] = $docId;
             }
             foreach ($em->createQuery("
-                SELECT r.revisionId, s.signRole FROM QMS\SIGN\SignStep s JOIN s.revision r
+                SELECT r.revisionId, s.signRole, u.fullName FROM QMS\SIGN\SignStep s JOIN s.revision r LEFT JOIN s.user u
                  WHERE r.revisionId IN (:IDS) AND s.signRound = r.signRound AND s.stepStatus = 'ACTIVE'")
                 ->setParameter('IDS', array_keys($byRevision))->getArrayResult() as $s) {
                 $out[$byRevision[$s['revisionId']]]['waitingRole'] = $s['signRole'];
+                $out[$byRevision[$s['revisionId']]]['waitingUser'] = $s['fullName'];
             }
         }
         return $out;

@@ -15,33 +15,71 @@
     <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
     <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
     <style>
-        .qm-info{ margin-bottom: 8px; font-size: 12px; color: #667085; }
-        .qm-list{ width: 100%; font-size: 12px; }
-        .qm-list td{ padding: 6px; border-bottom: 1px solid #f2f4f7; vertical-align: top; cursor: pointer; }
-        .qm-list tr.is-current td{ background: #eef6ff; }
-        .qm-list .code{ font-weight: 600; }
-        .qm-list .title{ color: #475467; }
+        /* Sayfa başlığı */
+        .qs-head{ display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .qs-head-icon{ width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+                       background: linear-gradient(135deg, #1d6fb8, #2e90fa); color: #fff; font-size: 18px; box-shadow: 0 4px 10px rgba(46,144,250,.3); }
+        .qs-head h1{ margin: 0; font-size: 18px; font-weight: 700; color: #0f2a43; }
+        .qs-head p{ margin: 2px 0 0; font-size: 12.5px; color: #667085; }
+        /* Kartlar */
+        .qs-card.card{ border: 1px solid #e4e7ec; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.06); overflow: hidden; }
+        .qs-card .card-header{ background: #fff !important; border-bottom: 1px solid #eef0f3; padding: 10px 14px; }
+        .qs-card .card-header .card-title{ margin: 0; font-size: 14px; font-weight: 700; color: #1f2d3d; }
+        .qs-card .card-body{ padding: 14px; }
+        .qs-card .card-footer{ background: #fafbfc; border-top: 1px solid #eef0f3; padding: 8px 14px; }
+        /* Sekmeler (alt çizgili) */
+        .qm-tabs{ display: flex; gap: 4px; width: 100%; }
+        .qm-tabs .btn{ flex: 1 1 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: #667085; font-size: 13px; font-weight: 600;
+                       padding: 6px 4px 8px; box-shadow: none; }
+        .qm-tabs .btn:hover{ color: #1d4ed8; background: #f5f9ff; }
+        .qm-tabs .btn.active{ color: #1d6fb8; border-bottom-color: #1d6fb8; background: transparent; box-shadow: none; }
+        #pendingCount{ display: inline-block; min-width: 20px; padding: 0 7px; margin-left: 4px; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
+        #pendingCount:empty{ display: none; }
+        /* Bilgi kutusu */
+        .qm-info{ margin-bottom: 10px; padding: 8px 10px 8px 12px; border-radius: 8px; background: #eff6ff; border: 1px solid #dbeafe; border-left: 3px solid #2e90fa;
+                  font-size: 12px; color: #1e3a5f; line-height: 1.4; }
+        .qm-info:empty{ display: none; }
+        /* Liste: satırlar kart gibi */
+        .qm-list{ width: 100%; font-size: 12px; border-collapse: separate; border-spacing: 0 8px; margin-top: -4px; }
+        .qm-list td{ padding: 10px; background: #fff; border-top: 1px solid #e4e7ec; border-bottom: 1px solid #e4e7ec; vertical-align: top; cursor: pointer; transition: background .15s, border-color .15s; }
+        .qm-list td:first-child{ border-left: 1px solid #e4e7ec; border-radius: 10px 0 0 10px; }
+        .qm-list td:last-child{ border-right: 1px solid #e4e7ec; border-radius: 0 10px 10px 0; }
+        .qm-list tr:hover td{ background: #f8fbff; border-color: #bfdbfe; }
+        .qm-list tr.is-current td{ background: #eef6ff; border-color: #93c5fd; }
+        .qm-list tr.is-current td:first-child{ box-shadow: inset 3px 0 0 #2e90fa; }
+        .qm-list .code{ font-weight: 700; color: #0f2a43; font-size: 12.5px; }
+        .qm-list .title{ color: #475467; margin-top: 1px; }
+        .qm-list td.qs-empty-cell{ cursor: default; border: 1px dashed #d0d5dd; border-radius: 12px; background: #fafbfc; }
+        .qs-empty{ text-align: center; color: #667085; padding: 26px 10px; font-size: 13px; }
+        .qs-empty i{ display: block; margin: 0 auto 10px; width: 52px; height: 52px; line-height: 52px; border-radius: 50%; background: #e0f2fe; color: #0284c7; font-size: 22px; }
         .qm-badge{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-        .qm-badge-ok   { background: #e3f4e9; color: #1e6b3a; }
-        .qm-badge-wait { background: #fff4d6; color: #8a5a00; }
-        .qm-badge-new  { background: #eceff3; color: #475467; }
+        .qm-badge-ok   { background: #dcfae6; color: #067647; }
+        .qm-badge-wait { background: #fef3c7; color: #92400e; }
+        .qm-badge-new  { background: #f1f5f9; color: #475569; }
         .qm-badge-done { background: #e0ecff; color: #1d4ed8; }
-        .qm-tabs .btn{ font-size: 12px; }
-        .qm-head{ font-size: 13px; }
-        .qm-head .meta{ font-size: 12px; color: #667085; }
-        .qm-flow{ display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-        .qm-step{ border: 1px solid #e4e7ec; border-radius: 6px; padding: 4px 8px; font-size: 12px; background: #fff; }
-        .qm-step.is-signed{ border-color: #a6d8b8; background: #f3fbf6; }
-        .qm-step.is-active{ border-color: #f2c94c; background: #fffaeb; }
-        .qm-step b{ display: block; font-size: 11px; color: #667085; font-weight: 600; }
-        .qm-viewer{ height: 65vh; overflow: auto; background: #525659; border-radius: 4px; padding: 10px 0; }
-        .qm-viewer canvas{ display: block; margin: 0 auto 10px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); max-width: calc(100% - 20px); }
+        /* Belge başlığı ve imza akışı */
+        .qm-head{ font-size: 14px; color: #0f2a43; }
+        .qm-head .meta{ font-size: 12px; color: #667085; margin-top: 2px; }
+        .qm-flow{ display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+        .qm-step{ position: relative; border: 1px solid #e4e7ec; border-radius: 10px; padding: 8px 12px 8px 14px; font-size: 12.5px; background: #fff; min-width: 150px; }
+        .qm-step::before{ content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: #d0d5dd; }
+        .qm-step.is-signed{ border-color: #a6e4bd; background: #f3fbf6; }
+        .qm-step.is-signed::before{ background: #17b26a; }
+        .qm-step.is-active{ border-color: #fcd34d; background: #fffbeb; box-shadow: 0 1px 4px rgba(245,158,11,.25); }
+        .qm-step.is-active::before{ background: #f59e0b; }
+        .qm-step b{ display: block; font-size: 10.5px; color: #667085; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+        /* Okuyucu ve imza alanı */
+        .qm-viewer{ height: 65vh; overflow: auto; background: #3f444a; border-radius: 10px; padding: 12px 0; }
+        .qm-viewer canvas{ display: block; margin: 0 auto 10px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); max-width: calc(100% - 20px); }
         .qm-viewer .qm-sep{ color: #fff; text-align: center; font-size: 12px; margin: 6px 0 10px; }
         .qm-viewer .qm-msg{ color: #fff; text-align: center; padding: 40px 10px; }
-        .qm-read{ font-size: 12px; margin-top: 6px; }
-        .qm-pad-wrap{ border: 1px dashed #98a2b3; border-radius: 6px; background: #fff; position: relative; }
+        .qm-read{ font-size: 12px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #f8fafc; border: 1px solid #eef0f3; }
+        .qm-read:empty{ display: none; }
+        .qm-pad-wrap{ border: 2px dashed #98a2b3; border-radius: 12px; background: #fff; position: relative; transition: border-color .15s; }
+        .qm-pad-wrap:hover{ border-color: #2e90fa; }
         .qm-pad{ display: block; width: 100%; height: 170px; touch-action: none; cursor: crosshair; }
         .qm-pad-line{ position: absolute; left: 16px; right: 16px; bottom: 40px; border-bottom: 1px solid #e4e7ec; pointer-events: none; }
+        #btnSign{ padding: .35rem 1.1rem; font-weight: 600; border-radius: 8px; }
         @media (max-width: 1199px){ .qm-col-detail{ margin-top: 16px; } }
     </style>
     <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
@@ -52,14 +90,21 @@
 <input type="hidden" id="clientId" name="clientId"/>
 <div class="autoheight">
     <div class="container-fluid pt-3">
+        <div class="qs-head">
+            <span class="qs-head-icon"><i class="fas fa-signature"></i></span>
+            <div>
+                <h1 data-tr="PAGE_TITLE">İmzalarım</h1>
+                <p data-tr="HEAD_LEAD"></p>
+            </div>
+        </div>
         <div class="row">
 
             <!-- Sol: imzamı bekleyenler -->
             <div class="col-xl-4">
-                <div class="card">
+                <div class="card qs-card">
                     <!-- İki liste: imzamı bekleyenler (imza atılır) · imzaladıklarım (salt okunur) -->
-                    <div class="card-header" style="background-color: #c53cb61f">
-                        <div class="btn-group btn-group-sm qm-tabs" role="group" id="tabs">
+                    <div class="card-header">
+                        <div class="qm-tabs" role="group" id="tabs">
                             <button type="button" class="btn btn-default active" data-tab="PENDING"><span data-tr="LIST_TITLE">İmzamı bekleyenler</span> <span id="pendingCount"></span></button>
                             <button type="button" class="btn btn-default" data-tab="SIGNED" data-tr="SIGNED_TITLE">İmzaladıklarım</button>
                         </div>
@@ -78,12 +123,12 @@
 
             <!-- Sağ: belge, imza akışı, imza alanı -->
             <div class="col-xl-8 qm-col-detail">
-                <div class="card">
-                    <div class="card-header" style="background-color: #a5ccdfba">
+                <div class="card qs-card">
+                    <div class="card-header">
                         <h3 class="card-title" data-tr="DETAIL_TITLE">Belge</h3>
                     </div>
                     <div class="card-body">
-                        <div id="detailEmpty" class="text-muted" data-tr="DETAIL_EMPTY">Soldan bir belge seçin.</div>
+                        <div id="detailEmpty" class="qs-empty"><i class="fas fa-file-signature"></i><div data-tr="DETAIL_EMPTY">Soldan bir belge seçin.</div></div>
                         <div id="detail" hidden>
                             <div class="qm-head" id="detailHead"></div>
                             <div class="qm-flow" id="detailFlow"></div>
@@ -93,7 +138,7 @@
                     </div>
                 </div>
 
-                <div class="card mt-3" id="signCard" hidden>
+                <div class="card qs-card mt-3" id="signCard" hidden>
                     <div class="card-header">
                         <h3 class="card-title" data-tr="SIGN_TITLE">İmza</h3>
                     </div>

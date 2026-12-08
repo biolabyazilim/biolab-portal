@@ -192,7 +192,8 @@ $.DLNFrame = {
                 + '<td>' + $t.esc(x.hazard ? $t.tr('HZ_' + x.hazard) : '–') + '<small>' + $t.esc($t.tr('EMPLOYEES', $t.fmt(x.employees))) + '</small></td>'
                 + '<td class="num">' + $t.fmt(x.monthlyMin) + '</td>'
                 + '<td><span class="vn-freq">' + $t.esc(x.label) + '</span>' + $t.ruleBadge(x) + '</td>'
-                + '<td class="num">' + $t.fmt(x.visitMin) + '</td>'
+                + '<td class="num">' + $t.fmt(x.visitMin)
+                + (x.joint ? '<div class="small text-muted">' + $t.esc($t.tr('JOINT_TAG', x.joint.firms, $t.fmt(x.joint.totalMin))) + '</div>' : '') + '</td>'
                 + '<td class="num">' + $t.fmt(x.perYear) + '<small>' + $t.esc($t.fmt(x.yearlyMin) + ' dk') + '</small></td>'
                 + '<td>' + x.warn.map(function (w) { return '<span class="vn-w ' + w + '" title="' + $t.esc($t.warnTip(w, x)) + '">' + $t.esc($t.tr('W_' + w)) + '</span>'; }).join('') + '</td></tr>';
         });
@@ -209,7 +210,10 @@ $.DLNFrame = {
         if (!x.ruleIds.length) { return ''; }
         const tip = x.ruleIds.map(function (id) {
             const r = $t.data.res.rules[id];
-            return r ? $t.tr('RT_' + r.type) + ': ' + r.value + (r.type === 'FIRM_INTERVAL' ? ' hafta' : ' dk') + ' · ' + r.source + (r.staff ? '' : ' · ' + $t.tr('RULE_ALL_STAFF')) : '';
+            const val = r && r.type === 'FIRM_HOURS' ? String(r.value).replace('-', '–')
+                : r && r.type === 'FIRM_JOINT' ? (x.joint ? x.joint.mainFirm : '#' + r.value)
+                : r ? r.value + (r.type === 'FIRM_INTERVAL' ? ' hafta' : ' dk') : '';
+            return r ? $t.tr('RT_' + r.type) + ': ' + val + ' · ' + r.source + (r.staff ? '' : ' · ' + $t.tr('RULE_ALL_STAFF')) : '';
         }).join('\n');
         return ' <span class="vn-rule" title="' + $t.esc(tip) + '"><i class="fas fa-thumbtack"></i> ' + $t.esc($t.tr('RULE_BADGE')) + '</span>';
     },

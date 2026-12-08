@@ -26,6 +26,7 @@ global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resOb
 use Biolab\Core\Qms\AuditLogger;
 use Biolab\Core\Qms\FileStorage;
 use Biolab\Core\Qms\HashChain;
+use Biolab\Core\Qms\Notifier;
 use Biolab\Core\Qms\Sealer;
 use Doctrine\DBAL\LockMode;
 use QMS\DOC\Document;
@@ -256,6 +257,7 @@ switch ($query) {
                     $db->flush();
                     AuditLogger::log($db, "qms_revision", $rev->getRevisionId(), "REJECT", array(
                         "stepId" => $step->getSignStepId(), "signRole" => $step->getSignRole(), "signRound" => $round, "note" => $note));
+                    (new Notifier($db))->revisionRejected($step, $note);   // yükleyene ve önceki imzacılara
                     return null;
                 });
             }
@@ -364,6 +366,12 @@ function qmsSignOne($db, int $stepId, int $userId, int $companyId, array $snapsh
                 AuditLogger::log($db, "qms_revision", $rev->getRevisionId(), "EFFECTIVE", array(
                     "documentId" => $doc->getDocumentId(), "revisionNo" => $rev->getRevisionNo(),
                     "nextReviewDate" => $rev->getNextReviewDate()?->format("Y-m-d")));
+            }
+            // Anlık bildirim: sıradaki imzacıya; son imzada yükleyene ve dağıtımdakilere
+            if ($effective) {
+                (new Notifier($db))->revisionEffective($rev);
+            } elseif ($next !== null) {
+                (new Notifier($db))->signPending($next);
             }
             $stored = array();
             return null;

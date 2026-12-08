@@ -140,3 +140,76 @@ body {
 /* Çerçeve içinde açılan ekranlar */
 .hb-frame-page { min-height: 100%; padding: 24px 32px; background: var(--hb-bg); }
 @media (max-width: 575px) { .hb-frame-page { padding: 16px; } }
+
+/* Anlık bildirim: zil + rozet + açılır liste (üst bar, kullanıcı adının solunda) ve sağ alttaki toast'lar */
+.hb-notify { position: relative; margin-left: auto; }
+.hb-notify + .hb-user { margin-left: 14px; }
+.hb-notify-btn {
+    position: relative; width: 38px; height: 38px; padding: 0;
+    border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%;
+    background: transparent; color: #fff; font-size: 16px; cursor: pointer;
+}
+.hb-notify-btn:hover, .hb-notify-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
+.hb-notify-btn:focus { outline: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+.hb-notify-badge {
+    position: absolute; top: -5px; right: -6px; min-width: 19px; height: 19px; padding: 0 5px;
+    border-radius: 10px; background: var(--hb-danger); color: #fff;
+    font-size: 11px; font-weight: 700; line-height: 19px; text-align: center;
+}
+.hb-notify-badge[hidden] { display: none; }
+.hb-notify-panel {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 1050;
+    width: 380px; max-width: calc(100vw - 24px);
+    background: var(--hb-surface); color: var(--hb-text);
+    border: 1px solid var(--hb-border); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.hb-notify-panel[hidden] { display: none; }
+.hb-notify-head, .hb-notify-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 14px; font-size: 14px;
+}
+.hb-notify-head { border-bottom: 1px solid var(--hb-border); }
+.hb-notify-foot[hidden] { display: none; }
+.hb-notify-foot { border-top: 1px solid var(--hb-border); justify-content: flex-end; }
+.hb-notify-link { padding: 0; border: 0; background: none; color: var(--hb-navy); font: inherit; font-size: 13px; cursor: pointer; }
+.hb-notify-link:hover { text-decoration: underline; }
+.hb-notify-link:disabled { color: var(--hb-muted); cursor: default; text-decoration: none; }
+.hb-notify-list { max-height: min(70vh, 480px); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.hb-notify-item {
+    display: flex; gap: 10px; padding: 10px 14px;
+    border-bottom: 1px solid var(--hb-border); cursor: pointer; font-size: 13px; line-height: 1.4;
+}
+.hb-notify-item:last-child { border-bottom: 0; }
+.hb-notify-item:hover, .hb-notify-item:focus { background: var(--hb-bg); outline: none; }
+.hb-notify-item.is-unread { background: rgba(31, 78, 121, .06); }
+.hb-notify-item.is-unread .hb-notify-title { font-weight: 700; }
+.hb-notify-icon { flex: 0 0 18px; margin-top: 2px; color: var(--hb-navy); }
+.hb-notify-item.sev-ACTION .hb-notify-icon { color: var(--bl-warning, #b7791f); }
+.hb-notify-item.sev-WARNING .hb-notify-icon { color: var(--hb-danger); }
+.hb-notify-text { flex: 1; min-width: 0; }
+.hb-notify-title { display: block; overflow-wrap: anywhere; }
+.hb-notify-body { display: block; color: var(--hb-muted); overflow-wrap: anywhere; }
+.hb-notify-at { display: block; margin-top: 2px; color: var(--hb-muted); font-size: 11px; }
+.hb-notify-empty { padding: 22px 14px; color: var(--hb-muted); font-size: 13px; text-align: center; }
+
+.hb-toasts {
+    position: fixed; right: 16px; bottom: 16px; z-index: 1060;
+    display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: calc(100vw - 32px);
+}
+.hb-toast {
+    display: flex; gap: 10px; padding: 12px 14px;
+    background: var(--hb-surface); color: var(--hb-text);
+    border: 1px solid var(--hb-border); border-left: 4px solid var(--hb-navy); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .16); font-size: 13px; line-height: 1.4; cursor: pointer;
+    animation: hb-toast-in .2s ease-out;
+}
+.hb-toast.sev-ACTION { border-left-color: var(--bl-warning, #b7791f); }
+.hb-toast.sev-WARNING { border-left-color: var(--hb-danger); }
+.hb-toast-close { margin-left: auto; padding: 0 2px; border: 0; background: none; color: var(--hb-muted); font-size: 16px; line-height: 1; cursor: pointer; }
+@keyframes hb-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hb-toast { animation: none; } }
+@media (max-width: 575px) {
+    .hb-notify + .hb-user { margin-left: 8px; }
+    .hb-notify-panel { position: fixed; top: 64px; right: 8px; left: 8px; width: auto; }
+}

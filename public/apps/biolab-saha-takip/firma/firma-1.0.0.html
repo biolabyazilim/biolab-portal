@@ -102,6 +102,23 @@
                                     <input type="text" id="ISG_KATIP_NO" name="ISG_KATIP_NO" class="form-control form-control-sm" maxlength="50"/>
                                 </div></div>
                             </div>
+                            <!-- Yeni firma (KATİP'te henüz yok): öneri için SGK no, tehlike sınıfı, çalışan sayısı. KATİP dökümü gelince ondan güncellenir -->
+                            <div class="row">
+                                <div class="col-sm-5"><div class="form-group">
+                                    <label for="SGK_NO" data-tr="SGK_NO" class="col-form-label-sm"></label>
+                                    <input type="text" id="SGK_NO" name="SGK_NO" class="form-control form-control-sm" maxlength="30"/>
+                                </div></div>
+                                <div class="col-sm-4"><div class="form-group">
+                                    <label for="HAZARD" data-tr="HAZARD" class="col-form-label-sm"></label>
+                                    <select id="HAZARD" name="HAZARD" class="form-control form-control-sm">
+                                        <option value=""></option><option value="AZ" data-tr="HZ_AZ"></option><option value="T" data-tr="HZ_T"></option><option value="CT" data-tr="HZ_CT"></option>
+                                    </select>
+                                </div></div>
+                                <div class="col-sm-3"><div class="form-group">
+                                    <label for="STAFF_COUNT" data-tr="STAFF_COUNT" class="col-form-label-sm"></label>
+                                    <input type="number" id="STAFF_COUNT" name="STAFF_COUNT" class="form-control form-control-sm" min="1" max="100000"/>
+                                </div></div>
+                            </div>
                             <div class="row">
                                 <div class="col-sm-8"><div class="form-group">
                                     <label for="ADDRESS" data-tr="ADDRESS" class="col-form-label-sm"></label>

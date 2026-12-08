@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Kalite Paneli</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <style>
+        .qd-wrap{ padding: 14px 16px 32px; max-width: 1600px; }
+        .qd-head{ display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 12px; }
+        .qd-title{ margin: 0; font-size: 20px; font-weight: 700; color: var(--hb-navy); }
+        .qd-lead{ margin: 2px 0 0; font-size: 12.5px; color: var(--hb-muted); }
+        .qd-bar{ display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+        .qd-field{ display: flex; flex-direction: column; gap: 3px; min-width: 180px; }
+        .qd-field label{ margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--hb-muted); }
+        /* Anlık takip göstergesi */
+        .qd-live{ display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--hb-muted); white-space: nowrap; }
+        .qd-live .dot{ width: 8px; height: 8px; border-radius: 50%; background: #17b26a; box-shadow: 0 0 0 0 rgba(23,178,106,.5); animation: qd-pulse 2s infinite; }
+        .qd-live.is-paused .dot{ background: #98a2b3; animation: none; }
+        .qd-live.is-error .dot{ background: #d92d20; animation: none; }
+        .qd-live.is-error{ color: #b42318; }
+        @keyframes qd-pulse{ 0%{ box-shadow: 0 0 0 0 rgba(23,178,106,.5); } 70%{ box-shadow: 0 0 0 7px rgba(23,178,106,0); } 100%{ box-shadow: 0 0 0 0 rgba(23,178,106,0); } }
+        .qd-section{ font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #475467; margin: 14px 0 8px; }
+        .qd-grid{ display: grid; gap: 12px; }
+        .qd-kpis{ grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+        .qd-row2{ grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+        .qd-row3{ grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+        .qd-card{ background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; box-shadow: 0 1px 2px rgba(16,24,40,.04); min-width: 0; }
+        .qd-card-head{ display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px 4px; }
+        .qd-card-head h2{ margin: 0; font-size: 13.5px; font-weight: 700; color: #344054; }
+        .qd-card-head span{ font-size: 11.5px; color: var(--hb-muted); }
+        .qd-card-body{ padding: 6px 12px 12px; }
+        .qd-chart{ position: relative; height: 230px; }
+        .qd-empty{ font-size: 12px; color: var(--hb-muted); padding: 18px 0; text-align: center; }
+        /* KPI kartları; değişen kart kısa süre vurgulanır */
+        .qd-kpi{ padding: 12px 14px; border-left: 4px solid #d0d5dd; transition: background-color .6s; }
+        .qd-kpi.is-clickable{ cursor: pointer; }
+        .qd-kpi.is-clickable:hover{ box-shadow: 0 4px 12px rgba(16,24,40,.08); }
+        .qd-kpi-label{ font-size: 12px; font-weight: 600; color: var(--hb-muted); display: flex; gap: 6px; align-items: center; }
+        .qd-kpi-value{ margin-top: 2px; font-size: 26px; font-weight: 700; color: var(--hb-navy); font-variant-numeric: tabular-nums; line-height: 1.2; }
+        .qd-kpi-delta{ font-size: 12px; font-weight: 600; margin-left: 6px; vertical-align: middle; }
+        .qd-kpi-delta.up{ color: #067647; } .qd-kpi-delta.down{ color: #b42318; }
+        .qd-kpi-note{ font-size: 11.5px; color: var(--hb-muted); min-height: 16px; }
+        .qd-kpi.tone-ok{ border-left-color: #17b26a; } .qd-kpi.tone-warn{ border-left-color: #f79009; } .qd-kpi.tone-bad{ border-left-color: #d92d20; }
+        .qd-kpi.tone-info{ border-left-color: #2e90fa; }
+        .qd-kpi.is-changed{ animation: qd-flash 2.4s ease-out; }
+        @keyframes qd-flash{ 0%{ background: #fff4c2; } 100%{ background: #fff; } }
+        .qd-meter{ height: 5px; margin-top: 6px; border-radius: 999px; background: #eaecf0; overflow: hidden; }
+        .qd-meter > i{ display: block; height: 100%; border-radius: 999px; background: #2e90fa; transition: width .6s; }
+        /* Bana düşenler */
+        .qd-mine-list{ list-style: none; margin: 0; padding: 0; max-height: 236px; overflow: auto; }
+        .qd-mine-list li{ display: flex; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px solid #f2f4f7; font-size: 12.5px; }
+        .qd-mine-list li.is-link{ cursor: pointer; }
+        .qd-mine-list li.is-link:hover{ background: #f5f8ff; }
+        .qd-mine-list li.qd-more{ color: var(--hb-muted); font-size: 11.5px; justify-content: center; }
+        .qd-mine-main{ flex: 1 1 auto; min-width: 0; }
+        .qd-mine-main b{ font-weight: 600; }
+        .qd-mine-main .sub{ display: block; font-size: 11px; color: var(--hb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .qd-count{ display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; text-align: center; background: #eceff3; color: #475467; }
+        .qd-count.is-hot{ background: #fff4d6; color: #8a5a00; }
+        .qd-badge{ display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; background: #eceff3; color: #475467; }
+        .qd-badge-warn{ background: #fff4d6; color: #8a5a00; } .qd-badge-bad{ background: #fee4e2; color: #b42318; } .qd-badge-ok{ background: #dcfae6; color: #067647; }
+        /* Tablolar */
+        .qd-table-wrap{ max-height: 300px; overflow: auto; }
+        .qd-table{ width: 100%; font-size: 12px; }
+        .qd-table th{ position: sticky; top: 0; background: #fff; font-size: 10.5px; color: #667085; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1px solid #e4e7ec; padding: 5px 6px; }
+        .qd-table td{ padding: 5px 6px; border-bottom: 1px solid #f2f4f7; vertical-align: top; }
+        .qd-table tr.is-link{ cursor: pointer; } .qd-table tr.is-link:hover td{ background: #f5f8ff; }
+        .qd-table .num{ text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .qd-doc b{ font-weight: 600; } .qd-doc .sub{ display: block; font-size: 11px; color: var(--hb-muted); }
+        .qd-act-time{ white-space: nowrap; color: var(--hb-muted); }
+        .qd-info{ font-size: 11.5px; color: #667085; margin-top: 10px; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid qd-wrap">
+
+        <div class="qd-head">
+            <div>
+                <h1 class="qd-title"><i class="fas fa-tachometer-alt mr-1"></i> <span data-tr="HEAD_TITLE">Kalite Paneli</span></h1>
+                <p class="qd-lead" data-tr="HEAD_LEAD"></p>
+            </div>
+            <div class="qd-bar">
+                <!-- Süzgeçler yalnızca şirket geneli paneli görenlerde -->
+                <div class="qd-field" id="filterBox" hidden>
+                    <label for="DEPARTMENT_ID" data-tr="FILTER_DEPARTMENT">Departman</label>
+                    <select id="DEPARTMENT_ID" class="form-control form-control-sm base"></select>
+                </div>
+                <div class="qd-field" id="filterBoxLoc" hidden>
+                    <label for="LOCATION_ID" data-tr="FILTER_LOCATION">Lokasyon</label>
+                    <select id="LOCATION_ID" class="form-control form-control-sm"></select>
+                </div>
+                <div class="d-flex align-items-center" style="gap:10px">
+                    <span class="qd-live" id="liveState"><span class="dot"></span><span class="js-live-text"></span></span>
+                    <button type="button" class="btn btn-sm btn-default" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH">Yenile</span></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bana düşenler (her rol) -->
+        <div class="qd-section"><i class="fas fa-user-check mr-1"></i> <span data-tr="MINE_TITLE">Bana düşenler</span></div>
+        <div class="qd-grid qd-row3">
+            <section class="qd-card">
+                <div class="qd-card-head"><h2 data-tr="MINE_SIGN">İmzamı bekleyenler</h2><span class="qd-count" id="mineSignCount">0</span></div>
+                <div class="qd-card-body"><ul class="qd-mine-list" id="mineSign"></ul></div>
+            </section>
+            <section class="qd-card">
+                <div class="qd-card-head"><h2 data-tr="MINE_ACK">Okuma onayımı bekleyenler</h2><span class="qd-count" id="mineAckCount">0</span></div>
+                <div class="qd-card-body"><ul class="qd-mine-list" id="mineAck"></ul></div>
+            </section>
+            <section class="qd-card">
+                <div class="qd-card-head"><h2 data-tr="MINE_RECORDS">Son doldurduğum formlar</h2><span class="qd-count" id="mineRecCount">0</span></div>
+                <div class="qd-card-body"><ul class="qd-mine-list" id="mineRec"></ul></div>
+            </section>
+        </div>
+        <div class="qd-info" id="mineOnlyInfo" data-tr="MINE_ONLY_INFO" hidden></div>
+
+        <!-- Şirket geneli (kalite, denetçi, sistem yöneticisi); sunucu diğer rollere veri vermez -->
+        <div id="companyPanel" hidden>
+            <div class="qd-section"><i class="fas fa-chart-bar mr-1"></i> <span data-tr="HEAD_TITLE">Kalite Paneli</span></div>
+            <div class="qd-grid qd-kpis" id="kpis"></div>
+
+            <div class="qd-grid qd-row3 mt-3">
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="CH_BY_TYPE">Yürürlükteki dokümanlar · tipe göre</h2></div>
+                    <div class="qd-card-body"><div class="qd-chart"><canvas id="chByType" role="img"></canvas></div></div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="CH_REVIEW_STATE">Gözden geçirme durumu</h2></div>
+                    <div class="qd-card-body"><div class="qd-chart"><canvas id="chReview" role="img"></canvas></div></div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="CH_RECORD_MONTHS">Aylara göre form kaydı</h2><span class="js-months-sub"></span></div>
+                    <div class="qd-card-body"><div class="qd-chart"><canvas id="chRecords" role="img"></canvas></div></div>
+                </section>
+            </div>
+            <div class="qd-grid qd-row2 mt-3">
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="CH_ACK_DEPT">Departman bazında okuma onayı</h2><span data-tr="CH_ACK_DEPT_SUB">imzacılar hariç</span></div>
+                    <div class="qd-card-body"><div class="qd-chart"><canvas id="chAckDept" role="img"></canvas></div></div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="CH_SIGN_USER">İmza bekleyenler kimde</h2></div>
+                    <div class="qd-card-body"><div class="qd-chart"><canvas id="chSignUser" role="img"></canvas></div></div>
+                </section>
+            </div>
+
+            <div class="qd-grid qd-row2 mt-3">
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="TB_SIGNING">İmzada bekleyenler</h2><span class="qd-count" id="tbSigningCount">0</span></div>
+                    <div class="qd-card-body qd-table-wrap">
+                        <table class="qd-table">
+                            <thead><tr><th data-tr="COL_DOC">Doküman</th><th data-tr="COL_STEP">Adım</th><th data-tr="COL_PERSON">Kişi</th><th class="num" data-tr="COL_WAIT">Bekleme</th></tr></thead>
+                            <tbody id="tbSigning"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="TB_REVIEW">Gözden geçirmesi gelen</h2><span class="qd-count" id="tbReviewCount">0</span></div>
+                    <div class="qd-card-body qd-table-wrap">
+                        <table class="qd-table">
+                            <thead><tr><th data-tr="COL_DOC">Doküman</th><th data-tr="COL_DEPARTMENT">Departman</th><th data-tr="COL_REVIEW_DATE">Gözden geçirme</th><th class="num" data-tr="COL_STATUS">Durum</th></tr></thead>
+                            <tbody id="tbReview"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="TB_ACK_MISSING">Okuma onayı eksik olanlar</h2><span class="qd-count" id="tbAckCount">0</span></div>
+                    <div class="qd-card-body qd-table-wrap">
+                        <table class="qd-table">
+                            <thead><tr><th data-tr="COL_DOC">Doküman</th><th class="num" data-tr="COL_ACKED">Onaylayan</th><th class="num" data-tr="COL_MISSING">Eksik</th></tr></thead>
+                            <tbody id="tbAck"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="TB_ACK_OVERDUE">Okuma onayı gecikenler</h2>
+                        <span><button type="button" class="btn btn-xs btn-default" id="btnAckExcel"><i class="fas fa-file-excel"></i> <span data-tr="BTN_ACK_EXCEL">Okuma onayı (Excel)</span></button>
+                        <span class="qd-count" id="tbAckOverdueCount">0</span></span></div>
+                    <div class="qd-card-body qd-table-wrap">
+                        <table class="qd-table">
+                            <thead><tr><th data-tr="COL_PERSON">Kişi</th><th data-tr="COL_DEPARTMENT">Departman</th><th class="num" data-tr="COL_PENDING_OVERDUE">Geciken / bekleyen</th><th class="num" data-tr="COL_MAX_DAYS">En çok</th></tr></thead>
+                            <tbody id="tbAckOverdue"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="qd-card">
+                    <div class="qd-card-head"><h2 data-tr="TB_ACTIVITY">Son hareketler</h2></div>
+                    <div class="qd-card-body qd-table-wrap">
+                        <table class="qd-table">
+                            <thead><tr><th data-tr="COL_TIME">Zaman</th><th data-tr="COL_ACTIVITY">İşlem</th></tr></thead>
+                            <tbody id="tbActivity"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+            <div class="qd-info" data-tr="FILTER_INFO"></div>
+        </div>
+        <div class="qd-info" data-tr="LIVE_INFO"></div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/chart.js-3.1.1/chart.min.js"></script>
+<script src="js/qmsDashboard-1.0.0.js?v=1.0.2"></script>
+</body>
+</html>

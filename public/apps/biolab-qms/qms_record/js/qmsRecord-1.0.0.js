@@ -8,6 +8,13 @@
  * - İşaretler sayfaya göre 0–1 koordinatla tutulur (ekran boyutu değişse de yeri kaymaz).
  * - Kaydet: işaretli her sayfanın katmanı yüksek çözünürlükte şeffaf PNG olarak çizilir ve işaretlerin kendisiyle birlikte
  *   form alanı olarak gönderilir (PAGES[n], MARKS[i]); sunucu onaylı PDF'in kopyasına basıp kayıt olarak saklar.
+ * - Form açılınca başlığın altında formun bağlı olduğu doküman zinciri (Form → TL → PR → KEK) ve referansları
+ *   katlanabilir panelde görünür (getLineage); dokümana tıklamak yürürlükteki PDF'ini açar.
+ * - Doldurma yolu: "Ekranda doldur" (yukarıdaki araçlar) ya da "Taranmış formu yükle": kağıtta doldurulmuş formun taraması
+ *   (PDF ya da JPG/PNG; sunucuda PDF'e çevrilir) isteğe bağlı dönemle (ay ya da tarih aralığı) kayıt olur (setUpload).
+ *   Listedeki yükleme simgesi formu doğrudan bu yolla açar.
+ * - Kayıt listesinde ve kayıt penceresinde kaydın doldurma yolu, dönemi ve kayıt anında bağlı olduğu dokümanlar
+ *   ("Kayıt anında bağlı: TL14 Rev02 → PR03 Rev01") görünür; bağlam kayıtla birlikte saklanır, sonradan değişmez.
  * Sunucu tarafı: php/qmsRecord-1.0.0.php
  */
 // Proxy klasörüne (public/lib/php/proxy) göre ekran PHP'sinin yolu. proxyPath lib.js'te site kökünden tanımlı.
@@ -38,7 +45,11 @@ $.DLNFrame = {
         drawing:null,      // çizilmekte olan kalem işareti
         textInput:null,    // açık yazı kutusu
         renderToken:0,
-        searchTimer:null
+        searchTimer:null,
+        lineageToken:0,    // geç gelen getLineage yanıtı başka forma yazılmasın
+        lineageCollapsed:false,
+        mode:'screen',     // doldurma yolu: 'screen' (ekranda) | 'upload' (taranmış form)
+        records:{}         // kayıt no → getRecords satırı (pencere bilgisi için)
     },
     opt:{
         color:'#0b1f4d',   // basılı siyahtan ayırt edilsin diye koyu mavi
@@ -50,6 +61,8 @@ $.DLNFrame = {
         exportScale:2.5,   // kayıt PNG'si: PDF noktası başına piksel (A4 ≈ 1490 × 2100)
         maxViewerWidth:1100,
         recentCount:5,     // listenin üstünde gösterilen son doldurulan form sayısı
+        maxUploadMb:20,    // yüklenen tarama (sunucuda QMS_RECORD_MAX_UPLOAD)
+        uploadExt:/\.(pdf|jpe?g|png)$/i,
         workerSrc:'../../../lib/plugins/pdfjs-2.6.347/pdf.worker.js'
     },
 
@@ -73,6 +86,7 @@ $.DLNFrame = {
 
             $.DLN.LangManager.setLanguageTemplate($(document));
             $.DLN.plugin.init();
+            $t.initUpload();
             $t.loadForms();
             $t.loadRecords();
         });
@@ -91,7 +105,9 @@ $.DLNFrame = {
             const f = $d.forms[$(this).data('i')];
             const act = $(e.target).closest('[data-act]').data('act');
             if (act === 'view') {
-                $t.showPdf(fileApi + '?revision=' + f.revisionId + '&kind=current', $t.code(f) + ' ' + f.docTitle);
+                // İmzadaki form da görüntülenir (doldurulamaz); başlıkta yürürlükte olmadığı yazar
+                $t.showPdf(fileApi + '?revision=' + (f.revisionId || f.pendingRevisionId) + '&kind=current',
+                    $t.code(f) + ' ' + f.docTitle + (f.revisionId ? '' : ' (' + $d.lang['PENDING_SIGNING'] + ')'));
                 return;
             }
             if (act === 'source') { return; }   // bağlantı kendi indirir
@@ -99,15 +115,37 @@ $.DLNFrame = {
                 $t.warn($d.lang['ERR_PENDING']);
                 return;
             }
-            if ($d.form && $d.form.revisionId === f.revisionId) { return; }
-            $t.confirmLeave(function () { $t.openForm(f); });
+            // Yükleme simgesi formu "Taranmış formu yükle" yoluyla açar; satırın kendisi ve + ekranda doldurmaya
+            const mode = act === 'upload' ? 'upload' : 'screen';
+            if ($d.form && $d.form.revisionId === f.revisionId) {
+                if (act === 'upload' || act === 'fill') { $t.setMode(mode); }
+                return;
+            }
+            $t.confirmLeave(function () { $t.openForm(f, mode); });
         });
         $('#recordRows').on('click', 'li[data-record]', function (e) {
             if ($(e.target).closest('[data-act="download"]').length) { return; }
             const $li = $(this);
-            $t.showPdf(fileApi + '?record=' + $li.data('record'), $li.data('title'));
+            $t.showPdf(fileApi + '?record=' + $li.data('record'), $li.data('title'), $t.recordInfo($d.records[$li.data('record')]));
         });
         $('#modalShowPDF').on('hidden.bs.modal', function () { $('#PDFViewerFrame').attr('src', 'about:blank'); });
+        $('#fillModes').on('click', '.btn', function () { $t.setMode($(this).data('mode')); });
+        $('#PERIOD_TYPE').on('change', function () {
+            const type = $(this).val();
+            $('.qm-period').each(function () { $(this).prop('hidden', $(this).data('period') !== type); });
+        });
+        $('#RECORD_FILE').on('change', function () {
+            const file = this.files && this.files[0];
+            $('#uploadFileInfo').text(file ? file.name + ' · ' + $t.fileSize(file.size) : '');
+        });
+        // Bağlı dokümanlar paneli: başlık katlar / açar (tercih oturum boyunca korunur); doküman yürürlükteki PDF'ini açar
+        $('#lineageToggle').click(function () {
+            $d.lineageCollapsed = !$d.lineageCollapsed;
+            $('#lineagePanel').toggleClass('is-collapsed', $d.lineageCollapsed);
+        });
+        $('#lineageBody').on('click', 'a[data-rev]', function () {
+            $t.showPdf(fileApi + '?revision=' + $(this).data('rev') + '&kind=current', $(this).text());
+        });
         $('#tools').on('click', '.btn', function () { $t.setTool($(this).data('tool')); });
         $('#btnUndo').click(function () {
             $t.commitText();
@@ -145,26 +183,38 @@ $.DLNFrame = {
             $body.append($('<li class="list-group-item qm-empty">').text(L['FORMS_EMPTY']));
         }
         // Satır: renk şeridi (yürürlükte yeşil, imzada sarı) · dosya ikonu · kod/rev, başlık, özgün dosya adı ve yürürlük · düğmeler.
-        // Yürürlüğe girmemiş form soluk ve durumuyla görünür ("İmzada · Hazırlayan bekliyor"); doldurulamaz, görüntülenemez.
+        // Yürürlüğe girmemiş form soluk ve durumuyla görünür ("İmzada · Kontrol eden bekliyor: Ad Soyad"); imzadaysa PDF'i
+        // görüntülenir ama doldurulamaz, son imzayla yürürlüğe girince doldurulur. Yürürlükteki formun yeni revizyonu imzadaysa
+        // ikinci rozet onu bildirir.
+        const waiting = function (role, user) {
+            return role ? L['WAITING_FOR'].replace('%s', L['ROLE_' + role] + (user ? ': ' + user : '')) : '';
+        };
         const row = function (f) {
             const i = $d.forms.indexOf(f);
             const pending = !f.revisionId;
             let badge = L['RECORD_COUNT'].replace('%d', f.recordCount);
             if (pending) {
-                badge = L['PENDING_' + f.pendingStatus] || f.pendingStatus;
-                if (f.waitingRole) {
-                    badge += ' · ' + L['WAITING_FOR'].replace('%s', L['ROLE_' + f.waitingRole]);
-                }
+                badge = [L['PENDING_' + f.pendingStatus] || f.pendingStatus, waiting(f.waitingRole, f.waitingUser)]
+                    .filter(Boolean).join(' · ');
             }
+            const next = f.nextRevisionNo !== null && f.nextRevisionNo !== undefined
+                ? [L['NEXT_REVISION'].replace('%s', $t.pad(f.nextRevisionNo)), waiting(f.nextWaitingRole, f.nextWaitingUser)]
+                    .filter(Boolean).join(' · ')
+                : null;
             const sub = [f.sourceFileName || null,
-                         f.effectiveDate ? L['EFFECTIVE'] + ': ' + f.effectiveDate : null].filter(Boolean).join(' · ');
+                         f.effectiveDate ? L['EFFECTIVE'] + ': ' + f.effectiveDate : null,
+                         pending && f.pendingStatus === 'SIGNING' ? L['PENDING_NOTE'] : null].filter(Boolean).join(' · ');
             const $actions = $('<div class="qm-actions">');
+            if (pending && f.pendingStatus === 'SIGNING' && f.pendingRevisionId) {
+                $actions.append($t.iconButton('view', 'fa-search', 'btn-outline-cyan', L['BTN_VIEW']));
+            }
             if (!pending) {
                 $actions.append($t.iconButton('view', 'fa-search', 'btn-outline-cyan', L['BTN_VIEW']));
                 if (f.sourceFileName) {
                     $actions.append($t.iconButton('source', $t.fileIcon(f.sourceFileName) === 'fa-file-excel' ? 'fa-file-excel' : 'fa-file-word',
                         'btn-outline-warning', L['BTN_SOURCE'], fileApi + '?revision=' + f.revisionId + '&kind=source'));
                 }
+                $actions.append($t.iconButton('upload', 'fa-file-upload', 'btn-outline-secondary', L['BTN_UPLOAD']));
                 $actions.append($t.iconButton('fill', 'fa-plus', 'btn-outline-primary', L['BTN_FILL']));
             }
             return $('<li class="list-group-item qm-row">').attr({ 'data-doc': f.documentId, 'data-i': i }).toggleClass('is-pending', pending)
@@ -176,7 +226,8 @@ $.DLNFrame = {
                         $('<div class="widget-content-left flex-fill qm-row-main">').append(
                             $('<div class="widget-heading">').append(
                                 document.createTextNode(($t.code(f) ? $t.code(f) + ' · ' : '') + L['REVISION'] + ' ' + $t.pad(f.revisionNo) + ' '),
-                                $('<span class="qm-badge">').toggleClass('qm-badge-wait', pending).text(badge)),
+                                $('<span class="qm-badge">').toggleClass('qm-badge-wait', pending).text(badge),
+                                next ? $('<span class="qm-badge qm-badge-wait ml-1">').text(next) : null),
                             $('<div class="widget-title">').text(f.docTitle).attr('title', f.docTitle),
                             sub ? $('<div class="widget-subheading">').text(sub).attr('title', sub) : null),
                         $actions)));
@@ -218,6 +269,8 @@ $.DLNFrame = {
         $('#recordFilter').prop('hidden', !doc).children('span:first').text(doc ? ($t.code(doc) || doc.docTitle) : '');
         $t.request('getRecords', { DOCUMENT_ID: doc ? doc.documentId : '' }, function (result) {
             const rows = result['records'] || [];
+            $d.records = {};
+            rows.forEach(function (r) { $d.records[r.recordId] = r; });
             const $body = $('#recordRows').empty();
             $('#recordCount').text(rows.length ? '(' + rows.length + ')' : '');
             if (!rows.length) {
@@ -228,16 +281,24 @@ $.DLNFrame = {
                 const form = $t.code(r) || r.docTitle;
                 const filledAt = moment(r.filledAt, 'YYYY-MM-DD HH:mm:ss').format('DD.MM.YYYY HH:mm');   // sunucu ham tarih döndürür
                 const title = form + ' · ' + filledAt + ' · ' + r.filledBy;
+                const uploaded = r.fillMethod === 'UPLOAD';
+                const period = $t.periodText(r);
+                const context = $t.contextText(r.context);
+                // Yüklenen tarama ayrı simge ve rozetle; dönem alt satırda; kayıt anındaki bağlam en altta
                 $body.append($('<li class="list-group-item qm-row">').attr({ 'data-record': r.recordId, 'data-title': title }).append(
                     $('<div class="list-indicator bg-info">'),
                     $('<div class="widget-content d-flex">').append(
                         $('<div class="widget-content-wrapper flex-fill d-flex flex-row">').append(
-                            $('<div class="qm-icon">').append($('<i class="fas fa-file-signature">')),
+                            $('<div class="qm-icon">').append($('<i class="fas">').addClass(uploaded ? 'fa-file-upload' : 'fa-file-signature')),
                             $('<div class="widget-content-left flex-fill qm-row-main">').append(
-                                $('<div class="widget-heading">').text((doc ? '' : form + ' · ') + filledAt),
+                                $('<div class="widget-heading">').append(document.createTextNode((doc ? '' : form + ' · ') + filledAt + ' '),
+                                    uploaded ? $('<span class="qm-badge qm-badge-upload">').text(L['FILL_UPLOAD']) : null),
                                 $('<div class="widget-title">').text(r.filledBy + (r.recordTitle ? ' · ' + r.recordTitle : '')),
-                                $('<div class="widget-subheading">').text((doc ? '' : r.docTitle + ' · ') + L['REVISION'] + ' ' + $t.pad(r.revisionNo))
-                                    .attr('title', r.docTitle)),
+                                $('<div class="widget-subheading">').text((doc ? '' : r.docTitle + ' · ') + L['REVISION'] + ' ' + $t.pad(r.revisionNo)
+                                    + (period ? ' · ' + L['PERIOD_LABEL'].replace('%s', period) : ''))
+                                    .attr('title', r.docTitle),
+                                context ? $('<div class="qm-context">').attr('title', context)
+                                    .append($('<i class="fas fa-sitemap">'), document.createTextNode(context)) : null),
                             $('<div class="qm-actions">').append(
                                 $t.iconButton('view', 'fa-search', 'btn-outline-cyan', L['BTN_VIEW']),
                                 $t.iconButton('download', 'fa-download', 'btn-outline-warning', L['BTN_DOWNLOAD'], fileApi + '?record=' + r.recordId))))));
@@ -245,7 +306,8 @@ $.DLNFrame = {
         });
     },
 
-    openForm: function (f) {
+    // mode: 'screen' (varsayılan) ya da 'upload' (taranmış formu yükle)
+    openForm: function (f, mode) {
         const $t = $.DLNFrame;
         const $d = $t.data;
         const L = $d.lang;
@@ -253,6 +315,7 @@ $.DLNFrame = {
         $d.marks = [];
         $d.textInput = null;
         $('#RECORD_TITLE').val('');
+        $t.resetUpload();
         $d.recordDoc = f;
         // Açılan her zaman boş şablondur; kaydedince yeni kayıt oluşur (önceki kayıtlar değişmez)
         $('#formHead').empty().append($('<span class="qm-badge qm-badge-new">').text(L['NEW_RECORD']), document.createTextNode(' '),
@@ -261,9 +324,119 @@ $.DLNFrame = {
         $('#formEmpty').prop('hidden', true);
         $('#formArea, #saveBar').prop('hidden', false);
         $t.setTool('pan');
+        $t.setMode(mode || 'screen');
         $t.renderForms();
         $t.loadRecords();
         $t.loadPdf();
+        $t.loadLineage(f);
+    },
+
+    /* ---------------- Bağlı dokümanlar ---------------- */
+
+    // Formun ilişki zinciri. Bloklamadan gelir; alınamazsa panelde kısa bir not kalır (form doldurmayı engellemez).
+    loadLineage: function (f) {
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+        const token = ++$d.lineageToken;
+        $d.ackPending = [];
+        $('#lineagePanel').prop('hidden', false).toggleClass('is-collapsed', $d.lineageCollapsed);
+        $('#lineageSummary').text('');
+        $('#lineageBody').empty().append($('<div class="text-muted">').text($d.lang['LINEAGE_LOADING']));
+        $.ajax({
+            url: proxyPath + modulePath + 'getLineage',
+            type: 'POST',
+            dataType: 'json',
+            data: { DOCUMENT_ID: f.documentId },
+            success: function (result) {
+                if (token !== $d.lineageToken) { return; }
+                if (result && result['resCode'] === 0 && result['resObject']) {
+                    $t.renderLineage(result['resObject']);
+                } else {
+                    $t.lineageMessage(result && result['resMsg'] ? result['resMsg'] : $d.lang['LINEAGE_ERROR']);
+                }
+            },
+            error: function () {
+                if (token === $d.lineageToken) { $t.lineageMessage($d.lang['LINEAGE_ERROR']); }
+            }
+        });
+    },
+
+    lineageMessage: function (text) {
+        $('#lineageSummary').text('');
+        $('#lineageBody').empty().append($('<div class="text-muted">').text(text));
+    },
+
+    // lin: {document, chain[], otherParents[], children[], references[], referencedBy[], truncated}
+    renderLineage: function (lin) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const $body = $('#lineageBody').empty();
+        const chain = lin.chain || [];
+        const others = lin.otherParents || [];
+        const refs = lin.references || [];
+        const refBy = lin.referencedBy || [];
+
+        // Katlanmış başlıkta da zincir okunur: "TL14 → PR03 → KEK01"
+        $('#lineageSummary').text(chain.length ? '· ' + chain.map(function (x) { return x.docCode || x.docTitle; }).join(' → ') : '');
+
+        // Önce okunup onaylanması gerekenler: panel açılır, uyarı en üstte; kaydet bunlar onaylanana kadar durur
+        $t.data.ackPending = lin.ackPending || [];
+        if ($t.data.ackPending.length) {
+            $t.data.lineageCollapsed = false;
+            $('#lineagePanel').removeClass('is-collapsed');
+            const $ul = $('<ul class="mb-1">');
+            $t.data.ackPending.forEach(function (x) {
+                $ul.append($('<li>').append($('<a href="javascript:">').attr('data-rev', x.revisionId).text(x.label + ' — ' + x.docTitle)));
+            });
+            $body.append($('<div class="alert alert-warning py-2 mb-2">').append(
+                $('<strong>').text(L['ACK_GATE_TITLE']), $ul, $('<div class="small">').text(L['ACK_GATE_HINT'])));
+        }
+
+        if (!chain.length && !others.length && !refs.length) {
+            $body.append($('<div class="text-muted">').text(L['LINEAGE_EMPTY']));
+            return;
+        }
+        const $chain = $('<ul>').append($t.lineageItem(lin.document, 0));
+        chain.forEach(function (x, i) { $chain.append($t.lineageItem(x, i + 1)); });
+        if (lin.truncated) {
+            $chain.append($('<li class="text-danger">').text(L['LINEAGE_TRUNCATED']));
+        }
+        $body.append($('<h6>').text(L['LINEAGE_CHAIN']), $chain);
+        const list = function (title, items) {
+            if (!items.length) { return; }
+            const $ul = $('<ul>');
+            items.forEach(function (x) { $ul.append($t.lineageItem(x, -1)); });
+            $body.append($('<h6>').text(title), $ul);
+        };
+        list(L['LINEAGE_OTHER_PARENTS'], others);
+        list(L['LINEAGE_REFERENCES'], refs);
+        list(L['LINEAGE_REFERENCED_BY'], refBy);
+    },
+
+    // depth: 0 form, 1.. zincir halkası (girintili), -1 düz liste öğesi
+    lineageItem: function (x, depth) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const title = (x.docCode ? $t.code(x) + ' — ' : '') + x.docTitle + (!x.docCode && x.variantName ? ' · ' + x.variantName : '');
+        const $li = $('<li>').toggleClass('is-self', depth === 0).css('margin-left', (Math.max(0, depth) * 16) + 'px');
+        $li.append($('<span class="qm-up">').append($('<i class="fas">').addClass(depth > 0 ? 'fa-level-up-alt' : (depth === 0 ? 'fa-file-signature' : 'fa-link'))));
+        // Form satırı açık formun kendisidir; diğerleri yürürlükteyse PDF'i pencerede açılır
+        if (depth !== 0 && x.revisionId) {
+            $li.append($('<a href="javascript:">').attr('data-rev', x.revisionId).text(title));
+        } else {
+            $li.append(document.createTextNode(title));
+        }
+        $li.append(document.createTextNode(' '), $('<span class="qm-badge">').text(x.docTypeName));
+        $li.append(document.createTextNode(' '), x.revisionId
+            ? $('<span class="qm-badge">').text(L['REVISION'] + ' ' + $t.pad(x.revisionNo))
+            : $('<span class="qm-badge qm-badge-wait">').text(L['LINEAGE_NO_REVISION']));
+        if (x.docStatus === 'CANCELLED') {
+            $li.append(document.createTextNode(' '), $('<span class="qm-badge qm-badge-wait">').text(L['LINEAGE_CANCELLED']));
+        }
+        if (x.note) {
+            $li.append($('<span class="qm-note">').text(' · ' + x.note));
+        }
+        return $li;
     },
 
     // Onaylı PDF (onay sayfası eklenmemiş hali) sayfa sayfa çizilir; her sayfanın üstüne işaret katmanı konur
@@ -492,6 +665,15 @@ $.DLNFrame = {
     clickSave: function () {
         const $t = $.DLNFrame;
         const $d = $t.data;
+        // Bağlı talimat/prosedür okunup onaylanmadan form doldurulmaz (sunucu da reddeder)
+        if (($d.ackPending || []).length) {
+            $t.warn($d.lang['ERR_ACK_PENDING'].replace('%s', $d.ackPending.map(function (x) { return x.label; }).join(', ')));
+            return;
+        }
+        if ($d.mode === 'upload') {
+            $t.clickUpload();
+            return;
+        }
         $t.commitText();
         if (!$d.marks.length) {
             $t.warn($d.lang['ERR_EMPTY']);
@@ -523,12 +705,168 @@ $.DLNFrame = {
         });
     },
 
+    /* ---------------- Taranmış form yükleme ---------------- */
+
+    // Ay seçici dil dosyasındaki ay adlarıyla dolar; yıl varsayılanı içinde bulunulan yıl
+    initUpload: function () {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const $month = $('#PERIOD_MONTH').empty();
+        String(L['MONTH_NAMES'] || '').split(',').forEach(function (name, i) {
+            $month.append($('<option>').val(i + 1).text($.trim(name)));
+        });
+        $('#uploadHint').text(L['UPLOAD_HINT'].replace('%d', $t.opt.maxUploadMb));
+        $t.resetUpload();
+    },
+
+    resetUpload: function () {
+        const now = new Date();
+        $('#RECORD_FILE').val('');
+        $('#uploadFileInfo').text('');
+        $('#PERIOD_TYPE').val('').trigger('change');
+        $('#PERIOD_MONTH').val(String(now.getMonth() + 1)).trigger('change.select2');
+        $('#PERIOD_YEAR').val(now.getFullYear());
+        $('#PERIOD_START, #PERIOD_END').val('');
+    },
+
+    // Ekranda doldurma araçları ile yükleme alanı yer değiştirir; ekrandaki işaretler korunur
+    setMode: function (mode) {
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+        $t.commitText();
+        $d.mode = mode === 'upload' ? 'upload' : 'screen';
+        $('#fillModes .btn').removeClass('active').filter('[data-mode="' + $d.mode + '"]').addClass('active');
+        $('#screenArea').prop('hidden', $d.mode !== 'screen');
+        $('#uploadArea').prop('hidden', $d.mode !== 'upload');
+    },
+
+    // Seçilen dönem → [başlangıç, bitiş] (yyyy-aa-gg); dönem yoksa ['', ''], geçersizse null.
+    // Ay: ayın ilk ve son günü ("Kasım 2026" → 2026-11-01 … 2026-11-30); aralıkta tek tarih girilirse tek gün sayılır
+    periodValue: function () {
+        const type = $('#PERIOD_TYPE').val();
+        if (type === 'month') {
+            const y = parseInt($('#PERIOD_YEAR').val(), 10);
+            const m = parseInt($('#PERIOD_MONTH').val(), 10);
+            if (!(y >= 2000 && y <= 2100) || !(m >= 1 && m <= 12)) { return null; }
+            const start = moment({ year: y, month: m - 1, day: 1 });
+            return [start.format('YYYY-MM-DD'), start.clone().endOf('month').format('YYYY-MM-DD')];
+        }
+        if (type === 'range') {
+            const a = $('#PERIOD_START').val();
+            const b = $('#PERIOD_END').val();
+            if ((!a && !b) || (a && b && a > b)) { return null; }
+            return [a || b, b || a];
+        }
+        return ['', ''];
+    },
+
+    clickUpload: function () {
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+        const L = $d.lang;
+        const file = $('#RECORD_FILE')[0].files[0];
+        if (!file) {
+            $t.warn(L['ERR_UPLOAD_EMPTY']);
+            return;
+        }
+        if (!$t.opt.uploadExt.test(file.name)) {
+            $t.warn(L['ERR_UPLOAD_TYPE']);
+            return;
+        }
+        if (file.size > $t.opt.maxUploadMb * 1048576) {
+            $t.warn(L['ERR_UPLOAD_SIZE'].replace('%d', $t.opt.maxUploadMb));
+            return;
+        }
+        const period = $t.periodValue();
+        if (!period) {
+            $t.warn(L['ERR_PERIOD']);
+            return;
+        }
+        $t.confirm(L['UPLOAD_CONFIRM'], function () {
+            const fd = new FormData();
+            fd.append('REVISION_ID', $d.form.revisionId);
+            fd.append('RECORD_TITLE', $('#RECORD_TITLE').val());
+            fd.append('PERIOD_START', period[0]);
+            fd.append('PERIOD_END', period[1]);
+            fd.append('RECORD_FILE', file, file.name);
+            $.ajax({
+                url: proxyPath + modulePath + 'setUpload',
+                type: 'POST',
+                dataType: 'json',
+                data: fd,
+                processData: false,
+                contentType: false,
+                beforeSend: function () { $('.frame-block').blk(); },
+                success: function (result) {
+                    if (result != null && result['resCode'] === 0) {
+                        $.fn.ntyi({ type: 'success', layout: 'topRight', text: result['resMsg'] });
+                        $('#RECORD_TITLE').val('');
+                        $t.resetUpload();
+                        $t.loadRecords();
+                        $t.loadForms();
+                    } else {
+                        $t.showError(result ? result['resMsg'] : '');
+                    }
+                },
+                complete: function () { $('.frame-block').ublk(); },
+                error: function (xhr) {
+                    $('.frame-block').ublk();
+                    $t.showError(xhr);
+                }
+            });
+        });
+    },
+
+    /* ---------------- Kayıt bilgisi ---------------- */
+
+    // Bağlam öğesi: "TL14 Rev02" (o an yürürlükte revizyonu yoksa "TL14 (Yürürlükte değil)")
+    contextItem: function (x) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const name = $t.code(x) || x.docTitle;
+        return x.revisionId ? name + ' ' + L['REVISION'] + $t.pad(x.revisionNo) : name + ' (' + L['LINEAGE_NO_REVISION'] + ')';
+    },
+
+    // "Kayıt anında bağlı: TL14 Rev02 → PR03 Rev01"; bağlamı olmayan (eski) kayıtta boş
+    contextText: function (ctx) {
+        const $t = $.DLNFrame;
+        const chain = ctx && ctx.chain ? ctx.chain : [];
+        return chain.length ? $t.data.lang['CONTEXT_AT'].replace('%s', chain.map($t.contextItem).join(' → ')) : '';
+    },
+
+    // Dönem: "01.11.2026 – 30.11.2026" ya da tek gün
+    periodText: function (r) {
+        if (!r.periodStart) { return ''; }
+        return !r.periodEnd || r.periodStart === r.periodEnd ? r.periodStart : r.periodStart + ' – ' + r.periodEnd;
+    },
+
+    // Kayıt penceresinin başlık altı: doldurma yolu · dönem · bağlam (zincir ve referanslar)
+    recordInfo: function (r) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        if (!r) { return ''; }
+        const ctx = r.context;
+        const refs = ctx && ctx.references ? ctx.references : [];
+        const period = $t.periodText(r);
+        return [L[r.fillMethod === 'UPLOAD' ? 'FILL_UPLOAD_LONG' : 'FILL_SCREEN_LONG'],
+                period ? L['PERIOD_LABEL'].replace('%s', period) : null,
+                ctx ? ($t.contextText(ctx) || L['CONTEXT_NONE']) : null,
+                refs.length ? L['CONTEXT_REFS'].replace('%s', refs.map($t.contextItem).join(', ')) : null]
+            .filter(Boolean).join(' · ');
+    },
+
+    fileSize: function (bytes) {
+        return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    },
+
     /* ---------------- Ortak ---------------- */
 
+    // Kaydedilmemiş işaret ya da seçilmiş (yüklenmemiş) tarama varsa sorulur
     confirmLeave: function (go) {
         const $t = $.DLNFrame;
         $t.commitText();
-        if ($t.data.marks.length) {
+        const file = $('#RECORD_FILE')[0];
+        if ($t.data.marks.length || (file && file.files && file.files.length)) {
             $t.confirm($t.data.lang['LEAVE_CONFIRM'], go);
         } else {
             go();
@@ -599,8 +937,10 @@ $.DLNFrame = {
         return 'fa-file-pdf';
     },
 
-    showPdf: function (url, title) {
+    // info: başlığın altındaki kısa bilgi (kayıtta doldurma yolu, dönem, bağlam); boşsa gizli
+    showPdf: function (url, title, info) {
         $('#modalShowPDFLabel').text(title || '');
+        $('#modalShowPDFInfo').text(info || '').prop('hidden', !info);
         $('#PDFViewerFrame').attr('src', url);
         $('#modalShowPDF').modal('show');
     },

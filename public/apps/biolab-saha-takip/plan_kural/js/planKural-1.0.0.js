@@ -9,7 +9,7 @@
  */
 const modulePath = 'app=../../../apps/biolab-saha-takip/plan_kural/php/planKural-1.0.0@';
 const langFiles = ['general.json', 'sht_plan_kural/planKural-1.0.0.json'];
-const STAFF_TYPES = ['STAFF_OFF_DAY', 'STAFF_HOURS'];
+const STAFF_TYPES = ['STAFF_OFF_DAY', 'STAFF_HOURS', 'STAFF_LEAVE'];
 
 $(document).ready(function () {
     $.DLNFrame.init();
@@ -42,7 +42,7 @@ $.DLNFrame = {
         $('#btnGridSearch').click($t.reload);
         $('#gridSearchField').keyup($t.reload);
         $('#FILTER_TYPE, #FILTER_STATE, #FILTER_APPLY').change($t.reload);
-        $('#RULE_TYPE').change(function () { $t.applyType(); });
+        $('#RULE_TYPE').change(function () { $t.applyType(); if (!$('#RULE_ID').val()) { $t.writeValue($(this).val(), null); } });
     },
 
     initSelects: function () {
@@ -54,6 +54,12 @@ $.DLNFrame = {
         $('#CUSTOMER_ID').slb({
             field: { value: 'customerId', text: 'customerText', disabledFL: 'activeFl' },
             select2: { placeholder: '', allowClear: true, minimumResultsForSearch: 0 },
+            ajax: { url: proxyPath + modulePath + 'getCUSTOMER_ID' }
+        });
+        // Ortak ziyaret: ana firma
+        $('#V_FIRM').slb({
+            field: { value: 'customerId', text: 'customerText', disabledFL: 'activeFl' },
+            select2: { placeholder: '', allowClear: true, minimumResultsForSearch: 0, width: '100%' },
             ajax: { url: proxyPath + modulePath + 'getCUSTOMER_ID' }
         });
     },
@@ -68,29 +74,35 @@ $.DLNFrame = {
         $('#lblPersonel').text(staff ? L_['PERSONEL_ID'] : L_['PERSONEL_OPTIONAL']);
         $('.pk-v').prop('hidden', true);
         $('#V_HINT').text('');
-        if (type === 'STAFF_OFF_DAY' || type === 'FIRM_FIXED_DAY') { $('#V_DAY').prop('hidden', false); }
-        else if (type === 'STAFF_HOURS') { $('#V_HOURS').prop('hidden', false); }
+        if (type === 'STAFF_OFF_DAY') { $('#V_DAY').prop('hidden', false); }
+        else if (type === 'FIRM_FIXED_DAY') { $('#V_DAYS').prop('hidden', false); $('#V_HINT').text(L_['FIXED_DAYS_HINT']); }
+        else if (type === 'STAFF_HOURS' || type === 'FIRM_HOURS') { $('#V_HOURS').prop('hidden', false); }
         else if (type === 'FIRM_INTERVAL') { $('#V_NUM_GROUP').prop('hidden', false); $('#V_UNIT').text(L_['WEEK']); $('#V_HINT').text(L_['INTERVAL_HINT']); }
         else if (type === 'FIRM_DURATION') { $('#V_NUM_GROUP').prop('hidden', false); $('#V_UNIT').text(L_['MIN']); $('#V_HINT').text(L_['DURATION_HINT']); }
+        else if (type === 'FIRM_JOINT') { $('#V_FIRM_GROUP').prop('hidden', false); $('#V_HINT').text(L_['JOINT_HINT']); }
         else { $('#V_NONE').prop('hidden', false); }
     },
 
     /** Değer kutusundan RULE_VALUE */
     readValue: function () {
         const type = $('#RULE_TYPE').val();
-        if (type === 'STAFF_OFF_DAY' || type === 'FIRM_FIXED_DAY') { return $('#V_DAY').val(); }
-        if (type === 'STAFF_HOURS') { return ($('#V_FROM').val() || '') + '-' + ($('#V_TO').val() || ''); }
+        if (type === 'STAFF_OFF_DAY') { return $('#V_DAY').val(); }
+        if (type === 'FIRM_FIXED_DAY') { return $('.v-days:checked').map(function () { return this.value; }).get().join(','); }
+        if (type === 'STAFF_HOURS' || type === 'FIRM_HOURS') { return ($('#V_FROM').val() || '') + '-' + ($('#V_TO').val() || ''); }
         if (type === 'FIRM_INTERVAL' || type === 'FIRM_DURATION') { return $('#V_NUM').val(); }
+        if (type === 'FIRM_JOINT') { return $('#V_FIRM').val() || ''; }
         return '';
     },
 
     /** RULE_VALUE'dan değer kutusu */
     writeValue: function (type, v) {
-        if (type === 'STAFF_OFF_DAY' || type === 'FIRM_FIXED_DAY') { $('#V_DAY').val(v || '1'); }
-        else if (type === 'STAFF_HOURS') {
-            const p = String(v || '09:00-17:00').split('-');
+        if (type === 'STAFF_OFF_DAY') { $('#V_DAY').val(v || '1'); }
+        else if (type === 'FIRM_FIXED_DAY') { const on = String(v || '1').split(','); $('.v-days').each(function () { this.checked = on.indexOf(this.value) >= 0; }); }
+        else if (type === 'STAFF_HOURS' || type === 'FIRM_HOURS') {
+            const p = String(v || (type === 'FIRM_HOURS' ? '08:00-12:00' : '09:00-17:00')).split('-');
             $('#V_FROM').val(p[0]); $('#V_TO').val(p[1]);
         } else if (type === 'FIRM_INTERVAL' || type === 'FIRM_DURATION') { $('#V_NUM').val(v || ''); }
+        else if (type === 'FIRM_JOINT') { $('#V_FIRM').val(v ? String(v) : null).trigger('change.select2'); }
     },
 
     // ---------- Liste ----------

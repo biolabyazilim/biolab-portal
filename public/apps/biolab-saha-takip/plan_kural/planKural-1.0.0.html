@@ -19,8 +19,8 @@
         .pk-intro { font-size: 12.5px; color: #475467; margin-bottom: 10px; }
         .pk-filters label { font-size: 12px; margin-bottom: 2px; }
         .pk-type { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-        .pk-STAFF_OFF_DAY, .pk-STAFF_HOURS { background: #eef4ff; color: #3538cd; }
-        .pk-FIRM_FIXED_DAY, .pk-FIRM_INTERVAL, .pk-FIRM_DURATION { background: #e6f6f4; color: #00564f; }
+        .pk-STAFF_OFF_DAY, .pk-STAFF_HOURS, .pk-STAFF_LEAVE { background: #eef4ff; color: #3538cd; }
+        .pk-FIRM_FIXED_DAY, .pk-FIRM_HOURS, .pk-FIRM_JOINT, .pk-FIRM_INTERVAL, .pk-FIRM_DURATION, .pk-FIRM_MONTH_EXACT { background: #e6f6f4; color: #00564f; }
         .pk-FIRM_NO_TRANSFER { background: #f4f3ff; color: #6941c6; }
         .pk-state { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600; margin-left: 4px; }
         .pk-state-ACTIVE { background: #e3f4e9; color: #1e6b3a; }
@@ -59,9 +59,13 @@
                                     <option value="" data-tr="ALL"></option>
                                     <option value="STAFF_OFF_DAY" data-tr="T_STAFF_OFF_DAY"></option>
                                     <option value="STAFF_HOURS" data-tr="T_STAFF_HOURS"></option>
+                                    <option value="STAFF_LEAVE" data-tr="T_STAFF_LEAVE"></option>
                                     <option value="FIRM_FIXED_DAY" data-tr="T_FIRM_FIXED_DAY"></option>
+                                    <option value="FIRM_HOURS" data-tr="T_FIRM_HOURS"></option>
+                                    <option value="FIRM_JOINT" data-tr="T_FIRM_JOINT"></option>
                                     <option value="FIRM_INTERVAL" data-tr="T_FIRM_INTERVAL"></option>
                                     <option value="FIRM_DURATION" data-tr="T_FIRM_DURATION"></option>
+                                    <option value="FIRM_MONTH_EXACT" data-tr="T_FIRM_MONTH_EXACT"></option>
                                     <option value="FIRM_NO_TRANSFER" data-tr="T_FIRM_NO_TRANSFER"></option>
                                 </select>
                             </div>
@@ -112,9 +116,13 @@
                                 <select id="RULE_TYPE" name="RULE_TYPE" class="form-control form-control-sm">
                                     <option value="STAFF_OFF_DAY" data-tr="T_STAFF_OFF_DAY"></option>
                                     <option value="STAFF_HOURS" data-tr="T_STAFF_HOURS"></option>
+                                    <option value="STAFF_LEAVE" data-tr="T_STAFF_LEAVE"></option>
                                     <option value="FIRM_FIXED_DAY" data-tr="T_FIRM_FIXED_DAY"></option>
+                                    <option value="FIRM_HOURS" data-tr="T_FIRM_HOURS"></option>
+                                    <option value="FIRM_JOINT" data-tr="T_FIRM_JOINT"></option>
                                     <option value="FIRM_INTERVAL" data-tr="T_FIRM_INTERVAL"></option>
                                     <option value="FIRM_DURATION" data-tr="T_FIRM_DURATION"></option>
+                                    <option value="FIRM_MONTH_EXACT" data-tr="T_FIRM_MONTH_EXACT"></option>
                                     <option value="FIRM_NO_TRANSFER" data-tr="T_FIRM_NO_TRANSFER"></option>
                                 </select>
                             </div>
@@ -141,6 +149,15 @@
                                     <option value="6" data-tr="DAY_6"></option>
                                     <option value="7" data-tr="DAY_7"></option>
                                 </select>
+                                <div class="pk-v" id="V_DAYS">
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="1"> <span data-tr="DAY_1"></span></label>
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="2"> <span data-tr="DAY_2"></span></label>
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="3"> <span data-tr="DAY_3"></span></label>
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="4"> <span data-tr="DAY_4"></span></label>
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="5"> <span data-tr="DAY_5"></span></label>
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="6"> <span data-tr="DAY_6"></span></label>
+                                    <label class="mr-2 mb-0"><input type="checkbox" class="v-days" value="7"> <span data-tr="DAY_7"></span></label>
+                                </div>
                                 <div class="row pk-v" id="V_HOURS">
                                     <div class="col-6"><input type="time" id="V_FROM" class="form-control form-control-sm" value="09:00"></div>
                                     <div class="col-6"><input type="time" id="V_TO" class="form-control form-control-sm" value="17:00"></div>
@@ -149,6 +166,7 @@
                                     <input type="number" id="V_NUM" class="form-control form-control-sm" min="1">
                                     <div class="input-group-append"><span class="input-group-text" id="V_UNIT"></span></div>
                                 </div>
+                                <div class="pk-v" id="V_FIRM_GROUP"><select id="V_FIRM" class="form-control form-control-sm"></select></div>
                                 <div class="pk-info pk-v" id="V_NONE" data-tr="NO_VALUE"></div>
                                 <div class="pk-info mt-1" id="V_HINT"></div>
                             </div>

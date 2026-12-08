@@ -24,7 +24,7 @@
         .qm-badge-warn{ background: #fff1d6; color: #9a6200; }
         .qm-badge-ext { background: #e8eefc; color: #2b4aa6; }
         .qm-dist-row{ display: flex; gap: 6px; margin-bottom: 6px; }
-        .qm-dist-row select{ flex: 1; }
+        .qm-dist-row .qm-dist-cell{ flex: 1; min-width: 0; }
         .qm-code-test{ font-size: 12px; margin-left: 6px; }
         @media (max-width: 991px){ .qm-col-list{ margin-top: 16px; } }
     </style>
@@ -72,17 +72,24 @@
 
                         <!-- Kod kalıbı ekranda sorulmaz: sunucu önekten üretir (TL → TL + 1–4 hane) -->
                         <div class="row">
-                            <div class="col-sm-6"><!--REVIEW_MONTHS-->
+                            <div class="col-sm-4"><!--REVIEW_MONTHS-->
                                 <div class="form-group">
                                     <label for="REVIEW_MONTHS" data-tr="REVIEW_MONTHS" class="col-form-label-sm">§§REVIEW_MONTHS</label>
                                     <input type="number" id="REVIEW_MONTHS" name="REVIEW_MONTHS" class="form-control form-control-sm" min="1" max="120" value="24"/>
                                     <small class="form-text text-muted" data-tr="REVIEW_MONTHS_INFO"></small>
                                 </div>
                             </div>
-                            <div class="col-sm-6"><!--RETENTION_YEARS-->
+                            <div class="col-sm-4"><!--RETENTION_YEARS-->
                                 <div class="form-group">
                                     <label for="RETENTION_YEARS" data-tr="RETENTION_YEARS" class="col-form-label-sm">§§RETENTION_YEARS</label>
                                     <input type="number" id="RETENTION_YEARS" name="RETENTION_YEARS" class="form-control form-control-sm" min="1" max="100" value="10"/>
+                                </div>
+                            </div>
+                            <div class="col-sm-4"><!--ACK_DAYS: okuma onayı açıkken anlamlı-->
+                                <div class="form-group">
+                                    <label for="ACK_DAYS" data-tr="ACK_DAYS" class="col-form-label-sm">§§ACK_DAYS</label>
+                                    <input type="number" id="ACK_DAYS" name="ACK_DAYS" class="form-control form-control-sm" min="1" max="90" value="7"/>
+                                    <small class="form-text text-muted" data-tr="ACK_DAYS_INFO"></small>
                                 </div>
                             </div>
                         </div>

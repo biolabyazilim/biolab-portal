@@ -28,6 +28,16 @@ declare(strict_types=1);
  *        Programdaki ziyaret için değişiklik talebi; planlama onaylar (Planlama → Değişiklik talepleri). Kurallar:
  *        Biolab\Core\Sht\ChangeRequestService::create (kendi görevi, Atandı, bugün / ileride, tek bekleyen talep, gerekçe). Aksi 409.
  *   POST ?action=changeRequestWithdraw { requestId } → { ok }   Bekleyen talebi geri al.
+ *   GET  ?action=firmList&q=...  → { ok, firms: [{customerId, name, district, own}] }  Plan dışı ziyaret için firma seçimi
+ *        (q boşsa yalnız personelin kendi firmaları; aramada şirketin bütün firmaları, kendileri önce).
+ *   POST ?action=unplannedCreate { customerId, minutes, reason, time?(HH:MM, bugün) } → { ok, task }
+ *        Plan dışı ziyaret (kural 4, Biolab\Core\Sht\UnplannedVisit): bugün için görev açılır, hemen yapılabilir;
+ *        yönetici Bugün ekranında onaylar / reddeder (reddedilen süreye sayılmaz). task.unplanned = PENDING|APPROVED|REJECTED.
+ *   GET  ?action=daySuggest&taskId=N → { ok, reason, text, suggestions: [{date, time, end, dayName, tasks, sameTime}] }
+ *        Gün önerisi (kural 3, Biolab\Core\Sht\DaySuggest): görev tatile / izne denk geldi ya da yapılmadı → uygun günler.
+ *        Personel birini seçer (ya da elle gün girer) → changeRequest MOVE; yapılmayan görevde onayda telafi görevi açılır.
+ *        taskList / taskWeek görevlerinde newDay = { reason: HOLIDAY|LEAVE|MISSED, text } | null; taskList son 7 günün
+ *        yeni gün bekleyen "Yapılmadı" görevlerini de verir (talebi bekleyenler request ile).
  *   POST ?action=taskStatus  { taskId, status: ON_THE_WAY|ON_SITE|DONE, at(unix sn), lat?, lon?, note?, earlyReason? } → { ok, task }
  *        Aynı adım tekrar gelirse değişiklik yapmadan ok döner (kuyruk). İptal edilmiş görev → 409 (telefon bırakır).
  *        Saat aralığı (plannedAt–plannedEndAt) olan görevde: ON_SITE serbest (erken varış kaydedilir); DONE bitişten önce
@@ -167,9 +177,29 @@ function shtUpsertShift(\Doctrine\ORM\EntityManagerInterface $em, DeviceToken $t
 }
 
 /** Telefona giden görev bilgisi */
-function shtTaskInfo(\BIO\SHT\Task $t): array
+/**
+ * Ortak ziyaret (özel kural FIRM_JOINT; plan ziyaretinde JOINT_KEY): aynı gün aynı ortak ziyaretin sıradaki firmasının görevi
+ * (aynı personel, henüz varılmamış). Yoksa null.
+ */
+function shtJointNext(\Doctrine\ORM\EntityManagerInterface $em, \BIO\SHT\Task $t): ?\BIO\SHT\Task
+{
+    $v = $t->getPlanVisit();
+    if ($v === null || $v->getJointKey() === null || $t->getPersonel() === null) { return null; }
+    return $em->createQuery("
+        SELECT t FROM BIO\SHT\Task t JOIN t.planVisit v
+         WHERE t.personel = :P AND t.recordFl > 0 AND t.status IN ('ASSIGNED', 'ON_THE_WAY')
+           AND v.plan = :PL AND v.jointKey = :K AND v.visitDate = :D AND v.seq > :S
+         ORDER BY v.seq ASC
+    ")->setParameter('P', $t->getPersonel())->setParameter('PL', $v->getPlan())->setParameter('K', $v->getJointKey())
+      ->setParameter('D', $v->getVisitDate(), 'date_immutable')->setParameter('S', $v->getSeq())
+      ->setMaxResults(1)->getOneOrNullResult();
+}
+
+/** $em verilirse ortak ziyaretin sıradaki görevi (jointNextId) de yazılır: telefon internetsizken onu da "Firmada" gösterir */
+function shtTaskInfo(\BIO\SHT\Task $t, ?\Doctrine\ORM\EntityManagerInterface $em = null): array
 {
     $c = $t->getCustomer();
+    $joint = $t->getPlanVisit()?->getJointKey() !== null;
     $iso = fn (?\DateTimeImmutable $d) => $d?->format(DATE_ATOM);
     return [
         'taskId'      => $t->getTaskId(),
@@ -188,6 +218,12 @@ function shtTaskInfo(\BIO\SHT\Task $t): array
         'offsiteNote' => $t->getOffsiteNote(),
         'offsiteDecisionNote' => $t->getOffsiteDecisionNote(),
         'arriveDistanceM' => $t->getArriveDistanceM(),
+        // Ortak ziyaret: aynı yerde arka arkaya birden çok firma; ilki tamamlanınca sıradaki kendiliğinden "Firmada" olur
+        'joint'       => $joint,
+        'jointNextId' => $joint && $em !== null && !$t->isFinished() ? shtJointNext($em, $t)?->getTaskId() : null,
+        // Plan dışı ziyaret (personel açtı): PENDING / APPROVED / REJECTED; null = planlı ya da yönetici açtı
+        'unplanned'   => $t->getUnplannedStatus(),
+        'unplannedNote' => $t->getUnplannedNote(),
         'customer'    => [
             'name'        => $c->getCustomerName(),
             'address'     => $c->getAddress(),
@@ -207,15 +243,35 @@ function shtTaskList(\Doctrine\ORM\EntityManagerInterface $em, Personel $p): arr
         SELECT t, c FROM BIO\SHT\Task t JOIN t.customer c
          WHERE t.personel = :P AND t.recordFl > 0
            AND (t.status IN ('ON_THE_WAY', 'ON_SITE') OR (t.status = 'DONE' AND t.doneAt >= :TODAY)
-                OR (t.status = 'ASSIGNED' AND (t.planVisit IS NULL OR t.plannedAt < :TOMORROW)))
-    ")->setParameters(['P' => $p, 'TODAY' => new \DateTimeImmutable('today'), 'TOMORROW' => new \DateTimeImmutable('tomorrow')])->getResult();
+                OR (t.status = 'ASSIGNED' AND (t.planVisit IS NULL OR t.plannedAt < :TOMORROW))
+                OR (t.status = 'MISSED' AND t.plannedAt >= :MISSED))
+    ")->setParameters(['P' => $p, 'TODAY' => new \DateTimeImmutable('today'), 'TOMORROW' => new \DateTimeImmutable('tomorrow'),
+                       'MISSED' => new \DateTimeImmutable('-' . \Biolab\Core\Sht\ChangeRequestService::MISSED_DAYS . ' days midnight')])->getResult();
 
-    $rank = ['ON_SITE' => 0, 'ON_THE_WAY' => 1, 'ASSIGNED' => 2, 'DONE' => 3];
+    $rank = ['ON_SITE' => 0, 'ON_THE_WAY' => 1, 'MISSED' => 2, 'ASSIGNED' => 2, 'DONE' => 3];
     usort($tasks, function (\BIO\SHT\Task $a, \BIO\SHT\Task $b) use ($rank) {
         return [$rank[$a->getStatus()] ?? 9, $a->getPlannedAt()?->getTimestamp() ?? PHP_INT_MAX, $a->getTaskId()]
            <=> [$rank[$b->getStatus()] ?? 9, $b->getPlannedAt()?->getTimestamp() ?? PHP_INT_MAX, $b->getTaskId()];
     });
-    return array_map('shtTaskInfo', $tasks);
+    $need = shtNewDay($em, $p, $tasks);
+    $req = (new \Biolab\Core\Sht\ChangeRequestService($em, (int) $p->getCompany()?->getCompanyId()))
+        ->latestByTask(array_map(fn ($t) => $t->getTaskId(), $tasks));
+    // Yapılmadı görev: yalnız yeni gün bekliyorsa ya da telafi talebi beklemedeyse listede
+    $tasks = array_values(array_filter($tasks, fn ($t) => $t->getStatus() !== \BIO\SHT\Task::MISSED
+        || isset($need[$t->getTaskId()]) || (($req[$t->getTaskId()]['status'] ?? null) === \BIO\SHT\ChangeRequest::PENDING)));
+    return array_map(fn ($t) => shtTaskInfo($t, $em) + ['newDay' => $need[$t->getTaskId()] ?? null,
+                                                           'request' => $req[$t->getTaskId()] ?? null], $tasks);
+}
+
+/** Yeni gün gereken görevler: taskId → { reason, text } (DaySuggest) */
+function shtNewDay(\Doctrine\ORM\EntityManagerInterface $em, Personel $p, array $tasks): array
+{
+    $out = [];
+    $ds = new \Biolab\Core\Sht\DaySuggest($em, (int) $p->getCompany()?->getCompanyId());
+    foreach ($ds->needsNewDay($tasks) as $id => $why) {
+        $out[$id] = ['reason' => $why, 'text' => \Biolab\Core\Sht\DaySuggest::TEXT[$why]];
+    }
+    return $out;
 }
 
 /** Program sekmesi: tarihin haftası (pazartesi–pazar), iptal dışı bütün görevler gün gün */
@@ -232,7 +288,11 @@ function shtTaskWeek(\Doctrine\ORM\EntityManagerInterface $em, Personel $p, stri
     for ($i = 0; $i < 7; $i++) { $days[$mon->modify("+$i days")->format('Y-m-d')] = []; }
     $req = (new \Biolab\Core\Sht\ChangeRequestService($em, (int) $p->getCompany()?->getCompanyId()))
         ->latestByTask(array_map(fn ($t) => $t->getTaskId(), $tasks));
-    foreach ($tasks as $t) { $days[$t->getPlannedAt()->format('Y-m-d')][] = shtTaskInfo($t) + ['request' => $req[$t->getTaskId()] ?? null]; }
+    $need = shtNewDay($em, $p, $tasks);
+    foreach ($tasks as $t) {
+        $days[$t->getPlannedAt()->format('Y-m-d')][] = shtTaskInfo($t, $em)
+            + ['request' => $req[$t->getTaskId()] ?? null, 'newDay' => $need[$t->getTaskId()] ?? null];
+    }
     return ['weekStart' => $mon->format('Y-m-d'),
             'days' => array_map(fn ($k, $v) => ['date' => $k, 'tasks' => $v], array_keys($days), array_values($days))];
 }
@@ -337,11 +397,30 @@ try {
             ['user' => $user, 'company' => $company] = $check;
 
             $personel = $em->getRepository(Personel::class)->findOneBy(['user' => $user]);
-            if ($personel === null || $personel->isDeleted() || !$personel->isActive()) {
-                JsonResponse::send([
-                    'ok'      => false,
-                    'message' => 'Saha takip için personel kaydınız yok. Yöneticinize başvurun.',
-                ], 403);
+            if ($personel !== null && ($personel->isDeleted() || !$personel->isActive())) { $personel = null; }
+
+            // Mobil yönetim (koordinatör / izleyici): yetkiler web ekran yetkilerinden (core/Sht/ManagerAccess)
+            $mgrAccess = new \Biolab\Core\Sht\ManagerAccess($em);
+            $caps = $mgrAccess->caps((int) $user->getUserId(), (int) $company->getCompanyId());
+            $manager = null;
+            if (\Biolab\Core\Sht\ManagerAccess::any($caps)) {
+                shtActAs($user->getUserId(), $company->getCompanyId());
+                $m = $mgrAccess->issue($user, $company,
+                    isset($_POST['deviceInfo']) ? (string) $_POST['deviceInfo'] : null,
+                    isset($_POST['appVersion']) ? (string) $_POST['appVersion'] : null);
+                $manager = ['token' => $m['token'], 'expiresAt' => $m['entity']->getExpiresAt()->format(DATE_ATOM),
+                            'caps' => $caps, 'fullName' => $user->getFullName(), 'companyName' => $company->getCompanyName()];
+            }
+            if ($personel === null) {
+                if ($manager === null) {
+                    JsonResponse::send([
+                        'ok'      => false,
+                        'message' => 'Saha takip için personel kaydınız yok. Yöneticinize başvurun.',
+                    ], 403);
+                }
+                $user->markLogin();
+                $em->flush();
+                JsonResponse::send(['ok' => true, 'personel' => null, 'manager' => $manager]);
             }
 
             shtActAs($user->getUserId(), $company->getCompanyId());
@@ -360,6 +439,7 @@ try {
                 'token'     => $issued['token'],
                 'expiresAt' => $issued['entity']->getExpiresAt()->format(DATE_ATOM),
                 'personel'  => shtPersonelInfo($personel, $company, $trackingError),
+                'manager'   => $manager,
             ]);
 
         case 'me':
@@ -371,6 +451,9 @@ try {
         case 'taskWeek':
         case 'changeRequest':
         case 'changeRequestWithdraw':
+        case 'daySuggest':
+        case 'firmList':
+        case 'unplannedCreate':
         case 'taskStatus':
         case 'taskUndoWay':
         case 'pushToken':
@@ -395,6 +478,31 @@ try {
             }
             if ($action === 'taskWeek') {
                 JsonResponse::send(['ok' => true] + shtTaskWeek($em, $token->getPersonel(), (string) ($_GET['date'] ?? '')));
+            }
+            if ($action === 'firmList') {
+                JsonResponse::send(['ok' => true, 'firms' => \Biolab\Core\Sht\UnplannedVisit::firms($em, (int) $token->getCompany()->getCompanyId(),
+                                    $token->getPersonel(), mb_substr((string) ($_GET['q'] ?? ''), 0, 60))]);
+            }
+            if ($action === 'unplannedCreate') {
+                if (!$isPost) { JsonResponse::send(['ok' => false, 'message' => 'Geçersiz istek.'], 405); }
+                try {
+                    $t = \Biolab\Core\Sht\UnplannedVisit::create($em, (int) $token->getCompany()->getCompanyId(), $token->getPersonel(),
+                        (int) ($_POST['customerId'] ?? 0), (string) ($_POST['reason'] ?? ''), (int) ($_POST['minutes'] ?? 0),
+                        isset($_POST['time']) ? (string) $_POST['time'] : null);
+                } catch (\RuntimeException $e) {
+                    JsonResponse::send(['ok' => false, 'message' => $e->getMessage()], 409);
+                }
+                JsonResponse::send(['ok' => true, 'task' => shtTaskInfo($t, $em)]);
+            }
+            if ($action === 'daySuggest') {
+                $task = $em->find(\BIO\SHT\Task::class, (int) ($_GET['taskId'] ?? 0));
+                if ($task === null || $task->isDeleted() || $task->getPersonel()?->getPersonelId() !== $token->getPersonel()->getPersonelId()) {
+                    JsonResponse::send(['ok' => false, 'message' => 'Görev bulunamadı.'], 404);
+                }
+                $ds = new \Biolab\Core\Sht\DaySuggest($em, (int) $token->getCompany()->getCompanyId());
+                $why = $ds->needsNewDay([$task])[$task->getTaskId()] ?? null;
+                JsonResponse::send(['ok' => true, 'reason' => $why, 'text' => $why !== null ? \Biolab\Core\Sht\DaySuggest::TEXT[$why] : null,
+                                    'suggestions' => $ds->forTask($task)]);
             }
             if (!$isPost) {
                 JsonResponse::send(['ok' => false, 'message' => 'Geçersiz istek.'], 405);
@@ -554,16 +662,29 @@ try {
                     \Biolab\Core\Sht\TaskHistory::record($em, $task, $new, \BIO\SHT\TaskLog::SRC_MOBILE,
                         $fromStatus, $task->getPersonel(), $at, $logNote);
                     $em->flush();
-                    // E5: erken / kısa bitirme → yönetici zili (bildirim yazılamasa da adım kaydedildi)
-                    if ($new === \BIO\SHT\Task::DONE) {
+                    // Yönetici zili + telefonları: Yola çıktı / Vardı / Tamamladı, E5 erken / kısa bitirme (AlertService::taskStep)
+                    try {
+                        (new \Biolab\Core\Sht\AlertService($em, (int) $task->getCompany()?->getCompanyId()))
+                            ->taskStep($task, $new, $at, $offsite !== null);
+                    } catch (\Throwable $e) {
+                        error_log('[Saha API] yönetici bildirimi: ' . $e->getMessage());
+                    }
+                    // Ortak ziyaret: sıradaki firma aynı anda "Firmada" (aynı yerde devam; yola çıkış ve konum kontrolü yok)
+                    if ($new === \BIO\SHT\Task::DONE && ($next = shtJointNext($em, $task)) !== null) {
+                        $nFrom = $next->getStatus();
+                        $next->markArrived($at, $lat, $lon, null);
+                        \Biolab\Core\Sht\TaskHistory::record($em, $next, \BIO\SHT\Task::ON_SITE, \BIO\SHT\TaskLog::SRC_MOBILE,
+                            $nFrom, $next->getPersonel(), $at, 'Ortak ziyaret: "' . $task->getCustomer()->getCustomerName() . '" tamamlanınca aynı yerde devam');
+                        $em->flush();
                         try {
-                            (new \Biolab\Core\Sht\AlertService($em, (int) $task->getCompany()?->getCompanyId()))->visitFinished($task);
+                            (new \Biolab\Core\Sht\AlertService($em, (int) $next->getCompany()?->getCompanyId()))
+                                ->taskStep($next, \BIO\SHT\Task::ON_SITE, $at, false);
                         } catch (\Throwable $e) {
-                            error_log('[Saha API] erken bitirme bildirimi: ' . $e->getMessage());
+                            error_log('[Saha API] yönetici bildirimi: ' . $e->getMessage());
                         }
                     }
                 }
-                JsonResponse::send(['ok' => true, 'task' => shtTaskInfo($task)]);
+                JsonResponse::send(['ok' => true, 'task' => shtTaskInfo($task, $em)]);
             }
 
             // --- Mesai olayları ---
@@ -583,6 +704,22 @@ try {
                     shtCoord($_POST['endLat'] ?? null, 90), shtCoord($_POST['endLon'] ?? null, 180));
             }
             $em->flush();
+
+            // Yönetici zili + telefonları (bilgi): mesaiye başladı / bitirdi. Anahtar mesaiye göre: kuyruktan tekrar gelirse yazılmaz.
+            try {
+                $alerts = new \Biolab\Core\Sht\AlertService($em, (int) $token->getCompany()->getCompanyId());
+                $who = $token->getPersonel()->getUser()->getFullName();
+                $pid = $token->getPersonel()->getPersonelId();
+                $alerts->event(\BIO\SHT\Alert::SHIFT, 'SHS:' . $shift->getShiftId(), 'Mesaiye başladı: ' . $who,
+                    $shift->getStartedAt()->format('H:i'), $pid);
+                if ($shift->getEndedAt() !== null && $action === 'shiftEnd') {
+                    $min = intdiv($shift->getEndedAt()->getTimestamp() - $shift->getStartedAt()->getTimestamp(), 60);
+                    $alerts->event(\BIO\SHT\Alert::SHIFT, 'SHE:' . $shift->getShiftId(), 'Mesaiyi bitirdi: ' . $who,
+                        $shift->getStartedAt()->format('H:i') . '–' . $shift->getEndedAt()->format('H:i') . ' · ' . intdiv($min, 60) . ' sa ' . ($min % 60) . ' dk', $pid);
+                }
+            } catch (\Throwable $e) {
+                error_log('[Saha API] mesai bildirimi: ' . $e->getMessage());
+            }
 
             JsonResponse::send([
                 'ok'        => true,

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Uygunsuzluk ve DÖF</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <style>
+        .nc-wrap{ padding-bottom: 24px; }
+        .nc-head{ display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .nc-head-icon{ width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+                       background: linear-gradient(135deg, #dc6803, #f79009); color: #fff; font-size: 18px; box-shadow: 0 4px 10px rgba(220,104,3,.3); }
+        .nc-head h1{ margin: 0; font-size: 18px; font-weight: 700; color: #0f2a43; }
+        .nc-head p{ margin: 2px 0 0; font-size: 12.5px; color: #667085; }
+        .nc-head .nc-tools{ margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+        .nc-card.card{ border: 1px solid #e4e7ec; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.06); overflow: hidden; }
+        .nc-card .card-header{ background: #fff !important; border-bottom: 1px solid #eef0f3; padding: 10px 14px; }
+        .nc-card .card-body{ padding: 14px; }
+        /* Süzgeçler */
+        .nc-chips{ display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+        .nc-chip{ border: 1px solid #e4e7ec; background: #fff; color: #475467; border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .nc-chip:hover{ border-color: #98a2b3; }
+        .nc-chip.active{ background: #0f2a43; border-color: #0f2a43; color: #fff; }
+        .nc-chip .n{ opacity: .7; font-weight: 400; margin-left: 4px; }
+        .nc-chip.is-bad .n{ color: #f04438; opacity: 1; font-weight: 700; }
+        .nc-chip.is-bad.active .n{ color: #fecdca; }
+        /* Liste */
+        .nc-list{ max-height: 72vh; overflow: auto; padding-right: 2px; }
+        .nc-item{ border: 1px solid #e4e7ec; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; cursor: pointer; transition: all .15s; position: relative; }
+        .nc-item:hover{ border-color: #bfdbfe; background: #f8fbff; }
+        .nc-item.is-current{ border-color: #93c5fd; background: #eef6ff; box-shadow: inset 3px 0 0 #2e90fa; }
+        .nc-item.is-late{ border-left: 3px solid #f04438; }
+        .nc-item .no{ font-weight: 700; color: #0f2a43; font-size: 12.5px; }
+        .nc-item .ttl{ color: #1f2d3d; font-size: 13px; margin: 2px 0 6px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .nc-item .meta{ font-size: 11.5px; color: #667085; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+        .nc-badge{ display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .st-REPORTED{ background: #e0f2fe; color: #0369a1; } .st-ANALYSIS{ background: #fef3c7; color: #92400e; } .st-ACTION{ background: #ede9fe; color: #5b21b6; }
+        .st-VERIFY{ background: #cffafe; color: #0e7490; } .st-CLOSED{ background: #dcfae6; color: #067647; } .st-REJECTED{ background: #f1f5f9; color: #475569; }
+        .sev-MINOR{ background: #f1f5f9; color: #475569; } .sev-MAJOR{ background: #ffedd5; color: #9a3412; } .sev-CRITICAL{ background: #fee4e2; color: #b42318; }
+        .nc-late{ background: #fee4e2; color: #b42318; }
+        .nc-progress{ height: 5px; border-radius: 999px; background: #eaecf0; overflow: hidden; margin-top: 6px; }
+        .nc-progress > i{ display: block; height: 100%; background: #17b26a; }
+        .nc-empty{ text-align: center; color: #667085; padding: 40px 10px; font-size: 13px; }
+        .nc-empty i{ display: block; margin: 0 auto 10px; width: 56px; height: 56px; line-height: 56px; border-radius: 50%; background: #ffedd5; color: #dc6803; font-size: 24px; }
+        /* Aşamalar */
+        .nc-steps{ display: flex; gap: 6px; margin: 10px 0 14px; }
+        .nc-step{ flex: 1 1 0; text-align: center; font-size: 11px; font-weight: 700; color: #98a2b3; padding: 6px 2px; border-radius: 8px; background: #f8fafc; border: 1px solid #eef0f3; position: relative; }
+        .nc-step.done{ background: #ecfdf3; border-color: #abefc6; color: #067647; }
+        .nc-step.now{ background: #fffaeb; border-color: #fcd34d; color: #92400e; box-shadow: 0 1px 4px rgba(245,158,11,.3); }
+        .nc-step.bad{ background: #f1f5f9; color: #475569; }
+        /* Ayrıntı */
+        .nc-title{ font-size: 16px; font-weight: 700; color: #0f2a43; }
+        .nc-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; margin: 10px 0; }
+        .nc-field label{ display: block; margin: 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #667085; }
+        .nc-field div{ font-size: 13px; color: #1f2d3d; }
+        .nc-block{ margin-top: 12px; }
+        .nc-block h6{ font-size: 12px; font-weight: 700; color: #344054; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+        .nc-text{ white-space: pre-wrap; font-size: 13px; color: #1f2d3d; background: #f8fafc; border: 1px solid #eef0f3; border-radius: 10px; padding: 8px 10px; }
+        .nc-text.muted{ color: #98a2b3; font-style: italic; }
+        .nc-actions{ width: 100%; font-size: 12.5px; border-collapse: separate; border-spacing: 0; }
+        .nc-actions th{ font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; color: #667085; padding: 5px 8px; border-bottom: 1px solid #e4e7ec; background: #f8fafc; }
+        .nc-actions td{ padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        .nc-actions tr.round-sep td{ background: #f8fafc; font-size: 11px; font-weight: 700; color: #667085; }
+        .nc-type{ display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
+        .nc-type.CORRECTIVE{ background: #e0ecff; color: #1d4ed8; } .nc-type.PREVENTIVE{ background: #dcfae6; color: #067647; }
+        .nc-done-note{ font-size: 11.5px; color: #475467; margin-top: 2px; }
+        .nc-verify{ padding: 10px 12px; border-radius: 10px; border: 1px solid #a5f3fc; background: #ecfeff; }
+        .nc-timeline{ list-style: none; margin: 0; padding: 0; position: relative; }
+        .nc-timeline li{ position: relative; padding: 0 0 10px 18px; font-size: 12px; color: #475467; }
+        .nc-timeline li::before{ content: ""; position: absolute; left: 3px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #2e90fa; }
+        .nc-timeline li::after{ content: ""; position: absolute; left: 6.5px; top: 14px; bottom: -2px; width: 1px; background: #e4e7ec; }
+        .nc-timeline li:last-child::after{ display: none; }
+        .nc-timeline b{ color: #1f2d3d; }
+        .nc-timeline .t{ color: #98a2b3; font-size: 11px; }
+        .nc-bar{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .nc-hint{ font-size: 11.5px; color: #667085; }
+        .nc-seg{ display: inline-flex; border: 1px solid #d0d5dd; border-radius: 8px; overflow: hidden; background: #fff; }
+        .nc-seg button{ border: 0; background: #fff; padding: 4px 14px; font-size: 12px; font-weight: 600; color: #475467; cursor: pointer; border-right: 1px solid #eef0f3; }
+        .nc-seg button:last-child{ border-right: 0; }
+        .nc-seg button:hover{ background: #f8fafc; }
+        .nc-seg button.active{ background: #0f2a43; color: #fff; }
+        .nc-seg button.active.is-warn{ background: #d92d20; }
+        .nc-seg button.active.is-ok{ background: #067647; }
+        .nc-assess{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 16px; }
+        .nc-assess .wide{ grid-column: 1 / -1; }
+        .nc-assess label{ display: block; margin: 0 0 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #667085; }
+        .nc-banner{ margin: 10px 0; padding: 9px 12px; border-radius: 10px; background: #fef3f2; border: 1px solid #fecdca; color: #b42318; font-size: 12.5px; }
+        .nc-banner b{ display: block; }
+        .nc-docs{ list-style: none; margin: 0; padding: 0; }
+        .nc-docs li{ display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #eef0f3; border-radius: 10px; margin-bottom: 6px; background: #fff; font-size: 12.5px; }
+        .nc-docs .grow{ flex: 1 1 auto; min-width: 0; }
+        .nc-docs .sub{ font-size: 11.5px; color: #667085; }
+        .nc-new{ background: #ede9fe; color: #5b21b6; }
+        .modal .select2-container{ width: 100% !important; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3 nc-wrap">
+
+        <div class="nc-head">
+            <span class="nc-head-icon"><i class="fas fa-exclamation-triangle"></i></span>
+            <div>
+                <h1 data-tr="PAGE_TITLE">Uygunsuzluk ve DÖF</h1>
+                <p data-tr="HEAD_LEAD"></p>
+            </div>
+            <div class="nc-tools">
+                <button type="button" class="btn btn-sm btn-primary" id="btnNew"><i class="fas fa-plus"></i> <span data-tr="BTN_NEW">Yeni bildirim</span></button>
+                <button type="button" class="btn btn-sm btn-default" id="btnExcel"><i class="fas fa-file-excel"></i> <span data-tr="BTN_EXCEL">Excel</span></button>
+                <button type="button" class="btn btn-sm btn-default" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH">Yenile</span></button>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Sol: liste -->
+            <div class="col-xl-5">
+                <div class="card nc-card">
+                    <div class="card-body">
+                        <div class="nc-chips" id="chips"></div>
+                        <div class="d-flex align-items-center mb-2" style="gap: 10px;">
+                            <input type="text" id="searchField" class="form-control form-control-sm" data-trph="PH_SEARCH" placeholder="" autocomplete="off">
+                            <div class="custom-control custom-checkbox text-nowrap" id="mineWrap">
+                                <input type="checkbox" class="custom-control-input" id="onlyMine">
+                                <label class="custom-control-label" for="onlyMine" data-tr="ONLY_MINE" style="font-size:12px">Bana ait</label>
+                            </div>
+                        </div>
+                        <div class="nc-list" id="list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ: ayrıntı -->
+            <div class="col-xl-7 mt-3 mt-xl-0">
+                <div class="card nc-card">
+                    <div class="card-body">
+                        <div id="detailEmpty" class="nc-empty"><i class="fas fa-clipboard-list"></i><div data-tr="DETAIL_EMPTY">Soldan bir kayıt seçin ya da yeni bildirim açın.</div></div>
+                        <div id="detail" hidden></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Yeni bildirim -->
+<div class="modal fade" id="modalNew" tabindex="-1" role="dialog" aria-labelledby="modalNewLabel">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalNewLabel" data-tr="NEW_TITLE">Yeni uygunsuzluk bildirimi</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><!--NC_TITLE-->
+                    <label for="NC_TITLE" data-tr="F_TITLE" class="col-form-label-sm">§§F_TITLE</label>
+                    <input type="text" id="NC_TITLE" class="form-control form-control-sm" maxlength="200" autocomplete="off"/>
+                </div>
+                <div class="form-group"><!--NC_DESCRIPTION-->
+                    <label for="NC_DESCRIPTION" data-tr="F_DESCRIPTION" class="col-form-label-sm">§§F_DESCRIPTION</label>
+                    <textarea id="NC_DESCRIPTION" class="form-control form-control-sm" rows="4" maxlength="2000"></textarea>
+                    <small class="nc-hint" data-tr="F_DESCRIPTION_HINT"></small>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-4 form-group"><!--NC_SOURCE-->
+                        <label for="NC_SOURCE" data-tr="F_SOURCE" class="col-form-label-sm">§§F_SOURCE</label>
+                        <select id="NC_SOURCE" class="form-control form-control-sm"></select>
+                    </div>
+                    <div class="col-md-4 form-group"><!--NC_SEVERITY-->
+                        <label for="NC_SEVERITY" data-tr="F_SEVERITY" class="col-form-label-sm">§§F_SEVERITY</label>
+                        <select id="NC_SEVERITY" class="form-control form-control-sm"></select>
+                    </div>
+                    <div class="col-md-4 form-group"><!--NC_DEPARTMENT-->
+                        <label for="NC_DEPARTMENT" data-tr="F_DEPARTMENT" class="col-form-label-sm">§§F_DEPARTMENT</label>
+                        <select id="NC_DEPARTMENT" class="form-control form-control-sm"></select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-4 form-group"><!--NC_DETECTED-->
+                        <label for="NC_DETECTED" data-tr="F_DETECTED" class="col-form-label-sm">§§F_DETECTED</label>
+                        <input type="date" id="NC_DETECTED" class="form-control form-control-sm"/>
+                    </div>
+                    <div class="col-md-8 form-group"><!--NC_CORRECTION-->
+                        <label for="NC_CORRECTION" data-tr="F_CORRECTION" class="col-form-label-sm">§§F_CORRECTION</label>
+                        <input type="text" id="NC_CORRECTION" class="form-control form-control-sm" maxlength="2000" autocomplete="off"/>
+                        <small class="nc-hint" data-tr="F_CORRECTION_HINT"></small>
+                    </div>
+                </div>
+                <hr class="my-2">
+                <h6 class="mb-2" style="font-size:12.5px;font-weight:700;color:#344054"><i class="fas fa-shield-alt mr-1" style="color:#98a2b3"></i> <span data-tr="RISK_TITLE">Risk ve etki değerlendirmesi</span></h6>
+                <div id="newAssessment"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnNewSave"><i class="fas fa-paper-plane"></i> <span data-tr="BTN_SEND">Bildir</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Değerlendir (kalite) -->
+<div class="modal fade" id="modalEvaluate" tabindex="-1" role="dialog" aria-labelledby="modalEvaluateLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalEvaluateLabel" data-tr="EVAL_TITLE">Bildirimi değerlendir</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="btn-group btn-group-sm mb-3 w-100" role="group" id="evalMode">
+                    <button type="button" class="btn btn-default active" data-mode="accept"><i class="fas fa-check"></i> <span data-tr="EVAL_ACCEPT">Kabul et</span></button>
+                    <button type="button" class="btn btn-default" data-mode="reject"><i class="fas fa-ban"></i> <span data-tr="EVAL_REJECT">Geçersiz say</span></button>
+                </div>
+                <div id="evalAccept">
+                    <div class="form-group"><!--EV_OWNER-->
+                        <label for="EV_OWNER" data-tr="F_OWNER" class="col-form-label-sm">§§F_OWNER</label>
+                        <select id="EV_OWNER" class="form-control form-control-sm"></select>
+                        <small class="nc-hint" data-tr="F_OWNER_HINT"></small>
+                    </div>
+                    <div class="form-group mb-0"><!--EV_DUE-->
+                        <label for="EV_DUE" data-tr="F_DUE" class="col-form-label-sm">§§F_DUE</label>
+                        <input type="date" id="EV_DUE" class="form-control form-control-sm"/>
+                    </div>
+                </div>
+                <div id="evalReject" hidden>
+                    <div class="form-group mb-0"><!--EV_REASON-->
+                        <label for="EV_REASON" data-tr="F_REJECT_REASON" class="col-form-label-sm">§§F_REJECT_REASON</label>
+                        <textarea id="EV_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnEvalSave"><i class="fas fa-check"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sorumluyu değiştir (kalite) -->
+<div class="modal fade" id="modalOwner" tabindex="-1" role="dialog" aria-labelledby="modalOwnerLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalOwnerLabel" data-tr="REASSIGN_TITLE">Sorumluyu değiştir</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="nc-text mb-3" id="ownerCurrent"></div>
+                <div class="form-group"><!--OW_OWNER-->
+                    <label for="OW_OWNER" data-tr="F_NEW_OWNER" class="col-form-label-sm">§§F_NEW_OWNER</label>
+                    <select id="OW_OWNER" class="form-control form-control-sm"></select>
+                </div>
+                <div class="form-group"><!--OW_DUE-->
+                    <label for="OW_DUE" data-tr="F_DUE" class="col-form-label-sm">§§F_DUE</label>
+                    <input type="date" id="OW_DUE" class="form-control form-control-sm"/>
+                    <small class="nc-hint" data-tr="REASSIGN_DUE_HINT"></small>
+                </div>
+                <div class="form-group mb-0"><!--OW_REASON-->
+                    <label for="OW_REASON" data-tr="F_CHANGE_REASON" class="col-form-label-sm">§§F_CHANGE_REASON</label>
+                    <textarea id="OW_REASON" class="form-control form-control-sm" rows="2" maxlength="500"></textarea>
+                    <small class="nc-hint" data-tr="REASSIGN_HINT"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnOwnerSave"><i class="fas fa-user-edit"></i> <span data-tr="BTN_REASSIGN_SAVE">Sorumluyu değiştir</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Geçersiz bildirimi yeniden aç (kalite) -->
+<div class="modal fade" id="modalReopen" tabindex="-1" role="dialog" aria-labelledby="modalReopenLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalReopenLabel" data-tr="REOPEN_TITLE">Bildirimi yeniden aç</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="nc-text mb-3" id="reopenPrevious"></div>
+                <div class="form-group mb-0"><!--RO_REASON-->
+                    <label for="RO_REASON" data-tr="F_REOPEN_REASON" class="col-form-label-sm">§§F_REOPEN_REASON</label>
+                    <textarea id="RO_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
+                    <small class="nc-hint" data-tr="REOPEN_HINT"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnReopenSave"><i class="fas fa-undo-alt"></i> <span data-tr="BTN_REOPEN_SAVE">Yeniden aç</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Faaliyet ekle / düzenle -->
+<div class="modal fade" id="modalAction" tabindex="-1" role="dialog" aria-labelledby="modalActionLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalActionLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><!--AC_TYPE-->
+                    <label for="AC_TYPE" data-tr="F_ACTION_TYPE" class="col-form-label-sm">§§F_ACTION_TYPE</label>
+                    <select id="AC_TYPE" class="form-control form-control-sm"></select>
+                </div>
+                <div class="form-group"><!--AC_DESCRIPTION-->
+                    <label for="AC_DESCRIPTION" data-tr="F_ACTION" class="col-form-label-sm">§§F_ACTION</label>
+                    <textarea id="AC_DESCRIPTION" class="form-control form-control-sm" rows="3" maxlength="1000"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-7 form-group"><!--AC_RESPONSIBLE-->
+                        <label for="AC_RESPONSIBLE" data-tr="F_RESPONSIBLE" class="col-form-label-sm">§§F_RESPONSIBLE</label>
+                        <select id="AC_RESPONSIBLE" class="form-control form-control-sm"></select>
+                    </div>
+                    <div class="col-md-5 form-group"><!--AC_DUE-->
+                        <label for="AC_DUE" data-tr="F_DUE" class="col-form-label-sm">§§F_DUE</label>
+                        <input type="date" id="AC_DUE" class="form-control form-control-sm"/>
+                    </div>
+                </div>
+                <div class="form-group mb-0"><!--AC_RESOURCE-->
+                    <label for="AC_RESOURCE" data-tr="F_RESOURCE" class="col-form-label-sm">§§F_RESOURCE</label>
+                    <input type="text" id="AC_RESOURCE" class="form-control form-control-sm" maxlength="500" autocomplete="off"/>
+                    <small class="nc-hint" data-tr="F_RESOURCE_HINT"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnActionSave"><i class="fas fa-check"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Faaliyeti tamamla -->
+<div class="modal fade" id="modalComplete" tabindex="-1" role="dialog" aria-labelledby="modalCompleteLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalCompleteLabel" data-tr="COMPLETE_TITLE">Faaliyeti tamamla</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="nc-text mb-3" id="completeAction"></div>
+                <div class="form-group mb-0"><!--CP_NOTE-->
+                    <label for="CP_NOTE" data-tr="F_DONE_NOTE" class="col-form-label-sm">§§F_DONE_NOTE</label>
+                    <textarea id="CP_NOTE" class="form-control form-control-sm" rows="3" maxlength="1000"></textarea>
+                    <small class="nc-hint" data-tr="F_DONE_NOTE_HINT"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnCompleteSave"><i class="fas fa-check-double"></i> <span data-tr="BTN_COMPLETE">Tamamlandı</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Revize edilecek / yeni hazırlanacak doküman -->
+<div class="modal fade" id="modalDoc" tabindex="-1" role="dialog" aria-labelledby="modalDocLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalDocLabel" data-tr="DOC_ADD_TITLE">Doküman ekle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><!--DC_DOCUMENT-->
+                    <label for="DC_DOCUMENT" data-tr="F_DOC_EXISTING" class="col-form-label-sm">§§F_DOC_EXISTING</label>
+                    <select id="DC_DOCUMENT" class="form-control form-control-sm"></select>
+                </div>
+                <div class="form-group"><!--DC_NAME-->
+                    <label for="DC_NAME" data-tr="F_DOC_NEW" class="col-form-label-sm">§§F_DOC_NEW</label>
+                    <input type="text" id="DC_NAME" class="form-control form-control-sm" maxlength="300" autocomplete="off"/>
+                    <small class="nc-hint" data-tr="F_DOC_HINT"></small>
+                </div>
+                <div class="form-group mb-0"><!--DC_NOTE-->
+                    <label for="DC_NOTE" data-tr="F_DOC_NOTE" class="col-form-label-sm">§§F_DOC_NOTE</label>
+                    <input type="text" id="DC_NOTE" class="form-control form-control-sm" maxlength="500" autocomplete="off"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnDocSave"><i class="fas fa-check"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Etkinlik doğrulama (kalite) -->
+<div class="modal fade" id="modalVerify" tabindex="-1" role="dialog" aria-labelledby="modalVerifyLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalVerifyLabel" data-tr="VERIFY_TITLE">Etkinlik doğrulama</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="btn-group btn-group-sm mb-3 w-100" role="group" id="verifyMode">
+                    <button type="button" class="btn btn-default active" data-mode="Y"><i class="fas fa-check"></i> <span data-tr="VERIFY_EFFECTIVE">Etkili: kapat</span></button>
+                    <button type="button" class="btn btn-default" data-mode="N"><i class="fas fa-undo-alt"></i> <span data-tr="VERIFY_INEFFECTIVE">Etkisiz: yeniden analiz</span></button>
+                </div>
+                <div class="form-group"><!--VF_RECUR-->
+                    <label class="col-form-label-sm" data-tr="F_RECURRED">§§F_RECURRED</label><br>
+                    <div class="nc-seg" id="VF_RECUR">
+                        <button type="button" data-value="N" class="is-ok" data-tr="NO">Hayır</button>
+                        <button type="button" data-value="Y" class="is-warn" data-tr="YES">Evet</button>
+                    </div>
+                </div>
+                <div class="form-group mb-0"><!--VF_NOTE-->
+                    <label for="VF_NOTE" data-tr="F_VERIFY_NOTE" class="col-form-label-sm">§§F_VERIFY_NOTE</label>
+                    <textarea id="VF_NOTE" class="form-control form-control-sm" rows="3" maxlength="1000"></textarea>
+                    <small class="nc-hint" id="verifyHint"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnVerifySave"><i class="fas fa-check"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="js/qmsNc-1.0.0.js?v=1.0.0"></script>
+</body>
+</html>

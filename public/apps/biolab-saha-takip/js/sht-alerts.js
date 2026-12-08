@@ -20,15 +20,22 @@
         LATE:    { label: 'Geç kalma',            icon: 'fa-clock',        cls: 'late' },
         NOLOC:   { label: 'Konum gelmiyor',       icon: 'fa-map-marker-alt', cls: 'noloc' },
         OFFSITE: { label: 'Konum dışı varış',     icon: 'fa-map-marked',   cls: 'offs' },
+        UNPLANNED: { label: 'Plan dışı ziyaret',  icon: 'fa-calendar-plus', cls: 'offs' },
         SUGGEST: { label: 'Öneriler',             icon: 'fa-magic',        cls: 'sug' },
+        PLAN:    { label: 'Plan onayı / yayını',  icon: 'fa-calendar-check', cls: 'req' },
         EARLY:   { label: 'Erken / kısa ziyaret', icon: 'fa-hourglass-half', cls: 'early' },
         AUTOCLOSE: { label: 'Otomatik kapanan',   icon: 'fa-door-closed',  cls: 'auto' },
-        MISSED:  { label: 'Yapılmayan görev',     icon: 'fa-calendar-times', cls: 'miss' }
+        MISSED:  { label: 'Yapılmayan görev',     icon: 'fa-calendar-times', cls: 'miss' },
+        WAY:     { label: 'Yola çıktı',           icon: 'fa-car-side',     cls: 'info' },
+        ARRIVE:  { label: 'Vardı',                icon: 'fa-map-pin',      cls: 'info' },
+        FINISH:  { label: 'Tamamladı',            icon: 'fa-check',        cls: 'info' },
+        SHIFT:   { label: 'Mesai başladı / bitti', icon: 'fa-user-clock',  cls: 'info' }
     };
     var PAGES = {
         REQUEST: './plan_talep/planTalep-1.0.0.html',
         TODAY:   './bugun/bugun-1.0.0.html',
         SUGGEST: './plan_oneri/planOneri-1.0.0.html',
+        PLAN:    './plan_ziyaret/planZiyaret-1.0.0.html',
         MAP:     './harita/harita-1.0.0.html',
         TASKS:   './gorev/gorev-1.0.0.html'
     };
@@ -57,9 +64,10 @@
 
     function targetOf(it) {
         if (it.type === 'REQUEST') { return PAGES.REQUEST; }
-        if (it.type === 'OFFSITE') { return PAGES.TODAY; }   // onay Bugün ekranında
+        if (it.type === 'OFFSITE' || it.type === 'UNPLANNED') { return PAGES.TODAY; }   // onay Bugün ekranında
         if (it.type === 'SUGGEST') { return PAGES.SUGGEST; }
-        if (it.type === 'EARLY' || it.type === 'AUTOCLOSE' || it.type === 'MISSED') { return PAGES.TASKS; }   // görev listesi (telafi de orada)
+        if (it.type === 'PLAN') { return PAGES.PLAN; }
+        if (it.type === 'EARLY' || it.type === 'AUTOCLOSE' || it.type === 'MISSED' || it.type === 'FINISH') { return PAGES.TASKS; }   // görev listesi (telafi de orada)
         return PAGES.MAP + (it.personelId ? '?focus=' + it.personelId : '');
     }
 

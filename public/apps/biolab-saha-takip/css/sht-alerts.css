@@ -43,6 +43,7 @@
 .early .sa-ico, i.early { color: #b54708; }
 .auto .sa-ico, i.auto { color: #475467; }
 .miss .sa-ico, i.miss { color: #b42318; }
+.info .sa-ico, i.info { color: #1e6b3a; }
 .sa-empty { padding: 28px 12px; text-align: center; color: #98a2b3; }
 .sa-empty .fa-bell-slash { font-size: 22px; margin-bottom: 6px; }
 

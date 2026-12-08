@@ -114,7 +114,8 @@ $.DLNFrame = {
                 + (r.autoClosed === 'Y' ? ' <span class="st-auto" title="' + esc($d.lang['AUTO_CLOSED_TIP']) + '">' + esc($d.lang['AUTO_CLOSED']) + '</span>' : '')
                 + (r.late === 'Y' ? ' <span class="st-late" title="' + esc($d.lang['LATE_TIP']) + '">' + esc($d.lang['LATE']) + '</span>' : '')
                 + (r.cancelInfo ? '<span class="st-cancel-info" title="' + esc(r.cancelInfo) + '">' + esc(r.cancelInfo) + '</span>' : '')
-                + (r.offsite ? '<span class="st-offsite st-offsite-' + r.offsite + '">' + esc($d.lang['OFFS_' + r.offsite] || r.offsite) + '</span>' : '');
+                + (r.offsite ? '<span class="st-offsite st-offsite-' + r.offsite + '">' + esc($d.lang['OFFS_' + r.offsite] || r.offsite) + '</span>' : '')
+                + (r.unplanned ? '<span class="st-offsite st-offsite-' + r.unplanned + '">' + esc($d.lang['UNPL_' + r.unplanned] || r.unplanned) + '</span>' : '');
         }
         function steps(v, o, r) {
             const warn = r.arriveWarn === 'Y'
@@ -146,7 +147,7 @@ $.DLNFrame = {
                 { label: $d.lang['VISIT'],        name: 'visitMinutes', index: 'visitMinutes',    width: 95, align: 'right', sortable: false, formatter: visit },
                 { name: 'plannedRange', hidden: true }, { name: 'doneEarly', hidden: true }, { name: 'earlyReason', hidden: true }, { name: 'late', hidden: true },
                 { name: 'onTheWayAt', hidden: true }, { name: 'arrivedAt', hidden: true }, { name: 'doneAt', hidden: true },
-                { name: 'arriveWarn', hidden: true }, { name: 'arriveDistanceM', hidden: true }, { name: 'cancelInfo', hidden: true }, { name: 'offsite', hidden: true },
+                { name: 'arriveWarn', hidden: true }, { name: 'arriveDistanceM', hidden: true }, { name: 'cancelInfo', hidden: true }, { name: 'offsite', hidden: true }, { name: 'unplanned', hidden: true },
                 { name: 'autoClosed', hidden: true }
             ],
             pager: '#jqGridPager',

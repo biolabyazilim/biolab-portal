@@ -16,6 +16,13 @@
  *   setOpenAccount → KATİP personeline mobil uygulama hesabı: STAFF_ID (tek kişi) ya da ALL=1 (hesabı olmayan bütün
  *                    "Planla" personeli). Dönüş: kullanıcı adı + GEÇİCİ ŞİFRE listesi — yalnız bu yanıtta, bir kez.
  *   setResetPassword → STAFF_ID: yeni geçici şifre, telefon oturumları kapanır. core/Sht/StaffAccount
+ *   Tarihli devir (core/Sht/Transfer; test senaryoları C6 / C7 / C9):
+ *     getTransfer         → personel (rol, sınıf, aktif firma) + devir geçmişi
+ *     getTransferFirms    → STAFF_ID: devredilebilir görevleri
+ *     getTransferPreview  → FROM, TO, IDS (virgüllü ASSIGN_ID), DATE: ne olacak (hiçbir şey değişmez)
+ *     setTransfer         → aynı alanlar + NOTE: devreder (uygun olmayan firmalar atlanır)
+ *     setTransferPrevious → ASSIGN_ID, NAME, DATE, NOTE: başlangıçta devir kaydı (önceki görevli sistemde yok; plan değişmez)
+ *     setTransferCancel   → TRANSFER_ID: devir tarihi gelmeden geri al
  *
  * Okuma / karşılaştırma / uygulama: core/Sht/KatipImport · docs/planlama.md §2, A2
  */
@@ -28,6 +35,7 @@ use BIO\SHT\Staff;
 use Biolab\Core\Sht\KatipImport;
 use Biolab\Core\Sht\PlanExcelImport;
 use Biolab\Core\Sht\StaffAccount;
+use Biolab\Core\Sht\Transfer;
 
 $db = $dbm->getDB();
 $resourceFile = "sht_plan_katip/planKatip-1.0.0.json";
@@ -322,8 +330,8 @@ switch ($query) {
             $rows = $db->createQuery("
                 SELECT s.staffId, s.fullName, s.role, s.uzmanClass, s.planStatus, IDENTITY(s.personel) personelId,
                        p.personelCode, p.tempPwAt, p.activeFl pActive, p.recordFl pRecord, p.traccarDeviceId, u.username, u.lastLoginAt,
-                       SUM(CASE WHEN a.assignId IS NOT NULL AND a.endFile IS NULL THEN 1 ELSE 0 END) firms,
-                       SUM(CASE WHEN a.assignId IS NOT NULL AND a.endFile IS NULL THEN a.monthlyMin ELSE 0 END) minutes
+                       SUM(CASE WHEN a.assignId IS NOT NULL AND a.endFile IS NULL AND (a.endDate IS NULL OR a.endDate >= CURRENT_DATE()) THEN 1 ELSE 0 END) firms,
+                       SUM(CASE WHEN a.assignId IS NOT NULL AND a.endFile IS NULL AND (a.endDate IS NULL OR a.endDate >= CURRENT_DATE()) THEN a.monthlyMin ELSE 0 END) minutes
                   FROM BIO\SHT\Staff s LEFT JOIN s.personel p LEFT JOIN p.user u
                        LEFT JOIN BIO\SHT\Assignment a WITH a.staff = s
                  WHERE IDENTITY(s.company) = :C AND s.recordFl > 0
@@ -416,6 +424,86 @@ switch ($query) {
             $db->flush();
             $resCode = 0;
             $resMsg = sprintf($lang["INF_STATUS"], $s->getFullName(), $lang["ST_" . $status]);
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    // ---------- tarihli devir ----------
+    case "getTransfer":
+        $execType = ET_DEFAULT;
+        try{
+            $tr = new Transfer($db, $companyId);
+            $resObject = array("staff" => $tr->staffList(), "history" => $tr->history(200));
+            $resCode = 0; $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "getTransferFirms":
+        $execType = ET_DEFAULT;
+        try{
+            $resObject = array("firms" => (new Transfer($db, $companyId))->firms((int) ($_POST["STAFF_ID"] ?? 0)));
+            $resCode = 0; $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "getTransferPreview":
+    case "setTransfer":
+        $execType = $query === "setTransfer" ? ET_SAVE : ET_DEFAULT;
+        try{
+            $ids = array_filter(array_map("intval", explode(",", (string) ($_POST["IDS"] ?? ""))));
+            $tr = new Transfer($db, $companyId);
+            try {
+                if ($query === "getTransferPreview") {
+                    $resObject = $tr->preview((int) ($_POST["FROM"] ?? 0), (int) ($_POST["TO"] ?? 0), $ids, (string) ($_POST["DATE"] ?? ""));
+                    $resMsg = "Ok";
+                } else {
+                    $resObject = $tr->apply((int) ($_POST["FROM"] ?? 0), (int) ($_POST["TO"] ?? 0), $ids, (string) ($_POST["DATE"] ?? ""),
+                                            (string) ($_POST["NOTE"] ?? ""), (int) ($_SESSION["USER_ID"] ?? 0) ?: null);
+                    $resMsg = sprintf($lang["INF_TRANSFER"], $resObject["transferred"], $resObject["tasks"]);
+                }
+            } catch (\RuntimeException $e) {
+                $resCode = 20; $resMsg = $e->getMessage(); break;
+            }
+            $resCode = 0;
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setTransferPrevious":
+        $execType = ET_SAVE;
+        try{
+            try {
+                (new Transfer($db, $companyId))->recordPrevious((int) ($_POST["ASSIGN_ID"] ?? 0), (string) ($_POST["NAME"] ?? ""), (string) ($_POST["DATE"] ?? ""),
+                                                                 (string) ($_POST["NOTE"] ?? ""), (int) ($_SESSION["USER_ID"] ?? 0) ?: null);
+            } catch (\RuntimeException $e) {
+                $resCode = 20; $resMsg = $e->getMessage(); break;
+            }
+            $resCode = 0; $resMsg = $lang["INF_TRANSFER_PREV"];
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setTransferCancel":
+        $execType = ET_SAVE;
+        try{
+            try {
+                $r = (new Transfer($db, $companyId))->cancel((int) ($_POST["TRANSFER_ID"] ?? 0), (int) ($_SESSION["USER_ID"] ?? 0) ?: null);
+            } catch (\RuntimeException $e) {
+                $resCode = 20; $resMsg = $e->getMessage(); break;
+            }
+            $resCode = 0; $resMsg = sprintf($lang["INF_TRANSFER_CANCEL"], $r["tasks"]);
         }catch(Exception $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();

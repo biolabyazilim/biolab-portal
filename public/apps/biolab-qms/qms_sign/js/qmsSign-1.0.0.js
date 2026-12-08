@@ -107,7 +107,7 @@ $.DLNFrame = {
             $d.list = result['records'] || [];
             const ids = $d.list.map(function (r) { return String(r.stepId); });
             Object.keys($d.checked).forEach(function (k) { if (ids.indexOf(k) < 0) { delete $d.checked[k]; } });
-            $('#pendingCount').text($d.list.length ? '(' + $d.list.length + ')' : '');
+            $('#pendingCount').text($d.list.length || '');
             if ($d.tab !== 'PENDING') { return; }
             $t.renderList();
             if ($d.current && !$d.current.readOnly && ids.indexOf(String($d.current.stepId)) < 0) {
@@ -135,7 +135,7 @@ $.DLNFrame = {
         $('#listInfo').text(L['LIST_INFO']);
         const $body = $('#listRows').empty();
         if (!$d.list.length) {
-            $body.append($('<tr>').append($('<td class="text-muted">').text(L['LIST_EMPTY'])));
+            $body.append($('<tr>').append($('<td class="qs-empty-cell">').append($('<div class="qs-empty">').append($('<i class="fas fa-check-double">'), $('<div>').text(L['LIST_EMPTY'])))));
         }
         $d.list.forEach(function (r) {
             const read = !!$d.read[r.stepId];
@@ -165,7 +165,7 @@ $.DLNFrame = {
         $('#listInfo').text(L['SIGNED_INFO']);
         const $body = $('#listRows').empty();
         if (!$d.signed.length) {
-            $body.append($('<tr>').append($('<td class="text-muted">').text(L['SIGNED_EMPTY'])));
+            $body.append($('<tr>').append($('<td class="qs-empty-cell">').append($('<div class="qs-empty">').append($('<i class="fas fa-file-signature">'), $('<div>').text(L['SIGNED_EMPTY'])))));
         }
         $d.signed.forEach(function (r) {
             const code = (r.docCode || '') + (r.variantName ? ' · ' + r.variantName : '');

@@ -12,9 +12,21 @@ use Biolab\Model\Common\AuditTrait;
  *
  *   STAFF_OFF_DAY     personel kapalı gün       değer: gün no (1 = Pazartesi … 7 = Pazar)   personel zorunlu
  *   STAFF_HOURS       personel çalışma saati    değer: "09:00-17:00"                        personel zorunlu
+ *   STAFF_LEAVE       personel izni             değer yok; başlangıç–bitiş izin günleri       personel zorunlu
+ *                     Plan üretilirken izin günü tatil gibi boş geçilir; yayınlanmış görev izne denk gelirse telefonda
+ *                     "yeni gün seçin" (DaySuggest) → personel önerilen günü seçer → değişiklik talebi → onay.
  *   FIRM_FIXED_DAY    firma sabit günü          değer: gün no                               firma zorunlu
+ *   FIRM_HOURS        firma ziyaret saati       değer: "08:00-12:00" (ziyaret bu aralıkta)  firma zorunlu
+ *                     Sabit günle birlikte "Salı 08:00–12:00"; tek başına vardiya saati (her gün 13:30–16:00).
+ *                     Ziyaret süresi aralıktan uzunsa süre aralığa sığacak şekilde kısalır, sıklık artar (VisitNeed).
  *   FIRM_INTERVAL     firma ziyaret aralığı     değer: hafta (1 … en uzun aralık)            firma zorunlu
  *   FIRM_DURATION     firma ziyaret süresi      değer: dk (en kısa ziyaret … günlük en uzun) firma zorunlu
+ *   FIRM_JOINT        ortak ziyaret             değer: ana firmanın CUSTOMER_ID'si           firma zorunlu
+ *                     Bu firma, aynı personelin ana firmadaki göreviyle tek ziyarette yapılır (aynı bina / yerleşke):
+ *                     süreler toplanır, ana firmanın sıklık / gün / saat kuralları geçerli, süre KATİP oranıyla bölünür,
+ *                     iki firma arka arkaya yazılır (yol 0). Telefonda ilk firma tamamlanınca sıradaki kendiliğinden "Vardım" olur.
+ *   FIRM_MONTH_EXACT  ayda tam süre             değer yok; firmanın KATİP aylık süresi her takvim ayında tam karşılanır
+ *                     (ayın ziyaret sayısına bölünür: 13 ziyaretli ay 166 dk, 12 ziyaretli ay 180 dk; saat aralığına sığmazsa aralık)
  *   FIRM_NO_TRANSFER  firma devredilmez         değer yok; personel ayrılınca / yeni gelince devir önerisine girmez
  *
  * Firma kurallarında personel boşsa kural o firmadaki tüm görevlilere uygulanır.
@@ -31,13 +43,17 @@ class PlanRule
 
     public const STAFF_OFF_DAY    = 'STAFF_OFF_DAY';
     public const STAFF_HOURS      = 'STAFF_HOURS';
+    public const STAFF_LEAVE      = 'STAFF_LEAVE';
     public const FIRM_FIXED_DAY   = 'FIRM_FIXED_DAY';
+    public const FIRM_HOURS       = 'FIRM_HOURS';
+    public const FIRM_JOINT       = 'FIRM_JOINT';
     public const FIRM_INTERVAL    = 'FIRM_INTERVAL';
     public const FIRM_DURATION    = 'FIRM_DURATION';
     public const FIRM_NO_TRANSFER = 'FIRM_NO_TRANSFER';
+    public const FIRM_MONTH_EXACT = 'FIRM_MONTH_EXACT';
 
-    public const TYPES = [self::STAFF_OFF_DAY, self::STAFF_HOURS, self::FIRM_FIXED_DAY,
-                          self::FIRM_INTERVAL, self::FIRM_DURATION, self::FIRM_NO_TRANSFER];
+    public const TYPES = [self::STAFF_OFF_DAY, self::STAFF_HOURS, self::STAFF_LEAVE, self::FIRM_FIXED_DAY, self::FIRM_HOURS, self::FIRM_JOINT,
+                          self::FIRM_INTERVAL, self::FIRM_DURATION, self::FIRM_NO_TRANSFER, self::FIRM_MONTH_EXACT];
 
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'IDENTITY')]
@@ -87,7 +103,7 @@ class PlanRule
         $this->startDate = $startDate;
     }
 
-    public function isStaffRule(): bool { return in_array($this->ruleType, [self::STAFF_OFF_DAY, self::STAFF_HOURS], true); }
+    public function isStaffRule(): bool { return in_array($this->ruleType, [self::STAFF_OFF_DAY, self::STAFF_HOURS, self::STAFF_LEAVE], true); }
 
     /** Verilen gün kuralın geçerlilik aralığında mı */
     public function isValidOn(\DateTimeImmutable $day): bool

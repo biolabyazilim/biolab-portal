@@ -37,6 +37,7 @@ final class PushService
     /** Hizmet hesabı dosyası varsa servis, yoksa null */
     public static function fromConfig(EntityManagerInterface $em): ?self
     {
+        if (getenv('SHT_PUSH_OFF') === '1') { return null; }   // betik denemeleri: telefona bildirim gitmesin
         static $settings = null;
         $root = dirname(__DIR__, 2);
         $settings ??= require $root . '/config.php';
@@ -133,6 +134,20 @@ final class PushService
         } catch (\Throwable $e) {
             error_log('[Saha bildirim] ' . $e->getMessage());
             return 0;
+        }
+    }
+
+    /**
+     * Tek bir telefona (Firebase adresi) gönderir: yönetici telefonları (core/Sht/ManagerAccess::pushAlert).
+     * @return true|'invalid'|false
+     */
+    public function sendTo(string $address, string $title, string $body, array $data = [], ?string $tag = null): bool|string
+    {
+        try {
+            return $this->send($address, $title, $body, $data, $tag);
+        } catch (\Throwable $e) {
+            error_log('[Saha bildirim] ' . $e->getMessage());
+            return false;
         }
     }
 

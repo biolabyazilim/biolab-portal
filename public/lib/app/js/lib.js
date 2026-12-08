@@ -815,7 +815,7 @@ $.DLN.plugin.select2 = {
                 }
 
                 $(e).select2({
-                    allowClear: true | $(e).data('allowClear'),
+                    allowClear: $(e).data('allowClear') !== false, // data-allow-clear="false" ile kapatılır (zorunlu seçimler)
                     placeholder: typeof ($(e).attr('placeholder')) === 'undefined' ? '' : $(e).attr('placeholder'),
                     minimumResultsForSearch: -1/*,
                     width: '100%'*/

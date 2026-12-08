@@ -116,6 +116,7 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         let h = '<div class="rq-card ' + r.status + '" data-id="' + r.requestId + '">'
             + '<div class="rq-head"><span class="nm">' + $t.esc(r.personel) + '</span><span class="rq-st ' + r.status + '">' + $t.esc($t.tr('ST_' + r.status)) + '</span>'
+            + (r.makeup ? '<span class="rq-mk" title="' + $t.esc($t.tr('MAKEUP_TIP')) + '">' + $t.esc($t.tr('MAKEUP')) + '</span>' : '')
             + '<span class="tm">' + $t.esc($t.tr('CREATED', $t.ago(r.createdAt))) + '</span></div>'
             + '<div class="rq-firm">' + $t.esc(r.firm) + (r.district ? ' <small>· ' + $t.esc(String(r.district).trim()) + '</small>' : '')
             + ' <small>· ' + $t.esc(r.title) + '</small></div>';
@@ -133,7 +134,7 @@ $.DLNFrame = {
         }
         h += '<div class="rq-reason"><i class="fas fa-comment-alt text-muted"></i> ' + $t.esc(r.reason) + '</div>';
         if (r.status === 'PENDING') {
-            const closed = r.taskStatus !== 'ASSIGNED';
+            const closed = r.taskStatus !== 'ASSIGNED' && !r.makeup;   // telafi: asıl görev Yapılmadı kalır, yeni görev açılır
             if (closed) { h += '<div class="rq-load hi">' + $t.esc($t.tr('TASK_CLOSED', $t.tr('TS_' + r.taskStatus))) + '</div>'; }
             h += '<div class="rq-actions"><input type="text" class="form-control form-control-sm rq-note" maxlength="500" placeholder="' + $t.esc($t.tr('PH_NOTE')) + '">'
                 + '<button type="button" class="btn btn-sm btn-success btn-approve"' + (closed ? ' disabled' : '') + '><i class="fas fa-check"></i> ' + $t.esc($t.tr('BTN_APPROVE')) + '</button>'
@@ -150,7 +151,7 @@ $.DLNFrame = {
         const note = $card.find('.rq-note').val();
         const r = $t.data.rows.find(function (x) { return x.requestId === id; });
         const text = action === 'setApprove'
-            ? $t.tr(r.type === 'MOVE' ? 'CONFIRM_APPROVE_MOVE' : 'CONFIRM_APPROVE_SKIP', r.personel, r.firm)
+            ? $t.tr(r.makeup ? 'CONFIRM_APPROVE_MAKEUP' : r.type === 'MOVE' ? 'CONFIRM_APPROVE_MOVE' : 'CONFIRM_APPROVE_SKIP', r.personel, r.firm)
             : $t.tr('CONFIRM_REJECT', r.personel, r.firm);
         $.SHT.confirm('warning', text, function () {
             $.SHT.post(modulePath, action, { REQUEST_ID: id, NOTE: note }, function (result) {

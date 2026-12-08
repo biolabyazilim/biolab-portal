@@ -41,8 +41,11 @@ class TaskLog
     public const SRC_TASKS  = 'WEB_TASKS';
     public const SRC_MOBILE = 'MOBILE';
     public const SRC_PLAN   = 'PLAN';       // ziyaret planından aylık yayın
+    public const SRC_MOBILE_MGR = 'MOBILE_MGR'; // mobil yönetim (koordinatör telefondan onayladı; api/saha-yonetim.php)
     public const SRC_SYSTEM = 'SYSTEM';     // gün sonu kapanışı (core/Sht/DayClose)
+    public const SRC_SUGGEST = 'SUGGEST';     // firma önerisi kayda geçti / geri alındı (core/Sht/SuggestApply)
     public const SRC_REQUEST = 'WEB_REQ';     // personelin değişiklik talebi onaylandı (Planlama → Değişiklik talepleri)
+    public const SRC_TRANSFER = 'TRANSFER';  // tarihli firma devri: görev yeni görevliye geçti (core/Sht/Transfer)
 
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'IDENTITY')]

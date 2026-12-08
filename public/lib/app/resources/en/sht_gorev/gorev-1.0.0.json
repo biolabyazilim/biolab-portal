@@ -68,6 +68,8 @@
     "MISSED_INFO":"This task was closed as <b>Missed</b> at day end.",
     "MAKEUP_INFO":"Make-up task prepared: pick the date and time, then save with <b>Add</b>.",
     "MAKEUP_DESC":"Make-up: missed visit of %s (task no %s)",
+    "SRC_MOBILE_MGR":"Phone (manager)",
+    "SRC_TRANSFER":"Firm handover",
     "ST_NEW":"Atanmadı",
     "ST_ASSIGNED":"Atandı",
     "ST_ON_THE_WAY":"Yolda",
@@ -89,9 +91,14 @@
     "ERR_PERSONEL_ID":"Seçilen personel aktif değil.",
     "ERR_NOT_EDITABLE":"Personel yola çıktığı için görev değiştirilemez. Gerekirse iptal edip yenisini açın.",
     "ERR_ALREADY_FINISHED":"Görev zaten tamamlanmış ya da iptal edilmiş.",
+    "UNPL_PENDING":"Unplanned · waiting approval",
+    "UNPL_APPROVED":"Unplanned · approved",
+    "UNPL_REJECTED":"Unplanned · rejected (not counted)",
     "OFFS_PENDING":"Off-site · waiting approval",
     "OFFS_APPROVED":"Off-site · approved",
     "OFFS_REJECTED":"Off-site · rejected",
+    "H_UNPLAN_OK":"Unplanned visit approved",
+    "H_UNPLAN_NO":"Unplanned visit rejected",
     "H_OFFSITE_OK":"Off-site arrival approved",
     "H_OFFSITE_NO":"Off-site arrival rejected"
 }

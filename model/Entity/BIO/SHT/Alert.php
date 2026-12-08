@@ -26,11 +26,19 @@ class Alert
     public const LATE    = 'LATE';
     public const NOLOC   = 'NOLOC';
     public const OFFSITE = 'OFFSITE';   // konum dışı "Vardım" onay bekliyor (kural 8)
+    public const UNPLANNED = 'UNPLANNED'; // plan dışı ziyaret onay bekliyor (kural 4, E9)
+    public const PLAN    = 'PLAN';      // plan onayı / yayını hatırlatması (core/Sht/PlanReminder)
     public const SUGGEST = 'SUGGEST';   // A7: yeni otomatik öneri (öneri kutusu)
     public const EARLY   = 'EARLY';     // E5: erken bitirdi / kısa ziyaret (MIN_VISIT_MIN altında)
     public const AUTOCLOSE = 'AUTOCLOSE'; // E10: "Tamamladım" basılmadı, gün sonunda kapandı
     public const MISSED  = 'MISSED';    // E8: gün sonu "Yapılmadı" (personel başına günde bir; telafi Görevler'den)
-    public const TYPES   = [self::REQUEST, self::LATE, self::NOLOC, self::OFFSITE, self::SUGGEST, self::EARLY, self::AUTOCLOSE, self::MISSED];
+    // Bilgi olayları (mobil yönetim; izleyiciler için): personel vardı / tamamladı / mesaiye başladı-bitirdi
+    public const WAY     = 'WAY';       // yola çıktı
+    public const ARRIVE  = 'ARRIVE';
+    public const FINISH  = 'FINISH';
+    public const SHIFT   = 'SHIFT';
+    public const TYPES   = [self::REQUEST, self::LATE, self::NOLOC, self::OFFSITE, self::UNPLANNED, self::PLAN, self::SUGGEST, self::EARLY, self::AUTOCLOSE, self::MISSED,
+                            self::WAY, self::ARRIVE, self::FINISH, self::SHIFT];
 
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'IDENTITY')]

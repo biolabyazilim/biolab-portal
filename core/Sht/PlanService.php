@@ -16,7 +16,7 @@ use Doctrine\ORM\EntityManagerInterface;
 final class PlanService
 {
     private const COLS = ['PLAN_ID', 'STAFF_ID', 'ASSIGN_ID', 'CUSTOMER_ID', 'VISIT_DATE', 'WEEK_NO', 'SEQ', 'START_MIN', 'END_MIN',
-                          'VISIT_MIN', 'TRAVEL_MIN', 'TRAVEL_KM', 'REGION_DAY', 'FLAGS'];
+                          'VISIT_MIN', 'TRAVEL_MIN', 'TRAVEL_KM', 'REGION_DAY', 'FLAGS', 'JOINT_KEY'];
 
     public function __construct(private EntityManagerInterface $em, private int $companyId)
     {
@@ -74,6 +74,7 @@ final class PlanService
             $this->em->persist($plan);
             $this->em->flush();
             $this->insertVisits($plan->getPlanId(), $res['visits']);
+            Transfer::applyToPlan($this->em, $this->companyId, (int) $plan->getPlanId());   // dönem içindeki devirler
             $conn->commit();
             return $plan;
         } catch (\Throwable $e) {
@@ -132,20 +133,26 @@ final class PlanService
              ORDER BY v.VISIT_DATE, v.SEQ", [$plan->getPlanId(), $staffId, $week]));
     }
 
+    /** Var olan plana ziyaret ekler (core/Sht/SuggestApply: öneriden atanan firma). Satırlar PlanBuilder çıktısı biçiminde. */
+    public function addVisits(int $planId, array $visits): void
+    {
+        $this->insertVisits($planId, $visits);
+    }
+
     private function insertVisits(int $planId, array $visits): void
     {
         // Tek parametreli JSON + OPENJSON: SQL Server çok satırlı VALUES / çok parametreli INSERT'i yavaş derliyor
         // (11 bin ziyaret 35–40 sn sürüyordu).
         $conn = $this->em->getConnection();
         $sql = 'INSERT INTO sht_plan_visit (' . implode(', ', self::COLS) . ")
-                SELECT ?, s, a, c, d, w, q, b, e, vm, tm, km, r, f FROM OPENJSON(?) WITH (
+                SELECT ?, s, a, c, d, w, q, b, e, vm, tm, km, r, f, j FROM OPENJSON(?) WITH (
                     s INT '$.s', a INT '$.a', c INT '$.c', d DATE '$.d', w SMALLINT '$.w', q SMALLINT '$.q', b SMALLINT '$.b',
-                    e SMALLINT '$.e', vm SMALLINT '$.vm', tm SMALLINT '$.tm', km DECIMAL(7, 1) '$.km', r SMALLINT '$.r', f NVARCHAR(40) '$.f')";
+                    e SMALLINT '$.e', vm SMALLINT '$.vm', tm SMALLINT '$.tm', km DECIMAL(7, 1) '$.km', r SMALLINT '$.r', f NVARCHAR(100) '$.f', j INT '$.j')";
         foreach (array_chunk($visits, 5000) as $chunk) {
             $rows = array_map(fn ($v) => ['s' => $v['staffId'], 'a' => $v['assignId'], 'c' => $v['customerId'], 'd' => $v['date'],
                                           'w' => $v['week'], 'q' => $v['seq'], 'b' => $v['start'], 'e' => $v['end'], 'vm' => $v['visitMin'],
                                           'tm' => $v['travelMin'], 'km' => $v['travelKm'], 'r' => $v['region'],
-                                          'f' => $v['flags'] ? implode(',', $v['flags']) : null], $chunk);
+                                          'f' => $v['flags'] ? implode(',', $v['flags']) : null, 'j' => $v['jointKey'] ?? null], $chunk);
             $conn->executeStatement($sql, [$planId, json_encode($rows)]);
         }
     }
