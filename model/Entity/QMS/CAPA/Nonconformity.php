@@ -6,6 +6,7 @@ namespace QMS\CAPA;
 use QMS\MNG\AppUser;
 use QMS\MNG\Company;
 use QMS\ORG\Department;
+use QMS\ORG\Location;
 use Doctrine\ORM\Mapping as ORM;
 use Biolab\Model\Common\Qms\QmsAuditTrait;
 
@@ -19,7 +20,7 @@ use Biolab\Model\Common\Qms\QmsAuditTrait;
  *   VERIFY     etkinlik doğrulama: kalite sonucun etkili olup olmadığına karar verir (etkili → CLOSED; değil → ANALYSIS, tur + 1)
  *   CLOSED     kapandı (salt okunur)
  *   REJECTED   geçersiz sayıldı (gerekçeli, salt okunur)
- * NC_NO şirket + yıl bazında sıralıdır (DOF-2026-0001). ROUND etkin bulunmayıp yeniden analize dönülen her turda artar.
+ * NC_NO şube + yıl bazında sıralıdır (UYG-ALS-2026-0001; şubesiz UYG-2026-0001; eski kayıtlar DOF-2026-0001). ROUND etkin bulunmayıp yeniden analize dönülen her turda artar.
  * Durum geçişleri ve kurallar Biolab\Core\Qms\Nonconformities'tedir; değişiklik geçmişi qms_nc_log ve denetim kaydındadır.
  */
 #[ORM\Entity]
@@ -41,14 +42,29 @@ class Nonconformity
     public const OPEN_STATUSES = [self::ST_REPORTED, self::ST_ANALYSIS, self::ST_ACTION, self::ST_VERIFY];
 
     // Kaynak: uygunsuzluk nereden çıktı
-    public const SOURCES = ['PROCESS', 'INTERNAL_AUDIT', 'EXTERNAL_AUDIT', 'COMPLAINT', 'EMPLOYEE', 'QC', 'EQA', 'DOCUMENTATION', 'TRAINING', 'OHS',
-                            'INCIDENT', 'NEAR_MISS', 'SUPPLIER', 'OTHER'];
+    // Kaynak = FR20 "Tespit süreci"
+    public const SOURCES = ['COMPLAINT', 'PREANALYTIC', 'ANALYTIC', 'POSTANALYTIC', 'SUPPORT', 'QMS', 'OTHER'];
+    // FR73 süreç kodları: KA kan alma, NK numune kabul/ret, KY kurye/taşıma, AN analitik, QC kalite kontrol, RP raporlama/kritik değer,
+    // DN danışma/hasta kayıt, DP depo/satın alma, BS bilgi sistemleri, DG diğer destek
+    public const PROCESS_CODES  = ['KA', 'NK', 'KY', 'AN', 'QC', 'RP', 'DN', 'DP', 'BS', 'DG'];
+    // FR73 kategori: H1 hasta/numune kimliği ... H8 diğer
+    public const CATEGORY_CODES = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'];
+    // FR20 ilişkili personel: NAMED (ad yazılır), UNKNOWN (belirlenemedi), NA (uygulanamaz)
+    public const STAFF_MODES    = ['NAMED', 'UNKNOWN', 'NA'];
+    // FR73 anlık aksiyonlar (AA01-AA09)
+    public const ACTION_CODES   = ['AA01', 'AA02', 'AA03', 'AA04', 'AA05', 'AA06', 'AA07', 'AA08', 'AA09'];
     public const SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL'];
 
     // Risk değerlendirmesi (FR18): potansiyel hasta zararı, tekrar etme olasılığı, etki düzeyi
     public const HARM_LEVELS   = ['HIGH', 'LOW'];
     public const RECUR_LEVELS  = ['HIGH', 'LOW'];
     public const IMPACT_LEVELS = ['HIGH', 'LIMITED', 'LOW'];
+
+    // Kalite değerlendirmesi (FR20): hasta/sonuç etkisi ve tekrar riski = Evet / Hayır / Değerlendiriliyor; karar
+    public const YNP        = ['YES', 'NO', 'PENDING'];
+    public const DECISIONS  = ['ENOUGH', 'FOLLOWUP', 'CAPA'];
+    // Kapsam: tek numune / hasta, birden fazla numune / hasta, birim geneli, şube geneli, birden fazla şube / kurum geneli
+    public const SCOPES     = ['SINGLE', 'MULTI', 'UNIT', 'BRANCH', 'WIDE'];   // Düzeltme yeterli / İzlem gerekli / DÖF gerekli
 
     public const TITLE_MAX = 200;
     public const TEXT_MAX  = 2000;
@@ -62,8 +78,8 @@ class Nonconformity
     #[ORM\JoinColumn(name: 'COMPANY_ID', referencedColumnName: 'COMPANY_ID', nullable: false)]
     private Company $company;                      // COMPANY_ID → mng_company
 
-    #[ORM\Column(length: 20)]
-    private string $ncNo;                          // NC_NO (DOF-2026-0001)
+    #[ORM\Column(length: 40)]
+    private string $ncNo;                          // NC_NO (UYG-ALS-2026-0001: şube kodu + yıl + sıra)
 
     #[ORM\Column(length: 200, options: ['collation' => 'Turkish_CI_AS'])]
     private string $title;                         // TITLE
@@ -124,6 +140,93 @@ class Nonconformity
 
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $overdueAt = null; // OVERDUE_AT (günlük iş kayıt gecikmesini bir kez bildirdi)
+
+    #[ORM\ManyToOne(targetEntity: Location::class)]
+    #[ORM\JoinColumn(name: 'LOCATION_ID', referencedColumnName: 'LOCATION_ID', nullable: true)]
+    private ?Location $location = null;           // LOCATION_ID → qms_location (şube)
+
+    #[ORM\Column(length: 2, nullable: true)]
+    private ?string $processCode = null;           // PROCESS_CODE (FR73 süreç kodu)
+
+    #[ORM\Column(length: 2, nullable: true)]
+    private ?string $categoryCode = null;          // CATEGORY_CODE (FR73 kategori H1-H8)
+
+    #[ORM\Column(length: 7, nullable: true)]
+    private ?string $staffMode = null;             // STAFF_MODE (NAMED / UNKNOWN / NA)
+
+    #[ORM\Column(length: 150, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $staffName = null;             // STAFF_NAME (ilişkili personel; kusur kanıtı değildir)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $affectedRef = null;           // AFFECTED_REF (etkilenen faaliyet / birim / test / cihaz ve güvenli kayıt referansı)
+
+    #[ORM\Column(type: 'time_immutable', nullable: true)]
+    private ?\DateTimeImmutable $detectedTime = null; // DETECTED_TIME (olayın fark edilme saati)
+
+    #[ORM\Column(length: 60, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $fr73Ref = null;               // FR73_REF (ilgili FR73 olay no / diğer kaynak)
+
+    #[ORM\Column(length: 60, nullable: true)]
+    private ?string $immediateActions = null;      // IMMEDIATE_ACTIONS (AA01,AA05 ... virgülle)
+
+    #[ORM\Column(length: 1, options: ['fixed' => true, 'default' => 'N'])]
+    private string $urgentFl = 'N';                // URGENT_FL (Y: derhal bildirim gerektirir)
+
+    #[ORM\ManyToOne(targetEntity: NcTopic::class)]
+    #[ORM\JoinColumn(name: 'TOPIC_ID', referencedColumnName: 'TOPIC_ID', nullable: true)]
+    private ?NcTopic $topic = null;                // TOPIC_ID (seçilen uygunsuzluk türü)
+
+    #[ORM\Column(length: 400, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $topicPath = null;             // TOPIC_PATH (seçim anındaki tam yol; liste sonradan değişse de kayıt korunur)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $topicNote = null;             // TOPIC_NOTE ("Diğer" seçilince açıklama)
+
+    #[ORM\Column(length: 200, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $eventPlace = null;            // EVENT_PLACE (olayın gerçekleştiği yer)
+
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $reporterCode = null;          // REPORTER_CODE (bildirim anındaki kullanıcı kodu)
+
+    #[ORM\Column(length: 150, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $reporterTitle = null;         // REPORTER_TITLE (bildirim anındaki görev / unvan)
+
+    #[ORM\Column(length: 7, nullable: true)]
+    private ?string $impactStatus = null;          // IMPACT_STATUS (YES / NO / PENDING): hasta / numune / raporlanmış sonuca etki
+
+    #[ORM\Column(length: 2000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $impactNote = null;            // IMPACT_NOTE (gerçekleşen / olası etki, kapsam; nihai değerlendirme ve gerekçe)
+
+    #[ORM\Column(length: 1, nullable: true, options: ['fixed' => true])]
+    private ?string $correctionOkFl = null;        // CORRECTION_OK_FL (Y düzeltme tamamlandı ve uygunluğu doğrulandı)
+
+    #[ORM\Column(length: 7, nullable: true)]
+    private ?string $systemicStatus = null;        // SYSTEMIC_STATUS (YES / NO / PENDING): tekrar / sistematiklik riski
+
+    #[ORM\Column(length: 7, nullable: true)]
+    private ?string $repeatStatus = null;          // REPEAT_STATUS (YES / NO / PENDING): benzer olay daha önce yaşandı mı
+
+    #[ORM\Column(length: 1000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $repeatNote = null;            // REPEAT_NOTE (önceki kayıtlar / tarihler)
+
+    #[ORM\Column(length: 8, nullable: true)]
+    private ?string $scope = null;                 // SCOPE (SINGLE / MULTI / UNIT / BRANCH / WIDE)
+
+    #[ORM\Column(length: 1000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $scopeNote = null;             // SCOPE_NOTE (etkilenen sayı / ayrıntı)
+
+    #[ORM\Column(length: 8, nullable: true)]
+    private ?string $decision = null;              // DECISION (ENOUGH / FOLLOWUP / CAPA)
+
+    #[ORM\Column(length: 1000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $decisionNote = null;          // DECISION_NOTE (DÖF açılma / açılmama gerekçesi)
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $evaluatedAt = null; // EVALUATED_AT
+
+    #[ORM\ManyToOne(targetEntity: AppUser::class)]
+    #[ORM\JoinColumn(name: 'EVALUATED_BY', referencedColumnName: 'USER_ID', nullable: true)]
+    private ?AppUser $evaluatedBy = null;          // EVALUATED_BY (değerlendiren kalite kullanıcısı)
 
     #[ORM\Column(length: 4, nullable: true)]
     private ?string $riskHarm = null;              // RISK_HARM (HIGH / LOW): potansiyel hasta zararı
@@ -240,6 +343,151 @@ class Nonconformity
         $this->severity = $v;
         return $this;
     }
+
+    /**
+     * Bildirimi yapanın doldurduğu FR20 / FR73 alanları: şube, süreç, kategori, ilişkili personel, etkilenen kayıt, fark edilme saati,
+     * FR73 no, anlık önlem kodları ve acil işareti. Risk ve etki bu alanlara dahil değildir (kalite değerlendirir).
+     *
+     * @param array<string,mixed> $d locationId (Location|null), processCode, categoryCode, staffMode, staffName, affectedRef, detectedTime (HH:MM), fr73Ref, actions (virgüllü AA kodları), urgent (Y/N)
+     */
+    public function setReport(array $d, ?Location $location): self
+    {
+        $this->location     = $location;
+        $this->processCode  = self::choice($d['processCode'] ?? null, self::PROCESS_CODES, 'PROCESS_CODE');
+        $this->categoryCode = self::choice($d['categoryCode'] ?? null, self::CATEGORY_CODES, 'CATEGORY_CODE');
+        $mode = self::choice($d['staffMode'] ?? null, self::STAFF_MODES, 'STAFF_MODE');   // yeni formda sorulmaz; eski kayıtlarda dolu olabilir
+        $name = self::optional($d['staffName'] ?? null, 150, 'STAFF_NAME');
+        if ($mode === 'NAMED' && $name === null) {
+            throw new \InvalidArgumentException('STAFF_REQUIRED');
+        }
+        $this->staffMode = $mode;
+        $this->staffName = $mode === 'NAMED' ? $name : null;
+        $this->eventPlace  = self::optional($d['eventPlace'] ?? null, 200, 'EVENT_PLACE');
+        $this->affectedRef = self::optional($d['affectedRef'] ?? null, 500, 'AFFECTED_REF');
+        $this->fr73Ref     = self::optional($d['fr73Ref'] ?? null, 60, 'FR73_REF');
+        $time = trim((string) ($d['detectedTime'] ?? ''));
+        if ($time === '') {
+            $this->detectedTime = null;
+        } else {
+            $t = \DateTimeImmutable::createFromFormat('!H:i', $time);
+            if (!$t || $t->format('H:i') !== $time) {
+                throw new \InvalidArgumentException('DETECTED_TIME');
+            }
+            $this->detectedTime = $t;
+        }
+        $codes = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($d['actions'] ?? ''))), fn (string $c): bool => $c !== '')));
+        foreach ($codes as $c) {
+            if (!in_array($c, self::ACTION_CODES, true)) {
+                throw new \InvalidArgumentException('ACTION_CODE');
+            }
+        }
+        sort($codes);
+        if (in_array('AA09', $codes, true) && $this->correction === null) {
+            throw new \InvalidArgumentException('ACTION_OTHER_REQUIRED');   // "Diğer" seçildiyse hemen yapılan düzeltme alanına açıklama yazılır
+        }
+        $this->immediateActions = $codes ? implode(',', $codes) : null;
+        $urgent = $d['urgent'] ?? 'N';
+        if (!in_array($urgent, ['Y', 'N'], true)) {
+            throw new \InvalidArgumentException('URGENT');
+        }
+        $this->urgentFl = $urgent;
+        return $this;
+    }
+
+    /** Bildirimde seçilen uygunsuzluk türü; teknik süreç (kaynak) türün ana başlığından otomatik gelir. */
+    public function setTopic(NcTopic $topic, ?string $note): self
+    {
+        if ($topic->isOther() && ($note === null || trim($note) === '')) {
+            throw new \InvalidArgumentException('TOPIC_NOTE_REQUIRED');
+        }
+        $this->topic     = $topic;
+        $this->topicPath = mb_substr($topic->getPath(), 0, 400);
+        $this->topicNote = self::optional($note, 500, 'TOPIC_NOTE');
+        return $this;
+    }
+
+    /** Bildirimi yapan kişinin kayıt anındaki kodu ve görevi (sistem doldurur; personel değiştiremez). */
+    public function setReporterInfo(?string $code, ?string $title): self
+    {
+        $this->reporterCode  = $code !== null ? mb_substr($code, 0, 100) : null;
+        $this->reporterTitle = $title !== null ? mb_substr($title, 0, 150) : null;
+        return $this;
+    }
+
+    public function getTopic(): ?NcTopic            { return $this->topic; }
+    public function getTopicPath(): ?string         { return $this->topicPath; }
+    public function getTopicNote(): ?string         { return $this->topicNote; }
+    public function getEventPlace(): ?string        { return $this->eventPlace; }
+    public function getReporterCode(): ?string      { return $this->reporterCode; }
+    public function getReporterTitle(): ?string     { return $this->reporterTitle; }
+    public function getLocation(): ?Location        { return $this->location; }
+    public function getProcessCode(): ?string       { return $this->processCode; }
+    public function getCategoryCode(): ?string      { return $this->categoryCode; }
+    public function getStaffMode(): ?string         { return $this->staffMode; }
+    public function getStaffName(): ?string         { return $this->staffName; }
+    public function getAffectedRef(): ?string       { return $this->affectedRef; }
+    public function getDetectedTime(): ?\DateTimeImmutable { return $this->detectedTime; }
+    public function getFr73Ref(): ?string           { return $this->fr73Ref; }
+    public function getImmediateActions(): array    { return $this->immediateActions !== null ? explode(',', $this->immediateActions) : []; }
+    public function isUrgent(): bool                { return $this->urgentFl === 'Y'; }
+
+    /**
+     * Kalite değerlendirmesi (FR20): etki, düzeltme doğrulaması, tekrar riski ve karar. Etki Evet / Hayır ise nihai değerlendirme gerekçesi,
+     * karar verildiyse karar gerekçesi zorunludur; "Düzeltme yeterli" ancak düzeltme doğrulandıysa seçilebilir.
+     *
+     * @param array<string,mixed> $d impact (YES/NO/PENDING), impactNote, correctionOk (Y/N), systemic (YES/NO/PENDING), decision (ENOUGH/FOLLOWUP/CAPA), decisionNote
+     */
+    public function setEvaluation(array $d, AppUser $by, \DateTimeImmutable $at): self
+    {
+        $impact = self::choice($d['impact'] ?? null, self::YNP, 'IMPACT');
+        $note = self::optional($d['impactNote'] ?? null, self::TEXT_MAX, 'IMPACT_NOTE');
+        if (in_array($impact, ['YES', 'NO'], true) && $note === null) {
+            throw new \InvalidArgumentException('IMPACT_NOTE_REQUIRED');
+        }
+        $ok = self::choice($d['correctionOk'] ?? null, ['Y', 'N'], 'CORRECTION_OK');
+        $systemic = self::choice($d['systemic'] ?? null, self::YNP, 'SYSTEMIC');
+        $repeat = self::choice($d['repeat'] ?? null, self::YNP, 'REPEAT');
+        $repeatNote = self::optional($d['repeatNote'] ?? null, 1000, 'REPEAT_NOTE');
+        if ($repeat === 'YES' && $repeatNote === null) {
+            throw new \InvalidArgumentException('REPEAT_NOTE_REQUIRED');   // tekrarsa önceki kayıt / tarihler yazılır
+        }
+        $scope = self::choice($d['scope'] ?? null, self::SCOPES, 'SCOPE');
+        $scopeNote = self::optional($d['scopeNote'] ?? null, 1000, 'SCOPE_NOTE');
+        $decision = self::choice($d['decision'] ?? null, self::DECISIONS, 'DECISION');
+        $decisionNote = self::optional($d['decisionNote'] ?? null, 1000, 'DECISION_NOTE');
+        if ($decision !== null && $decisionNote === null) {
+            throw new \InvalidArgumentException('DECISION_NOTE_REQUIRED');
+        }
+        if ($decision === 'ENOUGH' && $ok !== 'Y') {
+            throw new \InvalidArgumentException('ENOUGH_NEEDS_VERIFIED');
+        }
+        $this->impactStatus   = $impact;
+        $this->impactNote     = $note;
+        $this->correctionOkFl = $ok;
+        $this->systemicStatus = $systemic;
+        $this->repeatStatus   = $repeat;
+        $this->repeatNote     = $repeatNote;
+        $this->scope          = $scope;
+        $this->scopeNote      = $scopeNote;
+        $this->decision       = $decision;
+        $this->decisionNote   = $decisionNote;
+        $this->evaluatedBy    = $by;
+        $this->evaluatedAt    = $at;
+        return $this;
+    }
+
+    public function getImpactStatus(): ?string      { return $this->impactStatus; }
+    public function getImpactNote(): ?string        { return $this->impactNote; }
+    public function getCorrectionOkFl(): ?string    { return $this->correctionOkFl; }
+    public function getSystemicStatus(): ?string    { return $this->systemicStatus; }
+    public function getRepeatStatus(): ?string      { return $this->repeatStatus; }
+    public function getRepeatNote(): ?string        { return $this->repeatNote; }
+    public function getScope(): ?string             { return $this->scope; }
+    public function getScopeNote(): ?string         { return $this->scopeNote; }
+    public function getDecision(): ?string          { return $this->decision; }
+    public function getDecisionNote(): ?string      { return $this->decisionNote; }
+    public function getEvaluatedAt(): ?\DateTimeImmutable { return $this->evaluatedAt; }
+    public function getEvaluatedBy(): ?AppUser      { return $this->evaluatedBy; }
 
     public function setCorrection(?string $v): self
     {

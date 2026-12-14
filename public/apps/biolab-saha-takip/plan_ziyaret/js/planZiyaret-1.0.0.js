@@ -34,8 +34,6 @@ $.DLNFrame = {
         });
         $('#btnRefresh').on('click', function () { $t.load($t.data.planId); });
         $('#btnGenerate').on('click', function () { $t.generate(); });
-        $('#btnImport').on('click', function () { $('#importFile').val('').trigger('click'); });
-        $('#importFile').on('change', function () { $t.importExcel(this.files[0]); });
         $('#btnApprove').on('click', function () { $t.approve(); });
         $('#btnFix').on('click', function () { $t.fix(); });
         $('#btnDelete').on('click', function () { $t.remove(); });
@@ -82,11 +80,38 @@ $.DLNFrame = {
             if (!sel || sel.planId !== $t.data.planId) { $t.data.week = 1; }
             $t.data.planId = sel ? sel.planId : null;
             $t.renderPlans();
+            $t.renderSteps(sel);
             $t.renderSummary();
             $t.renderWeekOptions();
             $t.renderStaff();
             if ($t.data.staffId) { $t.loadWeek(); } else { $('#week').html('<div class="pz-empty">' + $t.esc($t.tr('PICK_STAFF')) + '</div>'); $('#regions').empty(); }
         });
+    },
+
+    /** Üstte iş akışı: Üret → İncele → Onayla → Ay ay yayınla; o anki adım ve bir cümlelik yönlendirme */
+    renderSteps: function (sel) {
+        const $t = $.DLNFrame;
+        let now = 1;   // 1 üret, 2 incele, 3 onayla, 4 yayınla, 5 hepsi tamam
+        let hint = $t.tr('STEP_HINT_NONE');
+        if (sel && sel.status === 'DRAFT') { now = 2; hint = $t.tr('STEP_HINT_DRAFT'); }
+        else if (sel && sel.status === 'APPROVED') {
+            const months = [];
+            for (let d = new Date(sel.start.substr(0, 7) + '-01T12:00:00'), e = new Date(sel.end + 'T12:00:00'); d <= e; d.setMonth(d.getMonth() + 1)) {
+                months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+            }
+            const pub = ((sel.summary || {}).published) || {};
+            const done = months.filter(function (m) { return pub[m]; }).length;
+            now = done >= months.length ? 5 : 4;
+            hint = $t.tr(now === 5 ? 'STEP_HINT_DONE' : 'STEP_HINT_APPROVED', done, months.length);
+        } else if (sel) { $('#steps').empty(); return; }   // arşiv
+        const names = ['STEP_1', 'STEP_2', 'STEP_3', 'STEP_4'];
+        let h = '<ol>';
+        names.forEach(function (k, i) {
+            const n = i + 1;
+            const cls = n < now ? 'done' : (n === now || (now === 2 && n === 3) ? 'now' : '');
+            h += '<li class="' + cls + '"><b>' + (cls === 'done' ? '&#10003;' : n) + '</b>' + $t.esc($t.tr(k)) + '</li>';
+        });
+        $('#steps').html(h + '</ol><div class="pz-step-hint">' + $t.esc(hint) + '</div>');
     },
 
     generate: function () {
@@ -100,31 +125,6 @@ $.DLNFrame = {
             });
         });
 
-    },
-
-    importExcel: function (file) {
-        const $t = $.DLNFrame;
-        if (!file) { return; }
-        if (!/\.xlsx$/i.test(file.name)) { $.SHT.error($t.tr('ERR_ONLY_XLSX')); return; }
-        $.SHT.confirm('warning', $t.tr('CONFIRM_IMPORT', file.name), function () {
-            const fd = new FormData();
-            fd.append('FILE', file, file.name);
-            $.ajaxq('frame', {
-                url: proxyPath + modulePath + 'setImportExcel',
-                type: 'POST',
-                dataType: 'json',
-                data: fd,
-                processData: false,
-                contentType: false,
-                beforeSend: function () { $('.frame-block').blk(); },
-                success: function (result) {
-                    if (!result || result['resCode'] !== 0) { $.SHT.error((result && result['resMsg']) || 'Dosya okunamadı.'); return; }
-                    $t.load(result['resObject'].planId);
-                },
-                complete: function () { $('.frame-block').ublk(); },
-                error: function () { $('.frame-block').ublk(); $.SHT.error('Sunucuya ulaşılamadı.'); }
-            });
-        });
     },
 
     fix: function () {

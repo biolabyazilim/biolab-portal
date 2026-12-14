@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Netsis verileri · Stok Kontrol</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+
+    <style>
+        /* Sipariş öncesi kontrol ile aynı dil: TypeScript mavisi vurgu, küçük yazı, sıkı alanlar, yumuşak geçişler */
+        body.nd-page {
+            --nd-accent: #3178c6; --nd-accent-soft: rgba(49, 120, 198, .09); --nd-ink: #1b2430; --nd-muted: #6b7686;
+            --nd-line: #e3e8ef; --nd-surface: #fff; --nd-bg: #f6f8fb; --nd-radius: 8px;
+            --nd-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+            --nd-ease: cubic-bezier(.2, .7, .2, 1);
+            background: var(--nd-bg); color: var(--nd-ink); font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+            font-size: 12.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+        }
+        .nd-wrap { max-width: 100%; padding: 14px 18px 28px; }
+
+        /* Kaynak bilgisi: Netsis'ten canlı okunur */
+        .nd-source { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding: 5px 10px;
+                     border: 1px solid var(--nd-line); border-radius: var(--nd-radius); background: var(--nd-surface); color: var(--nd-muted); font-size: 11.5px; }
+        .nd-source .fa-plug { color: var(--nd-accent); }
+        .nd-source .nd-sep { width: 1px; height: 14px; background: var(--nd-line); }
+        .nd-source-pick { flex: 0 0 130px; }
+        .nd-source label { font-size: 11px !important; color: var(--nd-muted); }
+
+        /* Veri seti: tek parça sekme düğmesi, etkin olan kayan zeminle */
+        .nd-sets { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+        .nd-sets-track { display: inline-flex; gap: 2px; padding: 3px; background: #eaeef4; border-radius: var(--nd-radius); }
+        .nd-set { padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--nd-muted);
+                  font-size: 12px; font-weight: 600; cursor: pointer; transition: background .18s var(--nd-ease), color .18s, box-shadow .18s; }
+        .nd-set i { margin-right: 5px; font-size: 11px; opacity: .85; }
+        .nd-set:hover { color: var(--nd-ink); }
+        .nd-set.active { background: var(--nd-surface); color: var(--nd-accent); box-shadow: 0 1px 3px rgba(27, 36, 48, .12); }
+        .nd-set:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 1px; }
+        .nd-set-hint { margin-left: auto; color: var(--nd-muted); font-size: 11px; font-family: var(--nd-mono); }
+
+        /* Süzgeçler */
+        .nd-filter-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; margin: 0 0 10px; padding: 8px 10px;
+                         background: var(--nd-surface); border: 1px solid var(--nd-line); border-radius: var(--nd-radius); }
+        .nd-field { display: flex; flex-direction: column; gap: 2px; animation: nd-in .22s var(--nd-ease) both; }
+        .nd-field label { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--nd-muted); }
+        .nd-field select, .nd-field input[type=date], .nd-field input[type=search] {
+            height: 28px; padding: 2px 8px; font-size: 12px; border: 1px solid var(--nd-line); border-radius: 6px; box-shadow: none;
+            transition: border-color .15s, box-shadow .15s; }
+        .nd-field select:focus, .nd-field input:focus { border-color: var(--nd-accent); box-shadow: 0 0 0 3px var(--nd-accent-soft); outline: 0; }
+        .nd-field-search { flex: 1 1 220px; position: relative; }
+        .nd-field-search .fa-search { position: absolute; left: 9px; bottom: 9px; color: var(--nd-muted); font-size: 10px; pointer-events: none; }
+        .nd-field-search input { padding-left: 25px !important; }
+        .nd-check { display: flex; align-items: center; gap: 5px; height: 28px; margin: 0; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; color: var(--nd-ink); }
+        .nd-check input { accent-color: var(--nd-accent); }
+        .nd-filter-bar .select2-container .select2-selection--single { height: 28px; }
+
+        /* Liste (jqGrid): küçük yazı, sıkı satır, yumuşak satır vurgusu */
+        .nd-card { background: var(--nd-surface); border: 1px solid var(--nd-line); border-radius: var(--nd-radius); overflow: hidden;
+                   animation: nd-in .28s var(--nd-ease) both; }
+        .nd-card .ui-jqgrid { font-size: 12px; border: 0; }
+        .nd-card .ui-jqgrid .ui-jqgrid-htable th { padding: 5px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+                                                  color: var(--nd-muted); background: #f8fafc; }
+        .nd-card .ui-jqgrid tr.jqgrow td { padding: 4px 6px; vertical-align: middle; white-space: normal; font-size: 12px; transition: background .12s; }
+        .nd-card .ui-jqgrid tr.jqgrow:hover td { background: #f4f8fd; }
+        .nd-card .ui-jqgrid tr.jqgrow.nd-row-expired td { background: #fff6f5; }
+        .nd-card .ui-jqgrid tr.jqgrow.nd-row-soon td { background: #fffbf3; }
+        .nd-card .ui-jqgrid .ui-pg-table { font-size: 11.5px; }
+        .nd-grid-msg { padding: 18px 12px; text-align: center; color: var(--nd-muted); font-size: 12px; }
+        .nd-mono { font-family: var(--nd-mono); font-size: 11.5px; }
+        .nd-sub { color: var(--nd-muted); font-size: 11px; }
+        .nd-neg { color: #c4321f; }
+
+        .nd-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; white-space: nowrap; line-height: 1.5; }
+        .nd-badge-ok     { background: #e6f4ec; color: #1f8a4c; }
+        .nd-badge-warn   { background: #fff2dc; color: #b26a00; }
+        .nd-badge-danger { background: #fde9e6; color: #c4321f; }
+        .nd-badge-info   { background: var(--nd-accent-soft); color: var(--nd-accent); }
+        .nd-badge-wait   { background: #eef1f5; color: #5d6b7c; }
+
+        @keyframes nd-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+        @media (max-width: 767px) { .nd-wrap { padding: 10px; } .nd-set-hint { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .nd-field, .nd-card { animation: none; } .nd-set, .nd-field select, .nd-field input { transition: none; } }
+        [hidden] { display: none !important; }
+        /* Sütun başlıkları kesilmesin: kelime kelime alt satıra geçer, harf aralığı ve yan boşluk dar; başlıklar alta hizalı */
+        body.nd-page .ui-jqgrid .ui-jqgrid-htable th { vertical-align: bottom; letter-spacing: 0; padding-left: 5px !important; padding-right: 5px !important; }
+        body.nd-page .ui-jqgrid .ui-jqgrid-htable th div { height: auto; white-space: normal; line-height: 1.25; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block nd-page">
+<div class="autoheight">
+    <div class="container-fluid nd-wrap">
+
+        <h1 class="sr-only" data-tr="PAGE_TITLE">Netsis verileri</h1>
+
+        <!-- Kaynak: Netsis şirketi (yıl) + son okuma zamanı -->
+        <div class="nd-source" role="status">
+            <i class="fas fa-plug" aria-hidden="true"></i>
+            <span>Netsis'ten canlı okunur (salt okunur)</span>
+            <span class="nd-sep"></span>
+            <label for="DATABASE" class="mb-0" style="font-weight:600">Şirket</label>
+            <div class="nd-source-pick"><select id="DATABASE" name="DATABASE" class="form-control" style="width:100%"></select></div>
+            <span class="nd-sep"></span>
+            <span id="readAt" class="nd-sub">—</span>
+        </div>
+
+        <!-- Veri seti -->
+        <div class="nd-sets">
+          <div class="nd-sets-track" id="ndSets" role="tablist" aria-label="Veri seti">
+            <button type="button" class="nd-set active" data-set="stock"><i class="fas fa-warehouse"></i>Depo stokları</button>
+            <button type="button" class="nd-set" data-set="material"><i class="fas fa-tags"></i>Stok kartları</button>
+            <button type="button" class="nd-set" data-set="lot"><i class="fas fa-hourglass-half"></i>Lot / SKT</button>
+            <button type="button" class="nd-set" data-set="move"><i class="fas fa-exchange-alt"></i>Hareketler</button>
+            <button type="button" class="nd-set" data-set="order"><i class="fas fa-truck"></i>Satın alma siparişleri</button>
+            <button type="button" class="nd-set" data-set="datecheck"><i class="fas fa-calendar-times"></i>Tarih kontrolü</button>
+          </div>
+            <span class="nd-set-hint" id="setHint"></span>
+        </div>
+
+        <!-- Süzgeçler: veri setine göre bazıları gizlenir (data-sets) -->
+        <div class="nd-filter-bar">
+            <div class="nd-field">
+                <label for="F_DEPOT">Depo</label>
+                <select id="F_DEPOT" class="form-control">
+                    <option value="1,11">Depo 1 ve 11</option>
+                    <option value="11">Depo 11 (merkez)</option>
+                    <option value="1">Depo 1</option>
+                    <option value="ALL">Tüm depolar</option>
+                </select>
+            </div>
+            <div class="nd-field" data-sets="move order">
+                <label for="F_DATE_FROM">Başlangıç</label>
+                <input type="date" id="F_DATE_FROM" class="form-control">
+            </div>
+            <div class="nd-field" data-sets="move order">
+                <label for="F_DATE_TO">Bitiş</label>
+                <input type="date" id="F_DATE_TO" class="form-control">
+            </div>
+            <div class="nd-field" data-sets="move">
+                <label for="F_HTUR">Hareket türü</label>
+                <select id="F_HTUR" class="form-control">
+                    <option value="">Tümü</option>
+                    <option value="A">A · Devir</option>
+                    <option value="B">B · Depo transferi</option>
+                    <option value="E">E · Maliyet</option>
+                    <option value="H">H · İrsaliye</option>
+                    <option value="I">I · Kapalı fatura</option>
+                    <option value="J">J · Açık fatura</option>
+                    <option value="K">K · Muht. müş. fatura</option>
+                    <option value="L">L · İade</option>
+                </select>
+            </div>
+            <div class="nd-field" data-sets="move">
+                <label for="F_GCKOD">Giriş / çıkış</label>
+                <select id="F_GCKOD" class="form-control">
+                    <option value="">Tümü</option>
+                    <option value="G">Giriş</option>
+                    <option value="C">Çıkış</option>
+                </select>
+            </div>
+            <div class="nd-field" data-sets="lot">
+                <label for="F_EXPIRY_DAYS">SKT</label>
+                <select id="F_EXPIRY_DAYS" class="form-control">
+                    <option value="0">Tümü</option>
+                    <option value="1">Süresi geçmiş</option>
+                    <option value="30">30 gün içinde</option>
+                    <option value="90">90 gün içinde</option>
+                    <option value="180">180 gün içinde</option>
+                </select>
+            </div>
+            <div class="nd-field nd-field-search">
+                <label for="F_Q">Ara</label>
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="F_Q" class="form-control" placeholder="Stok kodu, adı ya da üretici kodu" autocomplete="off">
+            </div>
+            <label class="nd-check" data-sets="stock material lot order">
+                <input type="checkbox" id="F_ONLY_BALANCE" checked>
+                <span id="onlyBalanceText">Yalnız bakiyesi olanlar</span>
+            </label>
+            <label class="nd-check" title="Netsis stok kartında GRUP_KODU = ARUNA">
+                <input type="checkbox" id="F_ARUNA" checked> Yalnız ARUNA grubu
+            </label>
+        </div>
+
+        <!-- Liste: jqGrid (getGridList). Kolonlar veri setine göre kurulur. -->
+        <div class="nd-card" id="gridBox">
+            <table id="jqGrid"></table>
+            <div id="jqGridPager"></div>
+            <div id="gridMsg" class="nd-grid-msg" hidden></div>
+        </div>
+
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="js/netsisData-1.0.0.js?v=1.2.0"></script>
+</body>
+</html>

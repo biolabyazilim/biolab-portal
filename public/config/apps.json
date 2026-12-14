@@ -59,6 +59,15 @@
       "target": "_blank"
     },
     {
+      "code": "STOK_KONTROL",
+      "name": "Stok Kontrol",
+      "description": "Netsis depo stokları, lot / SKT ve sipariş takibi (ARUNA)",
+      "icon": "fa-boxes",
+      "url": "./apps/biolab-inventory-management/login.html",
+      "status": "active",
+      "target": "_blank"
+    },
+    {
       "code": "DEFINITIONS",
       "name": "Biolab Yönetim",
       "description": "Kullanıcı, şirket, rol ve yetki tanımları",

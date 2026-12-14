@@ -23,9 +23,12 @@ $(document).ready(function () {
 
 $.DLNFrame = {
     opt:{
-        sources:    ['PROCESS', 'INTERNAL_AUDIT', 'EXTERNAL_AUDIT', 'COMPLAINT', 'EMPLOYEE', 'QC', 'EQA', 'DOCUMENTATION', 'TRAINING', 'OHS',
-                     'INCIDENT', 'NEAR_MISS', 'SUPPLIER', 'OTHER'],
-        severities: ['MINOR', 'MAJOR', 'CRITICAL'],
+        sources:    ['COMPLAINT', 'PREANALYTIC', 'ANALYTIC', 'POSTANALYTIC', 'SUPPORT', 'QMS', 'OTHER'],   // FR20 tespit süreci
+        severities: ['MINOR', 'MAJOR', 'CRITICAL'],                                                        // kritiklik A / B / C
+        processes:  ['KA', 'NK', 'KY', 'AN', 'QC', 'RP', 'DN', 'DP', 'BS', 'DG'],                         // FR73 süreç
+        categories: ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'],                                      // FR73 kategori
+        staffModes: ['NAMED', 'UNKNOWN', 'NA'],
+        actions:    ['AA01', 'AA02', 'AA03', 'AA04', 'AA05', 'AA06', 'AA07', 'AA08', 'AA09'],               // FR73 anlık aksiyon
         steps:      ['REPORTED', 'ANALYSIS', 'ACTION', 'VERIFY', 'CLOSED'],
         chips:      ['ALL', 'OPEN', 'OVERDUE', 'STOPPED', 'REPORTED', 'ANALYSIS', 'ACTION', 'VERIFY', 'CLOSED', 'REJECTED'],
         verifyDays: 30
@@ -68,6 +71,27 @@ $.DLNFrame = {
         $('#btnRefresh').click(function () { $t.loadList(); if ($d.currentId) { $t.openDetail($d.currentId); } });
         $('#btnExcel').click(function () { $t.excel(); });
         $('#btnNew').click(function () { $t.openNew(); });
+        $('#btnTopics').click(function () { $t.openTopics(); });
+        $('#detail').on('click', '.js-open-nc', function (e) { e.preventDefault(); $t.openDetail($(this).data('id')); });
+        $('#detail').on('click', '.js-add-att', function () { $('#ATT_ADD').val('').trigger('click'); });
+        $('#ATT_ADD').on('change', function () { $t.uploadAttachments(this.files); });
+        $('#detail').on('click', '.js-get-att', function (e) { e.preventDefault(); $t.downloadAttachment($(this).data('id')); });
+        $('#detail').on('click', '.js-del-att', function () { $t.deleteAttachment($(this).data('id')); });
+        $('#btnTopicSave').click(function () { $t.saveTopic(); });
+        $('#modalTopic').on('hidden.bs.modal', function () { if ($('#modalTopics').hasClass('show')) { $('body').addClass('modal-open'); } });
+        $('#modalTopics')
+            .on('click', '.tp-item', function () {
+                const lv = $(this).data('level');
+                if (lv === 3) { return; }
+                $t.data.tp['sel' + lv] = $(this).data('id');
+                if (lv === 1) { $t.data.tp.sel2 = null; }
+                $t.renderTopics();
+            })
+            .on('click', '.js-tp-add', function () { $t.openTopicEdit(0, $(this).data('level')); })
+            .on('click', '.js-tp-edit', function (e) { e.stopPropagation(); $t.openTopicEdit($(this).closest('.tp-item').data('id')); })
+            .on('click', '.js-tp-up', function (e) { e.stopPropagation(); $t.moveTopic($(this).closest('.tp-item').data('id'), -1); })
+            .on('click', '.js-tp-down', function (e) { e.stopPropagation(); $t.moveTopic($(this).closest('.tp-item').data('id'), 1); })
+            .on('click', '.js-tp-toggle', function (e) { e.stopPropagation(); $t.toggleTopic($(this).closest('.tp-item').data('id')); });
         $('#searchField').on('input', function () { $d.search = $.trim($(this).val()); clearTimeout($t.searchTimer); $t.searchTimer = setTimeout($t.loadList, 250); });
         $('#onlyMine').on('change', function () { $d.mine = this.checked; $t.loadList(); });
         $('#chips').on('click', '.nc-chip', function () { $d.filter = $(this).data('filter'); $t.loadList(); });
@@ -86,6 +110,10 @@ $.DLNFrame = {
         $det.on('click', '.js-complete', function () { $t.openComplete($(this).data('id')); });
         $det.on('click', '.js-verify', function () { $t.openVerify(); });
         $det.on('click', '.js-save-assessment', function () { $t.saveAssessment(); });
+        $det.on('click', '.js-save-evaluation', function () { $t.saveEvaluation(); });
+        $det.on('click', '.js-add-ref', function () { $t.openRef(0); });
+        $det.on('click', '.js-edit-ref', function () { $t.openRef($(this).data('id')); });
+        $det.on('click', '.js-del-ref', function () { $t.deleteRef($(this).data('id')); });
         $det.on('click', '.js-add-doc', function () { $t.openDoc(); });
         $det.on('click', '.js-del-doc', function () { $t.deleteDoc($(this).data('id')); });
         // Seçenek düğmeleri (yeniden tıklayınca seçim kalkar = belirtilmedi); bağlı alanlar aç / kapanır
@@ -99,8 +127,13 @@ $.DLNFrame = {
             $t.syncAssessment($seg.closest('.nc-assess'));
         });
         $('#btnDocSave').click(function () { $t.saveDoc(); });
+        $('#btnRefSave').click(function () { $t.saveRef(); });
 
         $('#btnNewSave').click(function () { $t.saveNew(); });
+        // Başlık listesi kademeli: ana başlık → alt başlık → uygunsuzluk türü
+        $('#NC_TOPIC1').on('change', function () { $t.fillTopic(2, $(this).val()); $t.fillTopic(3, null); $t.topicOther(); });
+        $('#NC_TOPIC2').on('change', function () { $t.fillTopic(3, $(this).val()); $t.topicOther(); });
+        $('#NC_TOPIC3').on('change', function () { $t.topicOther(); });
         $('#btnEvalSave').click(function () { $t.saveEvaluate(); });
         $('#btnOwnerSave').click(function () { $t.saveOwner(); });
         $('#btnReopenSave').click(function () { $t.saveReopen(); });
@@ -117,6 +150,7 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         $t.request('getOptions', {}, function (result) {
             $t.data.o = result['resObject'];
+            $('#btnTopics').prop('hidden', !$t.data.o.quality);
             $('#mineWrap').prop('hidden', !$t.data.o.viewAll);   // yalnızca her şeyi görenler için "Bana ait" anlamlı
             $t.loadList(function () {
                 if ($t.data.deepLinkId) { $t.openDetail($t.data.deepLinkId); $t.data.deepLinkId = null; }
@@ -179,8 +213,13 @@ $.DLNFrame = {
         }
         rows.forEach(function (r) {
             const $item = $('<div class="nc-item">').attr('data-id', r.ncId).toggleClass('is-current', r.ncId === $d.currentId).toggleClass('is-late', r.overdue && r.status !== 'CLOSED' && r.status !== 'REJECTED');
-            const $badges = $('<div>').append($('<span class="nc-badge">').addClass('st-' + r.status).text(L['ST_' + r.status]), ' ',
-                $('<span class="nc-badge">').addClass('sev-' + r.severity).text(L['SEV_' + r.severity]));
+            const $badges = $('<div>').append($('<span class="nc-badge">').addClass('st-' + r.status).text(L['ST_' + r.status]));
+            if (r.status !== 'REPORTED' && r.status !== 'REJECTED') {   // kritiklik kalite değerlendirince belirlenir
+                $badges.append(' ', $('<span class="nc-badge">').addClass('sev-' + r.severity).text(L['SEV_' + r.severity]));
+            }
+            if (r.urgent) {
+                $badges.append(' ', $('<span class="nc-badge nc-late">').append($('<i class="fas fa-bolt mr-1">'), document.createTextNode(L['URGENT'])));
+            }
             if (r.overdue && r.status !== 'CLOSED' && r.status !== 'REJECTED') {
                 $badges.append(' ', $('<span class="nc-badge nc-late">').text(L['OVERDUE']));
             }
@@ -216,7 +255,8 @@ $.DLNFrame = {
         const $head = $('<div>').append($('<div class="d-flex flex-wrap align-items-center" style="gap:6px">').append(
             $('<span class="nc-title">').text(d.ncNo),
             $('<span class="nc-badge">').addClass('st-' + d.status).text(L['ST_' + d.status]),
-            $('<span class="nc-badge">').addClass('sev-' + d.severity).text(L['SEV_' + d.severity]),
+            d.status !== 'REPORTED' && d.status !== 'REJECTED' ? $('<span class="nc-badge">').addClass('sev-' + d.severity).text(L['SEV_' + d.severity]) : null,
+            d.urgent && d.status === 'REPORTED' ? $('<span class="nc-badge nc-late">').append($('<i class="fas fa-bolt mr-1">'), document.createTextNode(L['URGENT'])) : null,
             d.overdue ? $('<span class="nc-badge nc-late">').text(L['OVERDUE']) : null,
             d.round > 1 ? $('<span class="nc-badge st-ANALYSIS">').text($t.fmt(L['ROUND'], d.round)) : null),
             $('<div class="nc-title mt-1" style="font-weight:600">').text(d.title));
@@ -242,9 +282,24 @@ $.DLNFrame = {
         // Alanlar
         const field = function (label, value) { return $('<div class="nc-field">').append($('<label>').text(label), $('<div>').text(value || '—')); };
         $c.append($('<div class="nc-grid">').append(
-            field(L['F_SOURCE'], L['SRC_' + d.source]), field(L['F_DEPARTMENT'], d.departmentName), field(L['F_DETECTED'], $t.fmtDate(d.detectedDate)),
-            field(L['F_REPORTER'], d.reporterName), field(L['F_OWNER'], d.ownerName), field(L['F_DUE'], $t.fmtDate(d.dueDate)),
+            field(L['F_LOCATION'], d.locationName), field(L['F_DEPARTMENT'], d.departmentName), field(L['F_SOURCE'], L['SRC_' + d.source] || d.source),
+            field(L['F_EVENT_PLACE'], d.eventPlace),
+            field(L['F_DETECTED'], $t.fmtDate(d.detectedDate) + (d.detectedTime ? ' ' + d.detectedTime : '')),
+            field(L['F_REPORTER'], d.reporterName + (d.reporterCode ? ' (' + d.reporterCode + ')' : '')), field(L['F_REPORTER_TITLE'], d.reporterTitle),
+            d.processCode ? field(L['F_PROCESS_CODE'], L['PRC_' + d.processCode]) : null, d.categoryCode ? field(L['F_CATEGORY_CODE'], L['CAT_' + d.categoryCode]) : null,
+            d.staffMode ? field(L['F_STAFF'], d.staffMode === 'NAMED' ? d.staffName : L['STAFF_' + d.staffMode]) : null, d.fr73Ref ? field(L['F_FR73'], d.fr73Ref) : null,
+            field(L['F_OWNER'], d.ownerName), field(L['F_DUE'], $t.fmtDate(d.dueDate)),
             d.verifyDueDate ? field(L['F_VERIFY_DUE'], $t.fmtDate(d.verifyDueDate)) : null));
+        $c.append($t.renderAttachments(d));
+        if (d.topicPath) {
+            $c.append($t.block('fa-sitemap', L['SEC_TOPIC'], $('<div class="nc-text">').text(d.topicPath + (d.topicNote ? ' — ' + d.topicNote : ''))));
+        }
+        if (d.affectedRef) {
+            $c.append($t.block('fa-crosshairs', L['F_AFFECTED_REF'], $('<div class="nc-text">').text(d.affectedRef)));
+        }
+        if (d.actionCodes && d.actionCodes.length) {
+            $c.append($t.block('fa-bolt', L['IMMEDIATE_TITLE'], $('<ul class="mb-0 pl-3">').append(d.actionCodes.map(function (k) { return $('<li>').text(L['AA_' + k]); }))));
+        }
 
         // Tanım
         $c.append($t.block('fa-align-left', L['F_DESCRIPTION'], $('<div class="nc-text">').text(d.description)));
@@ -253,7 +308,15 @@ $.DLNFrame = {
         }
 
         // Risk ve etki (FR18): yetkilide düzenlenebilir
-        $c.append($t.renderAssessment(d));
+        if ($t.data.o.quality) { $c.append($t.renderAssessment(d)); }   // risk ve etki / kalite değerlendirmesi yalnızca kalite yönetime görünür
+
+        // Kalite değerlendirmesi (FR20): hasta/sonuç etkisi, düzeltme doğrulaması, tekrar riski, DÖF kararı
+        if ($t.data.o.quality) { $c.append($t.renderEvaluation(d)); }
+
+        // İlgili prosedür / talimat (denetçi sorusu: hangi prosedür kapsamında, talimat uygulandı mı)
+        if (d.status !== 'REJECTED') {
+            $c.append($t.renderRefs(d));
+        }
 
         // Düzeltme ve kök neden: yetkilide düzenlenebilir
         if (can.analyze) {
@@ -386,39 +449,271 @@ $.DLNFrame = {
 
     /* ---------------- Yeni bildirim ---------------- */
 
+    // Başlık listesi: seviye 1 hep dolu; 2. ve 3. seviye bir üst seçime göre dolar
+    fillTopic: function (level, parentId) {
+        const $t = $.DLNFrame;
+        const items = $t.data.o.topics.filter(function (x) { return level === 1 ? x.level === 1 : (parentId && x.level === level && String(x.parentId) === String(parentId)); });
+        $t.fillSelect($('#NC_TOPIC' + level), items, $('#modalNew'), null, true);
+    },
+
+    // "Diğer" türü seçilince açıklama alanı zorunlu olarak açılır
+    topicOther: function () {
+        const $t = $.DLNFrame;
+        const id = $('#NC_TOPIC3').val();
+        const t = id ? $t.data.o.topics.filter(function (x) { return String(x.id) === String(id); })[0] : null;
+        const other = !!(t && t.other);
+        $('#wrapTopicNote').prop('hidden', !other);
+        if (!other) { $('#NC_TOPIC_NOTE').val(''); }
+    },
+
     openNew: function () {
         const $t = $.DLNFrame;
         const $d = $t.data;
         const L = $d.lang;
-        $('#NC_TITLE, #NC_DESCRIPTION, #NC_CORRECTION').val('');
+        $('#NC_DESCRIPTION, #NC_CORRECTION, #NC_AFFECTED, #NC_PLACE, #NC_TIME, #NC_TOPIC_NOTE').val('');
         $('#NC_DETECTED').val($t.today());
-        $t.fillSelect($('#NC_SOURCE'), $t.opt.sources.map(function (s) { return { id: s, text: L['SRC_' + s] }; }), $('#modalNew'), 'PROCESS');
-        $t.fillSelect($('#NC_SEVERITY'), $t.opt.severities.map(function (s) { return { id: s, text: L['SEV_' + s] }; }), $('#modalNew'), 'MINOR');
+        $('#NC_URGENT').prop('checked', false);
+        $('#NC_FILES').val('');
+        const $a = $('#newActions').empty();
+        $t.opt.actions.forEach(function (k) {
+            $a.append($('<div class="custom-control custom-checkbox">').append($('<input type="checkbox" class="custom-control-input">').attr({ id: 'NA_' + k, value: k }),
+                $('<label class="custom-control-label">').attr('for', 'NA_' + k).text(L['AA_' + k])));
+        });
+        $t.fillTopic(1, null); $t.fillTopic(2, null); $t.fillTopic(3, null); $t.topicOther();
+        // Otomatik alanlar: bildiren, kullanıcı kodu, görev, şube, birim, bildirim tarihi / saati (sistem doldurur, değiştirilemez)
+        const me = $d.o.me || {};
+        const now = new Date();
+        const auto = function (label, value) { return $('<div>').append($('<label>').text(label), $('<div>').text(value || '—')); };
+        $('#newAuto').empty().append(auto(L['AUTO_NO'], L['AUTO_NO_VALUE']), auto(L['F_REPORTER'], me.name), auto(L['F_REPORTER_CODE'], me.code), auto(L['F_REPORTER_TITLE'], me.title),
+            auto(L['F_LOCATION'], me.hasLocation ? me.location : null), auto(L['F_DEPARTMENT'], me.hasDepartment ? me.department : null),
+            auto(L['AUTO_DATE'], $t.fmtDate($t.isoDate(now)) + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2)), auto(L['AUTO_STATUS'], L['ST_REPORTED']));
+        // Görev kaydı yoksa birim / şube seçimi açılır
+        const needLoc = !me.hasLocation && ($d.o.locations || []).length > 0;
+        const needDep = !me.hasDepartment;
+        $('#newManualOrg').prop('hidden', !(needLoc || needDep));
+        $('#wrapLocation').prop('hidden', !needLoc);
+        $('#wrapDepartment').prop('hidden', !needDep);
+        $t.fillSelect($('#NC_LOCATION'), $d.o.locations || [], $('#modalNew'), null, true);
         $t.fillSelect($('#NC_DEPARTMENT'), $d.o.departments, $('#modalNew'), null, true);
-        $('#newAssessment').empty().append($t.buildAssessment({}, false));
         $('#modalNew').modal('show');
     },
 
     saveNew: function () {
         const $t = $.DLNFrame;
         const L = $t.data.lang;
+        const me = $t.data.o.me || {};
         const data = {
-            TITLE: $.trim($('#NC_TITLE').val()), DESCRIPTION: $.trim($('#NC_DESCRIPTION').val()), SOURCE: $('#NC_SOURCE').val(), SEVERITY: $('#NC_SEVERITY').val(),
-            DEPARTMENT_ID: $('#NC_DEPARTMENT').val(), DETECTED_DATE: $('#NC_DETECTED').val(), CORRECTION: $.trim($('#NC_CORRECTION').val())
+            TOPIC_ID: $('#NC_TOPIC3').val() || '', TOPIC_NOTE: $.trim($('#NC_TOPIC_NOTE').val()), EVENT_PLACE: $.trim($('#NC_PLACE').val()),
+            DESCRIPTION: $.trim($('#NC_DESCRIPTION').val()), CORRECTION: $.trim($('#NC_CORRECTION').val()), AFFECTED_REF: $.trim($('#NC_AFFECTED').val()),
+            ACTIONS: $('#newActions input:checked').map(function () { return this.value; }).get().join(','),
+            DETECTED_DATE: $('#NC_DETECTED').val(), DETECTED_TIME: $('#NC_TIME').val() || '', URGENT: $('#NC_URGENT').is(':checked') ? 'Y' : 'N',
+            LOCATION_ID: me.hasLocation ? '' : ($('#NC_LOCATION').val() || ''), DEPARTMENT_ID: me.hasDepartment ? '' : ($('#NC_DEPARTMENT').val() || '')
         };
-        $.extend(data, $t.readAssessment($('#newAssessment .nc-assess')));
-        if (data.STOP_ANALYSIS === 'Y' && !data.STOP_REASON) { $t.warn(L['ERR_STOP_REASON_REQUIRED']); return; }
-        if (data.PATIENT_INFORMED === 'Y' && !data.PATIENT_INFORMER) { $t.warn(L['ERR_INFORMER_REQUIRED']); return; }
-        if (!data.TITLE || !data.DESCRIPTION || !data.DEPARTMENT_ID || !data.DETECTED_DATE) {
-            $t.warn(L['ERR_NEW_INPUT']);
-            return;
-        }
-        $t.request('setNc', data, function (result) {
+        if (!data.TOPIC_ID) { $t.warn(L['ERR_TOPIC']); return; }
+        if (!$('#wrapTopicNote').prop('hidden') && !data.TOPIC_NOTE) { $t.warn(L['ERR_TOPIC_NOTE_REQUIRED']); return; }
+        if (data.ACTIONS.split(',').indexOf('AA09') >= 0 && !data.CORRECTION) { $t.warn(L['ERR_ACTION_OTHER_REQUIRED']); return; }
+        if (!data.EVENT_PLACE || !data.DESCRIPTION || !data.DETECTED_DATE || !data.DETECTED_TIME) { $t.warn(L['ERR_NEW_INPUT']); return; }
+        if (!me.hasDepartment && !data.DEPARTMENT_ID) { $t.warn(L['ERR_NEW_INPUT']); return; }
+        if (!me.hasLocation && ($t.data.o.locations || []).length > 0 && !data.LOCATION_ID) { $t.warn(L['ERR_LOCATION']); return; }
+        const files = $('#NC_FILES')[0].files;
+        const bad = $t.checkFiles(files, 0);
+        if (bad) { $t.warn(bad); return; }
+        const done = function (result) {
             $('#modalNew').modal('hide');
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.data.filter = 'ALL';
             $t.reload(result['resObject']['NC_ID']);
+        };
+        if (!files.length) { $t.request('setNc', data, done); return; }
+        const fd = new FormData();
+        Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+        Array.prototype.forEach.call(files, function (f) { fd.append('FILES[]', f, f.name); });
+        $t.requestForm('setNc', fd, done);
+    },
+
+    /* ---------------- Ekler (belge / fotoğraf) ---------------- */
+
+    fmtSize: function (n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; },
+
+    // Tarayıcı tarafı ön kontrol (sunucu aynı kuralları yeniden denetler): tür, boyut, kayıt başına sayı
+    checkFiles: function (files, have) {
+        const L = $.DLNFrame.data.lang;
+        if (have + files.length > 10) { return L['ERR_ATTACH_COUNT']; }
+        for (let i = 0; i < files.length; i++) {
+            const ext = (files[i].name.split('.').pop() || '').toLowerCase();
+            if (['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx'].indexOf(ext) < 0) { return L['ERR_ATTACH_TYPE'] + ' (' + files[i].name + ')'; }
+            if (files[i].size > 10485760) { return L['ERR_ATTACH_SIZE'] + ' (' + files[i].name + ')'; }
+            if (files[i].size <= 0) { return L['ERR_ATTACH_EMPTY'] + ' (' + files[i].name + ')'; }
+        }
+        return '';
+    },
+
+    renderAttachments: function (d) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const $ul = $('<ul class="list-unstyled mb-0">');
+        d.attachments.forEach(function (a) {
+            const icon = a.mime.indexOf('image/') === 0 ? 'fa-file-image' : (a.mime === 'application/pdf' ? 'fa-file-pdf' : (/sheet|excel/.test(a.mime) ? 'fa-file-excel' : 'fa-file-word'));
+            $ul.append($('<li class="d-flex align-items-center mb-1">').append(
+                $('<i class="fas mr-2">').addClass(icon).css('color', '#98a2b3'),
+                $('<a href="#" class="js-get-att">').attr('data-id', a.id).text(a.name),
+                $('<span class="nc-hint ml-2">').text($t.fmtSize(a.size) + (a.byName ? ' · ' + a.byName : '') + (a.at ? ' · ' + a.at : '')),
+                a.canDelete ? $('<button type="button" class="btn btn-xs btn-link text-danger js-del-att ml-auto">').attr({ 'data-id': a.id, title: L['ATTACH_DELETE'] }).append('<i class="fas fa-trash">') : null));
         });
+        if (!d.attachments.length) { $ul.append($('<li class="nc-hint">').text(L['ATTACH_NONE'])); }
+        return $t.block('fa-paperclip', L['ATTACH_TITLE'], $ul,
+            d.can.attach ? $('<div class="mt-2">').append($('<button type="button" class="btn btn-sm btn-default js-add-att">').append($('<i class="fas fa-plus">'), document.createTextNode(' ' + L['BTN_ATTACH']))) : null,
+            $('<div class="nc-hint mt-1">').text(L['ATTACH_HINT']));
+    },
+
+    uploadAttachments: function (files) {
+        const $t = $.DLNFrame;
+        if (!files || !files.length) { return; }
+        const bad = $t.checkFiles(files, $('#detail .js-get-att').length);
+        if (bad) { $t.warn(bad); return; }
+        const fd = new FormData();
+        fd.append('NC_ID', $t.data.currentId);
+        Array.prototype.forEach.call(files, function (f) { fd.append('FILES[]', f, f.name); });
+        $t.requestForm('setAttachment', fd, function (result) {
+            $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+            $t.reload();
+        });
+    },
+
+    // Dosya, yetki kontrolünden geçerek sunucudan gelir ve tarayıcıya indirilir
+    downloadAttachment: function (id) {
+        const $t = $.DLNFrame;
+        $t.request('getAttachment', { ATTACHMENT_ID: id }, function (result) {
+            const o = result['resObject'];
+            const bytes = Uint8Array.from(atob(o.base64), function (c) { return c.charCodeAt(0); });
+            const url = URL.createObjectURL(new Blob([bytes], { type: o.mime }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = o.fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        });
+    },
+
+    deleteAttachment: function (id) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        $.fn.nty({
+            type: 'information', text: L['CONFIRM_DELETE_ATTACH'],
+            buttons: [
+                { text: L['BTN_YES_TEXT'], onClick: function ($noty) {
+                    $noty.close();
+                    $t.request('deleteAttachment', { ATTACHMENT_ID: id }, function (result) {
+                        $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+                        $t.reload();
+                    });
+                } },
+                { text: L['BTN_NO_TEXT'] }
+            ]
+        });
+    },
+
+    /* ---------------- Başlık listesi yönetimi (kalite) ---------------- */
+
+    openTopics: function () {
+        const $t = $.DLNFrame;
+        $t.data.tp = { sel1: null, sel2: null };
+        $t.loadTopics(function () { $('#modalTopics').modal('show'); });
+    },
+
+    loadTopics: function (done) {
+        const $t = $.DLNFrame;
+        $t.request('getTopics', {}, function (result) {
+            $t.data.topicsAll = result['resObject'];
+            $t.syncTopicOptions();
+            $t.renderTopics();
+            if (done) { done(); }
+        });
+    },
+
+    // Bildirim formundaki kademeli listeyi (yalnızca etkin ve üstü etkin başlıklar) yönetim listesiyle eşler
+    syncTopicOptions: function () {
+        const $t = $.DLNFrame;
+        const all = $t.data.topicsAll;
+        const byId = {};
+        all.forEach(function (x) { byId[x.id] = x; });
+        const ok = function (x) { return x.active && (x.parentId === null || (byId[x.parentId] && ok(byId[x.parentId]))); };
+        $t.data.o.topics = all.filter(ok).map(function (x) { return { id: x.id, parentId: x.parentId, level: x.level, name: x.name, other: x.other }; });
+    },
+
+    renderTopics: function () {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const tp = $t.data.tp;
+        const all = $t.data.topicsAll;
+        [1, 2, 3].forEach(function (lv) {
+            const $col = $('#tpCol' + lv).empty();
+            const parent = lv === 1 ? true : (lv === 2 ? tp.sel1 : tp.sel2);
+            $('.js-tp-add[data-level="' + lv + '"]').prop('disabled', !parent);
+            if (!parent) { $col.append($('<div class="tp-empty">').text(L['TOPIC_SELECT_PARENT'])); return; }
+            const items = all.filter(function (x) { return x.level === lv && (lv === 1 || x.parentId === parent); });
+            if (!items.length) { $col.append($('<div class="tp-empty">').text(L['TOPIC_EMPTY'])); return; }
+            items.forEach(function (x, i) {
+                const $r = $('<div class="tp-item">').attr({ 'data-id': x.id, 'data-level': lv })
+                    .toggleClass('sel', (lv === 1 && x.id === tp.sel1) || (lv === 2 && x.id === tp.sel2)).toggleClass('off', !x.active);
+                $r.append($('<span class="tp-name">').text(x.name));
+                if (lv === 1 && x.stage) { $r.append($('<span class="tp-tag">').text(L['SRC_' + x.stage] || x.stage)); }
+                if (x.other) { $r.append($('<span class="tp-tag">').text(L['TOPIC_OTHER_TAG'])); }
+                if (x.qualityOnly) { $r.append($('<span class="tp-tag" title="' + L['TOPIC_QUALITY_ONLY'] + '">').text(L['TOPIC_QUALITY_TAG'])); }
+                if (!x.active) { $r.append($('<span class="tp-tag">').text(L['TOPIC_PASSIVE'])); }
+                if (x.used) { $r.append($('<span class="tp-tag" title="' + L['TOPIC_USED'] + '">').text(x.used)); }
+                $r.append($('<span class="tp-btns">').append(
+                    $('<button type="button" class="js-tp-up">').prop('disabled', i === 0).append('<i class="fas fa-arrow-up">'),
+                    $('<button type="button" class="js-tp-down">').prop('disabled', i === items.length - 1).append('<i class="fas fa-arrow-down">'),
+                    $('<button type="button" class="js-tp-edit">').attr('title', L['TOPIC_EDIT']).append('<i class="fas fa-pen">'),
+                    $('<button type="button" class="js-tp-toggle">').attr('title', x.active ? L['TOPIC_DEACTIVATE'] : L['TOPIC_ACTIVATE']).append($('<i class="fas">').addClass(x.active ? 'fa-eye-slash' : 'fa-eye'))));
+                $col.append($r);
+            });
+        });
+    },
+
+    openTopicEdit: function (id, level) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const x = id ? $t.data.topicsAll.filter(function (y) { return y.id === id; })[0] : null;
+        const lv = x ? x.level : level;
+        $t.data.tp.edit = { id: id || 0, level: lv, parentId: lv === 1 ? 0 : (lv === 2 ? $t.data.tp.sel1 : $t.data.tp.sel2) };
+        $('#TP_NAME').val(x ? x.name : '');
+        $('#tpStageWrap').prop('hidden', lv !== 1);
+        $('#tpOtherWrap').prop('hidden', lv !== 3);
+        $('#tpQualityWrap').prop('hidden', lv === 1);
+        $('#TP_QUALITY').prop('checked', !!(x && x.qualityOnly));
+        $('#TP_OTHER').prop('checked', !!(x && x.other));
+        const stages = ['PREANALYTIC', 'ANALYTIC', 'POSTANALYTIC', 'SUPPORT', 'COMPLAINT', 'QMS', 'OTHER'].map(function (s) { return { id: s, text: L['SRC_' + s] }; });
+        $t.fillSelect($('#TP_STAGE'), stages, $('#modalTopic'), x && x.stage ? x.stage : null, true);
+        $('#modalTopic').modal('show');
+    },
+
+    saveTopic: function () {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const e = $t.data.tp.edit;
+        const data = { TOPIC_ID: e.id, PARENT_ID: e.parentId, LEVEL: e.level, NAME: $.trim($('#TP_NAME').val()), STAGE: $('#TP_STAGE').val() || '', OTHER: $('#TP_OTHER').is(':checked') ? 'Y' : 'N', QUALITY_ONLY: $('#TP_QUALITY').is(':checked') ? 'Y' : 'N' };
+        if (!data.NAME) { $t.warn(L['ERR_TOPIC_NAME']); return; }
+        if (e.level === 1 && !data.STAGE) { $t.warn(L['ERR_TOPIC_STAGE']); return; }
+        $t.request('setTopic', data, function (result) {
+            $('#modalTopic').modal('hide');
+            $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+            $t.loadTopics();
+        });
+    },
+
+    moveTopic: function (id, dir) {
+        const $t = $.DLNFrame;
+        $t.request('moveTopic', { TOPIC_ID: id, DIR: dir }, function () { $t.loadTopics(); }, true);
+    },
+
+    toggleTopic: function (id) {
+        const $t = $.DLNFrame;
+        const x = $t.data.topicsAll.filter(function (y) { return y.id === id; })[0];
+        $t.request('setTopicActive', { TOPIC_ID: id, ACTIVE: x.active ? 'N' : 'Y' }, function () { $t.loadTopics(); }, true);
     },
 
     /* ---------------- Değerlendirme ---------------- */
@@ -427,6 +722,7 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const $d = $t.data;
         $t.fillSelect($('#EV_OWNER'), $d.o.users, $('#modalEvaluate'), null, true);
+        $t.fillSelect($('#EV_SEVERITY'), $t.opt.severities.map(function (s) { return { id: s, text: $d.lang['SEV_' + s] }; }), $('#modalEvaluate'), null, true);
         const due = new Date(); due.setDate(due.getDate() + 30);
         $('#EV_DUE').val($t.isoDate(due));
         $('#EV_REASON').val('');
@@ -445,8 +741,8 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const L = $t.data.lang;
         const accept = $t.data.evalMode === 'accept';
-        const data = { NC_ID: $t.data.currentId, ACCEPT: accept ? 'Y' : 'N', OWNER_ID: $('#EV_OWNER').val(), DUE_DATE: $('#EV_DUE').val(), REASON: $.trim($('#EV_REASON').val()) };
-        if (accept && (!data.OWNER_ID || !data.DUE_DATE)) { $t.warn(L['ERR_EVAL_INPUT']); return; }
+        const data = { NC_ID: $t.data.currentId, ACCEPT: accept ? 'Y' : 'N', SEVERITY: $('#EV_SEVERITY').val() || '', OWNER_ID: $('#EV_OWNER').val(), DUE_DATE: $('#EV_DUE').val(), REASON: $.trim($('#EV_REASON').val()) };
+        if (accept && (!data.SEVERITY || !data.OWNER_ID || !data.DUE_DATE)) { $t.warn(L['ERR_EVAL_INPUT']); return; }
         if (!accept && !data.REASON) { $t.warn(L['ERR_REJECT_REASON']); return; }
         $t.request('setEvaluate', data, function (result) {
             $('#modalEvaluate').modal('hide');
@@ -480,7 +776,9 @@ $.DLNFrame = {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
         });
+
     },
+
 
     openReopen: function () {
         const $t = $.DLNFrame;
@@ -648,6 +946,9 @@ $.DLNFrame = {
         const yes = [['Y', L['YES'], 'is-warn'], ['N', L['NO'], 'is-ok']];
         const field = function (label, $el, cls) { return $('<div>').addClass(cls || '').append($('<label>').text(label), $el); };
         const $f = $('<div class="nc-assess">').attr('data-restart', restart ? '1' : '');
+        if ($t.data.o && $t.data.o.quality) {
+            $f.append(field(L['F_SEVERITY'], $t.seg('severity', [['MINOR', L['SEV_MINOR'], 'is-ok'], ['MAJOR', L['SEV_MAJOR'], ''], ['CRITICAL', L['SEV_CRITICAL'], 'is-warn']], v.severity)));
+        }
         $f.append(
             field(L['F_RISK_HARM'], $t.seg('harm', [lv('HIGH'), lv('LOW')], v.riskHarm)),
             field(L['F_RISK_RECURRENCE'], $t.seg('recurrence', [lv('HIGH'), lv('LOW')], v.riskRecurrence)),
@@ -680,7 +981,7 @@ $.DLNFrame = {
         const stop = seg('stop');
         const informed = seg('patientInformed');
         return {
-            RISK_HARM: seg('harm'), RISK_RECURRENCE: seg('recurrence'), RISK_IMPACT: seg('impact'),
+            SEVERITY: seg('severity'), RISK_HARM: seg('harm'), RISK_RECURRENCE: seg('recurrence'), RISK_IMPACT: seg('impact'),
             PROCESSES: val('processes'), MEASURES: val('measures'),
             STOP_ANALYSIS: stop, STOP_REASON: stop === 'Y' ? val('stopReason') : '', RESTART_AT: stop === 'Y' ? val('restartAt') : '',
             PATIENT_INFORMED: informed, PATIENT_INFORMER: informed === 'Y' ? val('patientInformer') : ''
@@ -700,6 +1001,7 @@ $.DLNFrame = {
         const yn = function (k) { return k === 'Y' ? L['YES'] : (k === 'N' ? L['NO'] : L['NOT_STATED']); };
         const field = function (label, value) { return $('<div class="nc-field">').append($('<label>').text(label), $('<div>').text(value || '—')); };
         return $t.block('fa-shield-alt', L['RISK_TITLE'], $('<div class="nc-grid">').append(
+            d.status !== 'REPORTED' ? field(L['F_SEVERITY'], L['SEV_' + d.severity]) : null,
             field(L['F_RISK_HARM'], lvl(d.riskHarm)), field(L['F_RISK_RECURRENCE'], lvl(d.riskRecurrence)), field(L['F_RISK_IMPACT'], lvl(d.riskImpact)),
             field(L['F_PROCESSES'], d.processes), field(L['F_MEASURES'], d.measures),
             field(L['F_STOP'], yn(d.stop)), d.stop === 'Y' ? field(L['F_STOP_REASON'], d.stopReason) : null,
@@ -716,6 +1018,172 @@ $.DLNFrame = {
         $t.request('setAssessment', data, function (result) {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
+        });
+    },
+
+    /* ---------------- Kalite değerlendirmesi (FR20) ---------------- */
+
+    renderEvaluation: function (d) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const ynp = function (k) { return k ? L['YNP_' + k] : L['NOT_STATED']; };
+        if (!d.can.evaluation) {
+            if (!d.impact && !d.decision && !d.correctionOk && !d.systemic) {
+                if (d.status === 'REJECTED') { return $(); }
+                return $t.block('fa-user-md', L['EVAL_BLOCK_TITLE'], $('<div class="nc-text muted">').text(L['EVAL_PENDING']));
+            }
+            const field = function (label, value) { return $('<div class="nc-field">').append($('<label>').text(label), $('<div>').text(value || '—')); };
+            const $g = $('<div class="nc-grid">').append(
+                field(L['F_IMPACT'], ynp(d.impact)), field(L['F_CORRECTION_OK'], d.correctionOk === 'Y' ? L['YES'] : (d.correctionOk === 'N' ? L['NO'] : L['NOT_STATED'])),
+                field(L['F_SYSTEMIC'], ynp(d.systemic)), field(L['F_REPEAT'], ynp(d.repeat)), field(L['F_SCOPE'], d.scope ? L['SCOPE_' + d.scope] : L['NOT_STATED']), field(L['F_DECISION'], d.decision ? L['DEC_' + d.decision] : L['NOT_STATED']));
+            return $t.block('fa-user-md', L['EVAL_BLOCK_TITLE'], $g,
+                d.repeatNote ? $('<div class="nc-text mt-2">').append($('<b>').text(L['F_REPEAT_NOTE'] + ': '), document.createTextNode(d.repeatNote)) : null,
+                d.scopeNote ? $('<div class="nc-text mt-1">').append($('<b>').text(L['F_SCOPE_NOTE'] + ': '), document.createTextNode(d.scopeNote)) : null,
+                d.impactNote ? $('<div class="nc-text mt-2">').append($('<b>').text(L['F_IMPACT_NOTE'] + ': '), document.createTextNode(d.impactNote)) : null,
+                d.decisionNote ? $('<div class="nc-text mt-1">').append($('<b>').text(L['F_DECISION_NOTE'] + ': '), document.createTextNode(d.decisionNote)) : null,
+                d.evaluatedBy ? $('<div class="nc-hint mt-1">').text(d.evaluatedBy + ' · ' + d.evaluatedAt) : null);
+        }
+        const ynpOpts = [['YES', L['YNP_YES'], 'is-warn'], ['NO', L['YNP_NO'], 'is-ok'], ['PENDING', L['YNP_PENDING'], '']];
+        const field = function (label, $el, cls) { return $('<div>').addClass(cls || '').append($('<label>').text(label), $el); };
+        const $f = $('<div class="nc-eval">').append(
+            field(L['F_IMPACT'], $t.seg('impact', ynpOpts, d.impact)),
+            field(L['F_CORRECTION_OK'], $t.seg('correctionOk', [['Y', L['YES'], 'is-ok'], ['N', L['NO'], 'is-warn']], d.correctionOk)),
+            field(L['F_SYSTEMIC'], $t.seg('systemic', [['YES', L['YNP_YES'], 'is-warn'], ['NO', L['YNP_NO'], 'is-ok'], ['PENDING', L['YNP_PENDING'], '']], d.systemic)),
+            field(L['F_REPEAT'], $t.seg('repeat', ynpOpts, d.repeat)),
+            $t.renderSimilar(d),
+            field(L['F_REPEAT_NOTE'], $('<textarea class="form-control form-control-sm" data-name="repeatNote" rows="2" maxlength="1000">').val(d.repeatNote || ''), 'wide'),
+            field(L['F_SCOPE'], $t.seg('scope', ['SINGLE', 'MULTI', 'UNIT', 'BRANCH', 'WIDE'].map(function (k) { return [k, L['SCOPE_' + k], '']; }), d.scope), 'wide'),
+            field(L['F_SCOPE_NOTE'], $('<textarea class="form-control form-control-sm" data-name="scopeNote" rows="2" maxlength="1000">').val(d.scopeNote || ''), 'wide'),
+            field(L['F_IMPACT_NOTE'], $('<textarea class="form-control form-control-sm" data-name="impactNote" rows="3" maxlength="2000">').val(d.impactNote || ''), 'wide'),
+            field(L['F_DECISION'], $t.seg('decision', [['ENOUGH', L['DEC_ENOUGH'], 'is-ok'], ['FOLLOWUP', L['DEC_FOLLOWUP'], ''], ['CAPA', L['DEC_CAPA'], 'is-warn']], d.decision), 'wide'),
+            field(L['F_DECISION_NOTE'], $('<textarea class="form-control form-control-sm" data-name="decisionNote" rows="2" maxlength="1000">').val(d.decisionNote || ''), 'wide'));
+        return $t.block('fa-user-md', L['EVAL_BLOCK_TITLE'], $('<div class="nc-hint mb-2">').text(L['EVAL_HINT']), $f,
+            $('<div class="mt-2">').append($('<button type="button" class="btn btn-sm btn-default js-save-evaluation">').append($('<i class="fas fa-save">'), document.createTextNode(' ' + L['BTN_SAVE_EVALUATION'])),
+                d.evaluatedBy ? $('<span class="nc-hint ml-2">').text(d.evaluatedBy + ' · ' + d.evaluatedAt) : null));
+    },
+
+    // Aynı türde son 12 ayda açılmış kayıtlar: kalitenin "daha önce oldu mu?" kararına yardımcı bilgi
+    renderSimilar: function (d) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const s = d.similar;
+        const $b = $('<div class="wide nc-similar">');
+        if (!s || !s.rows) { return $b.append($('<div class="nc-hint">').text(L['SIMILAR_NONE_TOPIC'])); }
+        $b.append($('<div class="nc-hint">').text(s.total ? L['SIMILAR_TOTAL'].replace('{n}', s.total).replace('{m}', s.sameLocation) : L['SIMILAR_NONE']));
+        s.rows.forEach(function (r) {
+            $b.append($('<div class="nc-hint">').append($('<a href="#" class="js-open-nc">').attr('data-id', r.id).text(r.no), document.createTextNode(' · ' + r.date + (r.location ? ' · ' + r.location : '') + ' · ' + L['ST_' + r.status])));
+        });
+        return $b;
+    },
+
+    saveEvaluation: function () {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const $f = $('#detail .nc-eval');
+        const seg = function (n) { return $f.find('[data-name="' + n + '"] button.active').data('value') || ''; };
+        const val = function (n) { return $.trim($f.find('[data-name="' + n + '"]').val() || ''); };
+        const data = { NC_ID: $t.data.currentId, IMPACT: seg('impact'), IMPACT_NOTE: val('impactNote'), CORRECTION_OK: seg('correctionOk'), SYSTEMIC: seg('systemic'),
+            DECISION: seg('decision'), DECISION_NOTE: val('decisionNote'),
+            REPEAT: seg('repeat'), REPEAT_NOTE: val('repeatNote'), SCOPE: seg('scope'), SCOPE_NOTE: val('scopeNote') };
+        if ((data.IMPACT === 'YES' || data.IMPACT === 'NO') && !data.IMPACT_NOTE) { $t.warn(L['ERR_IMPACT_NOTE_REQUIRED']); return; }
+        if (data.REPEAT === 'YES' && !data.REPEAT_NOTE) { $t.warn(L['ERR_REPEAT_NOTE_REQUIRED']); return; }
+        if (data.DECISION && !data.DECISION_NOTE) { $t.warn(L['ERR_DECISION_NOTE_REQUIRED']); return; }
+        if (data.DECISION === 'ENOUGH' && data.CORRECTION_OK !== 'Y') { $t.warn(L['ERR_ENOUGH_NEEDS_VERIFIED']); return; }
+        $t.request('setEvaluation', data, function (result) {
+            $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+            $t.reload();
+        });
+    },
+
+    /* ---------------- İlgili prosedür / talimat ---------------- */
+
+    renderRefs: function (d) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const $wrap = $('<div class="nc-block">').append($('<h6>').append($('<i class="fas fa-link">').css('color', '#98a2b3'), document.createTextNode(L['REFS_TITLE'])));
+        if (!d.refs.length) {
+            $wrap.append($('<div class="nc-text muted">').text(L['NO_REFS']));
+        } else {
+            const $ul = $('<ul class="nc-docs">');
+            d.refs.forEach(function (x) {
+                const $li = $('<li>').append($('<div class="grow">').append(
+                    $('<b>').text((x.code ? x.code + ' · ' : '') + x.title),
+                    $('<span class="nc-hint ml-1">').text(x.typeName + (x.revisionNo !== null ? ' · Rev ' + String(x.revisionNo).padStart(2, '0') : '')),
+                    x.revisionChanged ? $('<span class="nc-hint ml-1">').attr('title', L['REF_REV_CHANGED_HINT']).text('→ Rev ' + String(x.currentRevisionNo).padStart(2, '0')) : null,
+                    x.note ? $('<div class="sub">').text(x.note) : null),
+                    $('<span class="nc-badge">').addClass('nc-ref-' + x.compliance).text(L['REF_' + x.compliance]));
+                if (d.can.refs) {
+                    $li.append($('<button type="button" class="btn btn-sm btn-outline-secondary js-edit-ref">').attr({ 'data-id': x.ncRefId, title: L['BTN_EDIT'] }).append($('<i class="fas fa-pen">')),
+                        $('<button type="button" class="btn btn-sm btn-outline-danger js-del-ref">').attr({ 'data-id': x.ncRefId, title: L['BTN_DELETE'] }).append($('<i class="fas fa-trash-alt">')));
+                }
+                $ul.append($li);
+            });
+            $wrap.append($ul);
+        }
+        if (d.can.refs) {
+            $wrap.append($('<div class="nc-bar">').append($('<button type="button" class="btn btn-sm btn-default js-add-ref">').append($('<i class="fas fa-plus">'), document.createTextNode(' ' + L['BTN_ADD_REF']))));
+        }
+        return $wrap;
+    },
+
+    // id = 0: yeni bağlantı; id > 0: o satırın uygulama durumunu düzenle
+    openRef: function (id) {
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+        const L = $d.lang;
+        const cur = id ? $d.d.refs.filter(function (x) { return x.ncRefId === id; })[0] : null;
+        const open = function () {
+            const linked = {};
+            $d.d.refs.forEach(function (x) { linked[x.documentId] = true; });
+            const items = $d.docs.filter(function (x) { return !linked[x.documentId] || (cur && cur.documentId === x.documentId); }).map(function (x) {
+                const code = [x.docCode, x.variantName].filter(Boolean).join(' · ');
+                return { id: x.documentId, text: (code ? code + ' · ' : '') + x.docTitle + ' (' + x.typeName + ')' };
+            });
+            $d.refId = id;
+            $t.fillSelect($('#RF_DOCUMENT'), items, $('#modalRef'), cur ? cur.documentId : null, true);
+            $('#RF_DOCUMENT').prop('disabled', !!cur);
+            $t.fillSelect($('#RF_STATE'), ['PENDING', 'FOLLOWED', 'NOT_FOLLOWED', 'INADEQUATE'].map(function (s) { return { id: s, text: L['REF_' + s] }; }), $('#modalRef'), cur ? cur.compliance : 'PENDING');
+            $('#RF_NOTE').val(cur ? (cur.note || '') : '');
+            $('#modalRef').modal('show');
+        };
+        if ($d.docs) { open(); return; }
+        $t.request('getDocuments', {}, function (result) { $d.docs = result['records'] || []; open(); });
+    },
+
+    saveRef: function () {
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+        const state = $('#RF_STATE').val();
+        const note = $.trim($('#RF_NOTE').val());
+        if (!$d.refId && !$('#RF_DOCUMENT').val()) { $t.warn($d.lang['ERR_REF_DOC_REQUIRED']); return; }
+        if ((state === 'NOT_FOLLOWED' || state === 'INADEQUATE') && !note) { $t.warn($d.lang['ERR_REF_NOTE_REQUIRED']); return; }
+        const done = function (result) {
+            $('#modalRef').modal('hide');
+            $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+            $t.reload();
+        };
+        if ($d.refId) {
+            $t.request('updateRef', { NC_REF_ID: $d.refId, COMPLIANCE: state, NOTE: note }, done);
+        } else {
+            $t.request('setRef', { NC_ID: $d.currentId, DOCUMENT_ID: $('#RF_DOCUMENT').val(), COMPLIANCE: state, NOTE: note }, done);
+        }
+    },
+
+    deleteRef: function (id) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        $.fn.nty({
+            type: 'information', text: L['CONFIRM_DELETE_REF'],
+            buttons: [
+                { text: L['BTN_YES_TEXT'], onClick: function ($noty) {
+                    $noty.close();
+                    $t.request('deleteRef', { NC_REF_ID: id }, function (result) {
+                        $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+                        $t.reload();
+                    });
+                } },
+                { text: L['BTN_NO_TEXT'] }
+            ]
         });
     },
 
@@ -838,6 +1306,20 @@ $.DLNFrame = {
         if (allowEmpty) { $sel.append(new Option('', '', true, selected === null || selected === undefined)); }
         items.forEach(function (x) { $sel.append(new Option(x.text !== undefined ? x.text : x.name, x.id, false, String(x.id) === String(selected))); });
         $sel.select2({ width: '100%', allowClear: !!allowEmpty, placeholder: '', minimumResultsForSearch: 0, dropdownParent: $modal });
+    },
+
+    // Dosya yükleyen istek (multipart): data bir FormData'dır
+    requestForm: function (query, fd, onSuccess) {
+        const $t = $.DLNFrame;
+        $.ajax({
+            url: proxyPath + modulePath + query, type: 'POST', dataType: 'json', data: fd, processData: false, contentType: false,
+            beforeSend: function () { $('.frame-block').blk(); },
+            success: function (result) {
+                if (result != null && result['resCode'] === 0) { onSuccess(result); } else { $t.showError(result ? result['resMsg'] : ''); }
+            },
+            error: function (xhr) { $t.showError(xhr && xhr.status ? xhr.status + ' ' + (xhr.statusText || '') : ''); },
+            complete: function () { $('.frame-block').ublk(); }
+        });
     },
 
     request: function (query, data, onSuccess, quiet) {

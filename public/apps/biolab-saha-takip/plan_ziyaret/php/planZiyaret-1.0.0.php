@@ -65,11 +65,16 @@ switch ($query) {
                 foreach ($plans as $p) { if ($p->getStatus() === Plan::APPROVED) { $sel = $p; break; } }
             }
             $s = PlanSettings::load($db, $companyId);
-            // Varsayılan başlangıç: gelecek ayın 1'i
+            // Varsayılan başlangıç: onaylı planın bittiği günün ertesi; plan yoksa Ayarlar'daki döngünün 1. haftası (ilk plan)
+            $defStart = null;
+            foreach ($plans as $p) {
+                if ($p->getStatus() === Plan::APPROVED && ($defStart === null || $p->getEndDate() > $defStart)) { $defStart = $p->getEndDate(); }
+            }
+            $defStart = $defStart !== null ? $defStart->modify("+1 day") : (PlanSettings::dateList((string) $s["CYCLE_START"])[0] ?? new DateTimeImmutable("first day of next month"));
             $resObject = array(
                 "plans" => array_map("pzPlanRow", $plans),
                 "selected" => $sel ? pzPlanRow($sel) + array("summary" => $sel->getSummary(), "settings" => $sel->getSettings()) : null,
-                "defaults" => array("start" => (new DateTimeImmutable("first day of next month"))->format("Y-m-d"),
+                "defaults" => array("start" => $defStart->format("Y-m-d"),
                                     "weeks" => (int) $s["PLAN_HORIZON_WEEKS"]),
             );
             $resCode = 0;

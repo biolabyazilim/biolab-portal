@@ -7,7 +7,8 @@
  *   getDocs       → sunucu taraflı süzgeç ve sayfalama (qmsMasterListFilter): Q (kod / ad / varyant), CATEGORY_ID +
  *                   INCLUDE_SUB (alt klasörler dahil), DOC_TYPE_IDS, STATUS (EFFECTIVE / SIGNING / DRAFT / OVERDUE /
  *                   CANCELLED), OWNER_DEPT_ID, REVIEW_FROM / REVIEW_TO (sonraki gözden geçirme, YYYY-MM-DD), CONFIDENTIALITY,
- *                   SHOW_CANCELLED, FAVORITES; PAGE, ROWS, SORT, ORDER. Satırda yürürlükteki revizyon (yürürlük ve gözden
+ *                   SHOW_CANCELLED, FAVORITES, NC_FILTER (ANY / OPEN / BAD: bağlı uygunsuzluğu olanlar / açık olanlar / dokümanı uygulanmamış
+ *                   ya da yetersiz bulunanlar); PAGE, ROWS, SORT, ORDER. Satırda yürürlükteki revizyon (yürürlük ve gözden
  *                   geçirme tarihi, gecikti mi), varsa imzadaki / reddedilmiş revizyon (sırası gelen adım) ve favori mi.
  *   getExcel      → getDocs süzgeçleriyle (ya da IDS ile seçilenler) Excel (en fazla QMS_MASTER_LIST_EXCEL_MAX satır)
  *   getDetail     → DOCUMENT_ID: doküman bilgisi, bütün revizyonlar ve her revizyonun imza adımları
@@ -15,6 +16,7 @@
  *   getWorkflow   → DOCUMENT_ID, REVISION_ID: iş akışı diyagramının verisi (revizyon, imza turları ve adımları, tur
  *                   başlangıçları ve yayın denetim kayıtlarından; okuma onayı sayısı). E-imzasız tipte ya da ıslak imzalı
  *                   (legacy) revizyonda adım yoktur: ekran yalnızca "Yüklendi → Yayınlandı" çizer.
+ *   getNcs        → DOCUMENT_ID: dokümana bağlı uygunsuzluklar (qms_nc_ref; bağlandığı revizyon, uygulama durumu; salt okunur)
  *   getLinks      → DOCUMENT_ID: dokümanın ilişkileri (Biolab\Core\Qms\DocumentLineage; salt okunur)
  *
  * Kullanıcıya özel (yalnızca oturumdaki kullanıcının kendi kayıtları; denetim kaydı tutulmaz, kalite kaydı değildir):
@@ -43,6 +45,7 @@ use Biolab\Core\Qms\Auth\QmsFormAccess;
 use Biolab\Core\Mlyt\XlsxWriter;
 use Biolab\Core\Qms\DocumentLineage;
 use Biolab\Core\Qms\DocumentStatus;
+use Biolab\Core\Qms\Nonconformities;
 use Biolab\Core\Qms\ReadAckTasks;
 use Biolab\Core\Qms\StandardCoverage;
 use QMS\DOC\Distribution;
@@ -70,7 +73,7 @@ const QMS_MASTER_LIST_EXCEL_MAX       = 5000;                    // Excel'e akta
 const QMS_MASTER_LIST_SEARCH_MAX      = 50;                      // kullanıcının bu ekrandaki en fazla kayıtlı araması
 // Kayıtlı aramada saklanan süzgeç alanları (başka alan saklanmaz)
 const QMS_MASTER_LIST_FILTER_KEYS     = array("Q", "CATEGORY_ID", "INCLUDE_SUB", "DOC_TYPE_IDS", "STATUS", "OWNER_DEPT_ID",
-                                              "REVIEW_FROM", "REVIEW_TO", "CONFIDENTIALITY", "SHOW_CANCELLED", "FAVORITES", "VIEW", "ROWS");
+                                              "REVIEW_FROM", "REVIEW_TO", "CONFIDENTIALITY", "SHOW_CANCELLED", "FAVORITES", "NC_FILTER", "VIEW", "ROWS");
 
 switch ($query) {
 
@@ -170,9 +173,9 @@ switch ($query) {
                 ->setParameters($params)->setMaxResults(QMS_MASTER_LIST_EXCEL_MAX)->getArrayResult());
 
             $w = new XlsxWriter();
-            $s = $w->sheet($lang["EXCEL_SHEET"], array(22, 16, 50, 22, 8, 26, 12, 14, 26, 12));
+            $s = $w->sheet($lang["EXCEL_SHEET"], array(22, 16, 50, 22, 8, 26, 12, 14, 26, 12, 16));
             $s->row(array($lang["COL_CATEGORY"], $lang["COL_CODE"], $lang["COL_TITLE"], $lang["COL_TYPE"], $lang["COL_REV"],
-                          $lang["COL_STATUS"], $lang["COL_EFFECTIVE"], $lang["COL_VALIDITY"], $lang["COL_OWNER"], $lang["COL_CONFIDENTIALITY"]), XlsxWriter::HEADER);
+                          $lang["COL_STATUS"], $lang["COL_EFFECTIVE"], $lang["COL_VALIDITY"], $lang["COL_OWNER"], $lang["COL_CONFIDENTIALITY"], $lang["COL_NC"]), XlsxWriter::HEADER);
             $s->freeze(1);
             foreach ($docs as $d) {
                 $s->row(array(
@@ -186,9 +189,10 @@ switch ($query) {
                     $d["nextReviewDate"],
                     $d["ownerName"],
                     $lang["CONF_" . $d["confidentiality"]] ?? $d["confidentiality"],
+                    $d["ncTotal"] > 0 ? sprintf($lang["NC_EXCEL"], $d["ncTotal"], $d["ncOpen"], $d["ncBad"]) : "",
                 ), $d["reviewOverdue"] === "Y" ? XlsxWriter::WARN : XlsxWriter::TEXT);
             }
-            $s->autoFilter(1, 10);
+            $s->autoFilter(1, 11);
             $resObject = array(
                 "fileName" => "dokuman-ana-listesi-" . date("Y-m-d-His") . ".xlsx",
                 "base64"   => base64_encode($w->bytes()),
@@ -449,6 +453,19 @@ switch ($query) {
         }
         break;
 
+    case "getNcs":
+        $execType = ET_DEFAULT;
+        try{
+            $actor = array("id" => $sessionUserId, "company" => $companyId, "roles" => (new QmsFormAccess($db))->roleCodes($sessionUserId, $companyId));
+            $dtResponse = (new Nonconformities($db))->byDocument($actor, (int) ($_POST["DOCUMENT_ID"] ?? 0));
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     case "getLinks":
         $execType = ET_DEFAULT;
         try{
@@ -672,6 +689,11 @@ function qmsMasterListFilter($db, int $companyId, int $userId, array $in): array
             break;
     }
 
+    $ncFilter = (string) ($in["NC_FILTER"] ?? "");
+    if (in_array($ncFilter, array("ANY", "OPEN", "BAD"), true)) {
+        $where .= qmsMasterListNcService($db, $companyId, $userId)->refExistsDql(qmsMasterListNcActor($db, $companyId, $userId), $ncFilter, $params);
+    }
+
     if (($in["FAVORITES"] ?? "N") === "Y") {
         if (qmsMasterListUserTablesReady($db)) {
             $where .= " AND EXISTS (SELECT f.documentFavoriteId FROM QMS\DOC\DocumentFavorite f WHERE f.document = d AND IDENTITY(f.user) = :USER_ID AND f.recordFl > 0)";
@@ -688,6 +710,18 @@ function qmsMasterListFilter($db, int $companyId, int $userId, array $in): array
           JOIN d.ownerDepartment dep
           LEFT JOIN d.currentRevision cur WITH cur.revStatus = 'EFFECTIVE'
          WHERE IDENTITY(d.company) = :COMPANY_ID AND d.recordFl > 0" . $where, $params);
+}
+
+// Uygunsuzluk servisi ve oturumdaki kullanıcı (bağlı uygunsuzluk sayıları ve süzgeci için)
+function qmsMasterListNcService($db, int $companyId, int $userId): Nonconformities
+{
+    return new Nonconformities($db);
+}
+
+function qmsMasterListNcActor($db, int $companyId, int $userId): array
+{
+    static $actor = null;
+    return $actor ??= array("id" => $userId, "company" => $companyId, "roles" => (new QmsFormAccess($db))->roleCodes($userId, $companyId));
 }
 
 // Listede seçilen kolonlar
@@ -725,8 +759,9 @@ function qmsMasterListRows($db, int $userId, array $docs): array
     $counts = DocumentStatus::recordCounts($db, $ids);
     $favorites = array_flip(qmsMasterListFavoriteIds($db, $userId, $ids));
     $standards = $ids ? (new StandardCoverage($db))->documentStandards(array_map("intval", $ids)) : array();   // standart etiketleri
+    $ncs = $ids ? qmsMasterListNcService($db, (int) $_SESSION["COMPANY_ID"], $userId)->refStats(qmsMasterListNcActor($db, (int) $_SESSION["COMPANY_ID"], $userId), array_map("intval", $ids)) : array();
     $today = new DateTimeImmutable("today");
-    return array_map(function ($d) use ($pending, $counts, $favorites, $today, $standards) {
+    return array_map(function ($d) use ($pending, $counts, $favorites, $today, $standards, $ncs) {
         $p = $pending[$d["documentId"]] ?? null;
         return array(
             "documentId"        => $d["documentId"],
@@ -753,6 +788,9 @@ function qmsMasterListRows($db, int $userId, array $docs): array
             "recordCount"       => $counts[$d["documentId"]] ?? 0,
             "favorite"          => isset($favorites[(int) $d["documentId"]]),
             "standards"         => $standards[(int) $d["documentId"]] ?? array(),
+            "ncTotal"           => $ncs[(int) $d["documentId"]]["total"] ?? 0,
+            "ncOpen"            => $ncs[(int) $d["documentId"]]["open"] ?? 0,
+            "ncBad"             => $ncs[(int) $d["documentId"]]["bad"] ?? 0,
         );
     }, $docs);
 }

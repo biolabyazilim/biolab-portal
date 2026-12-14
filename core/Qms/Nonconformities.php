@@ -5,13 +5,17 @@ namespace Biolab\Core\Qms;
 
 use Doctrine\ORM\EntityManagerInterface;
 use QMS\CAPA\NcAction;
+use QMS\CAPA\NcAttachment;
 use QMS\CAPA\NcDocument;
 use QMS\CAPA\NcLog;
+use QMS\CAPA\NcRef;
+use QMS\CAPA\NcTopic;
 use QMS\CAPA\Nonconformity;
 use QMS\MNG\AppUser;
 use QMS\DOC\Document;
 use QMS\MNG\Company;
 use QMS\ORG\Department;
+use QMS\ORG\Location;
 
 /**
  * Uygunsuzluk ve düzeltici faaliyet (DÖF / CAPA) iş kuralları ve akışı.
@@ -38,6 +42,7 @@ final class Nonconformities
 
     public const VERIFY_DAYS = 30;          // son faaliyet bitince etkinlik doğrulama hedefi (gün)
     public const REMIND_DAYS_BEFORE = 2;    // faaliyet terminine kaç gün kala hatırlatılır
+    public const REF_STATUSES = [Nonconformity::ST_REPORTED, Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY];
     public const LIST_LIMIT = 300;          // listede en fazla satır
 
     public const EV_REPORTED        = 'NC_REPORTED';
@@ -82,7 +87,7 @@ final class Nonconformities
      *
      * @return array{users: list<array{id:int, name:string}>, departments: list<array{id:int, name:string}>}
      */
-    public function options(int $companyId): array
+    public function options(int $companyId, bool $quality = true): array
     {
         return [
             'users' => array_map(fn (array $u): array => ['id' => (int) $u['userId'], 'name' => $u['fullName']], $this->em->createQuery("
@@ -93,7 +98,64 @@ final class Nonconformities
                 SELECT d.departmentId, d.departmentName FROM QMS\ORG\Department d
                  WHERE IDENTITY(d.company) = :C AND d.activeFl = 'Y' AND d.recordFl > 0 ORDER BY d.departmentName")
                 ->setParameter('C', $companyId)->getArrayResult()),
+            'topics' => $this->visibleTopics($companyId, $quality),
+            'locations' => array_map(fn (array $l): array => ['id' => (int) $l['locationId'], 'name' => $l['locationName']], $this->em->createQuery("
+                SELECT l.locationId, l.locationName FROM QMS\ORG\Location l
+                 WHERE IDENTITY(l.company) = :C AND l.activeFl = 'Y' AND l.recordFl > 0 ORDER BY l.locationName")
+                ->setParameter('C', $companyId)->getArrayResult()),
         ];
+    }
+
+    /**
+     * Bildirim formunun başlık listesi (etkin başlıklar). Kalite dışındaki kullanıcıya "yalnızca kalite" işaretli alt başlıklar ve türler gelmez;
+     * görünür türü kalmayan alt başlık / ana başlık da çıkarılır.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function visibleTopics(int $companyId, bool $quality): array
+    {
+        $rows = $this->em->createQuery("
+            SELECT t.topicId, IDENTITY(t.parent) parentId, t.levelNo, t.topicName, t.otherFl, t.qualityOnlyFl FROM QMS\CAPA\NcTopic t
+             WHERE IDENTITY(t.company) = :C AND t.activeFl = 'Y' AND t.recordFl > 0 ORDER BY t.levelNo, t.sortNo, t.topicName")
+            ->setParameter('C', $companyId)->getArrayResult();
+        $topics = array_map(fn (array $t): array => ['id' => (int) $t['topicId'], 'parentId' => $t['parentId'] !== null ? (int) $t['parentId'] : null,
+            'level' => (int) $t['levelNo'], 'name' => $t['topicName'], 'other' => $t['otherFl'] === 'Y', 'qualityOnly' => $t['qualityOnlyFl'] === 'Y'], $rows);
+        if ($quality) {
+            return $topics;
+        }
+        $byId = [];
+        foreach ($topics as $t) {
+            $byId[$t['id']] = $t;
+        }
+        $hidden = fn (array $t): bool => $t['qualityOnly'] || ($t['parentId'] !== null && isset($byId[$t['parentId']]) && $byId[$t['parentId']]['qualityOnly']);
+        $visible = array_filter($topics, fn (array $t): bool => $t['level'] === 3 ? !$hidden($t) : true);
+        $hasChild = [];
+        foreach ([3, 2] as $lv) {
+            foreach ($visible as $t) {
+                if ($t['level'] === $lv && $t['parentId'] !== null) {
+                    $hasChild[$t['parentId']] = true;
+                }
+            }
+            $visible = array_filter($visible, fn (array $t): bool => $t['level'] !== $lv - 1 || isset($hasChild[$t['id']]));
+        }
+        return array_values($visible);
+    }
+
+    /**
+     * Bildirimi yapan kullanıcının güncel görevi (departman, görev / unvan, şube): bildirimde otomatik gelir, personel değiştiremez.
+     * Görev kaydı yoksa null döner (bildirimde birim / şube elle seçilir).
+     *
+     * @return array{departmentId:int, departmentName:string, positionName:string, locationId:?int, locationName:?string}|null
+     */
+    public function assignment(int $companyId, int $userId): ?array
+    {
+        $a = $this->em->createQuery("
+            SELECT IDENTITY(a.department) departmentId, dp.departmentName, ps.positionName, IDENTITY(a.location) locationId, lc.locationName
+              FROM QMS\ORG\UserAssignment a JOIN a.department dp JOIN a.position ps LEFT JOIN a.location lc
+             WHERE IDENTITY(a.user) = :U AND IDENTITY(a.company) = :C AND a.validTo IS NULL AND a.recordFl > 0
+             ORDER BY a.assignmentId DESC")->setParameter('U', $userId)->setParameter('C', $companyId)->setMaxResults(1)->getArrayResult();
+        return $a ? ['departmentId' => (int) $a[0]['departmentId'], 'departmentName' => $a[0]['departmentName'], 'positionName' => $a[0]['positionName'],
+            'locationId' => $a[0]['locationId'] !== null ? (int) $a[0]['locationId'] : null, 'locationName' => $a[0]['locationName']] : null;
     }
 
     /**
@@ -114,7 +176,7 @@ final class Nonconformities
             $params['U'] = $actor['id'];
         }
         $rows = $this->em->createQuery("
-            SELECT n.ncId, n.ncNo, n.title, n.source, n.severity, n.status, n.detectedDate, n.dueDate, n.roundNo, n.overdueAt, n.stopAnalysisFl, n.restartAt,
+            SELECT n.ncId, n.ncNo, n.title, n.source, n.severity, n.status, n.detectedDate, n.dueDate, n.roundNo, n.overdueAt, n.stopAnalysisFl, n.restartAt, n.urgentFl,
                    IDENTITY(n.department) departmentId, dp.departmentName, rp.userId reporterId, rp.fullName reporterName,
                    ow.userId ownerId, ow.fullName ownerName
               FROM QMS\CAPA\Nonconformity n JOIN n.department dp JOIN n.reporter rp LEFT JOIN n.owner ow
@@ -136,6 +198,18 @@ final class Nonconformities
         $counts = ['ALL' => 0, 'OPEN' => 0, 'OVERDUE' => 0, 'STOPPED' => 0] + array_fill_keys(Nonconformity::STATUSES, 0);
         $out = [];
         $q = isset($filter['q']) ? mb_strtolower(trim((string) $filter['q'])) : '';
+        $refHit = [];   // arama metni bağlı dokümanın kodu / adıyla da eşleşir ("SOP-03'e bağlı uygunsuzluklar")
+        if ($q !== '' && $ids !== []) {
+            foreach (array_chunk($ids, self::IN_CHUNK) as $chunk) {
+                foreach ($this->em->createQuery("
+                    SELECT IDENTITY(x.nc) ncId, d.docCode, d.docTitle FROM QMS\CAPA\NcRef x JOIN x.document d
+                     WHERE IDENTITY(x.nc) IN (:IDS) AND x.recordFl > 0")->setParameter('IDS', $chunk)->getArrayResult() as $x) {
+                    if (mb_strpos(mb_strtolower(($x['docCode'] ?? '') . ' ' . $x['docTitle']), $q) !== false) {
+                        $refHit[(int) $x['ncId']] = true;
+                    }
+                }
+            }
+        }
         foreach ($rows as $r) {
             $id = (int) $r['ncId'];
             $open = in_array($r['status'], Nonconformity::OPEN_STATUSES, true);
@@ -150,6 +224,7 @@ final class Nonconformities
                 'ownerId' => $r['ownerId'] !== null ? (int) $r['ownerId'] : null, 'ownerName' => $r['ownerName'],
                 'actions' => (int) ($act[$id]['total'] ?? 0), 'actionsDone' => (int) ($act[$id]['done'] ?? 0), 'actionsLate' => $lateActions,
                 'overdue' => $late || $lateActions > 0,
+                'urgent' => $open && $r['urgentFl'] === 'Y' && $r['status'] === Nonconformity::ST_REPORTED,
                 'stopped' => $open && $r['stopAnalysisFl'] === 'Y' && $r['restartAt'] === null,   // analiz hizmetleri durdurulmuş, yeniden başlatılmamış
             ];
             // Sayaçlar süzgeçten bağımsız (çipler üzerinde); satır listesi süzgeçli
@@ -171,7 +246,7 @@ final class Nonconformities
             if (!empty($filter['overdue']) && !($row['overdue'] && $open)) {
                 continue;
             }
-            if ($q !== '' && mb_strpos(mb_strtolower($r['ncNo'] . ' ' . $r['title']), $q) === false) {
+            if ($q !== '' && mb_strpos(mb_strtolower($r['ncNo'] . ' ' . $r['title']), $q) === false && !isset($refHit[$id])) {
                 continue;
             }
             $out[] = $row;
@@ -220,12 +295,27 @@ final class Nonconformities
               FROM QMS\CAPA\NcDocument x LEFT JOIN x.document d LEFT JOIN d.currentRevision r
              WHERE x.nc = :NC AND x.recordFl > 0 ORDER BY x.ncDocumentId")->setParameter('NC', $nc)->getArrayResult());
 
+        $refs = array_map(fn (array $x): array => [
+            'ncRefId' => (int) $x['ncRefId'], 'documentId' => (int) $x['documentId'], 'code' => $x['docCode'], 'variant' => $x['variantName'],
+            'title' => $x['docTitle'], 'typeName' => $x['docTypeName'], 'compliance' => $x['compliance'], 'note' => $x['note'],
+            'revisionNo' => $x['refRev'] !== null ? (int) $x['refRev'] : null, 'currentRevisionNo' => $x['curRev'] !== null ? (int) $x['curRev'] : null,
+            'revisionChanged' => $x['refRev'] !== null && $x['curRev'] !== null && (int) $x['curRev'] !== (int) $x['refRev'],
+        ], $this->em->createQuery("
+            SELECT x.ncRefId, x.compliance, x.note, x.revisionNo refRev, d.documentId, d.docCode, d.variantName, d.docTitle, t.docTypeName, r.revisionNo curRev
+              FROM QMS\CAPA\NcRef x JOIN x.document d JOIN d.docType t LEFT JOIN d.currentRevision r
+             WHERE x.nc = :NC AND x.recordFl > 0 ORDER BY x.ncRefId")->setParameter('NC', $nc)->getArrayResult());
+
         $status = $nc->getStatus();
         $quality = self::isQuality($actor);
         $owner = $nc->getOwner() !== null && (int) $nc->getOwner()->getUserId() === $actor['id'];
         $reporter = (int) $nc->getReporter()->getUserId() === $actor['id'];
         $manage = $quality || $owner;
         $open = $nc->isOpen();
+        $attachments = array_map(fn (NcAttachment $a): array => [
+            'id' => (int) $a->getAttachmentId(), 'name' => $a->getFileName(), 'size' => $a->getFileSize(), 'mime' => $a->getMimeType(),
+            'byName' => $a->getCreatedBy()?->getFullName(), 'at' => $a->getCreatedAt()?->format('d.m.Y H:i'),
+            'canDelete' => $open && (self::isQuality($actor) || (int) $a->getCreatedBy()?->getUserId() === $actor['id']),
+        ], $this->em->getRepository(NcAttachment::class)->findBy(['nc' => $nc, 'recordFl' => 1], ['attachmentId' => 'ASC']));
         $openActions = count(array_filter($actions, fn (array $a): bool => $a['status'] === 'OPEN' && $a['round'] === $nc->getRoundNo()));
         return [
             'ncId' => $nc->getNcId(), 'ncNo' => $nc->getNcNo(), 'title' => $nc->getTitle(), 'description' => $nc->getDescription(),
@@ -244,7 +334,20 @@ final class Nonconformities
             'restartAt' => $nc->getRestartAt()?->format('Y-m-d\TH:i'), 'restartText' => $nc->getRestartAt()?->format('d.m.Y H:i'),
             'serviceStopped' => $open && $nc->isServiceStopped(),
             'patientInformed' => $nc->getPatientInformedFl(), 'patientInformer' => $nc->getPatientInformer(), 'recurred' => $nc->getRecurredFl(),
+            'locationName' => $nc->getLocation()?->getLocationName(), 'processCode' => $nc->getProcessCode(), 'categoryCode' => $nc->getCategoryCode(),
+            'staffMode' => $nc->getStaffMode(), 'staffName' => $nc->getStaffName(), 'affectedRef' => $nc->getAffectedRef(),
+            'detectedTime' => $nc->getDetectedTime()?->format('H:i'), 'fr73Ref' => $nc->getFr73Ref(), 'actionCodes' => $nc->getImmediateActions(),
+            'urgent' => $nc->isUrgent(),
+            'topicPath' => $nc->getTopicPath(), 'topicNote' => $nc->getTopicNote(), 'eventPlace' => $nc->getEventPlace(),
+            'reporterCode' => $nc->getReporterCode(), 'reporterTitle' => $nc->getReporterTitle(),
+            'impact' => $nc->getImpactStatus(), 'impactNote' => $nc->getImpactNote(), 'correctionOk' => $nc->getCorrectionOkFl(),
+            'systemic' => $nc->getSystemicStatus(), 'decision' => $nc->getDecision(), 'decisionNote' => $nc->getDecisionNote(),
+            'repeat' => $nc->getRepeatStatus(), 'repeatNote' => $nc->getRepeatNote(), 'scope' => $nc->getScope(), 'scopeNote' => $nc->getScopeNote(),
+            'similar' => $quality ? $this->similar($nc) : [],
+            'evaluatedBy' => $nc->getEvaluatedBy()?->getFullName(), 'evaluatedAt' => $nc->getEvaluatedAt()?->format('d.m.Y H:i'),
             'documents' => $documents,
+            'attachments' => $attachments,
+            'refs' => $refs,
             'overdue' => $open && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true)
                 && $nc->getDueDate() !== null && $nc->getDueDate() < $this->today,
             'actions' => $actions, 'log' => $log,
@@ -253,8 +356,11 @@ final class Nonconformities
                 'reassign' => $quality && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY], true),
                 'reopen'   => $quality && $status === Nonconformity::ST_REJECTED,
                 'analyze'  => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true),
-                'assess'   => $open && ($manage || ($reporter && $status === Nonconformity::ST_REPORTED)),
+                'assess'   => $open && $quality,   // risk ve etki değerlendirmesini yalnızca kalite yönetim yapar (bildiren ve kayıt sorumlusu yapamaz)
+                'evaluation' => $quality && in_array($status, self::REF_STATUSES, true),   // kalite değerlendirmesi (etki, karar)
+                'refs'     => $manage && in_array($status, [Nonconformity::ST_REPORTED, Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY], true),
                 'documents' => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY], true),
+                'attach'   => $open && (self::isQuality($actor) || $manage || (int) $nc->getReporter()->getUserId() === $actor['id']),
                 'plan'     => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true),
                 'start'    => $manage && $status === Nonconformity::ST_ANALYSIS && $openActions > 0 && trim((string) $nc->getRootCause()) !== '',
                 'verify'   => $quality && $status === Nonconformity::ST_VERIFY,
@@ -266,13 +372,33 @@ final class Nonconformities
     // ── Bildirim ─────────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * Yeni uygunsuzluk bildirimi. data: title, description, source, severity, departmentId, detectedDate (Y-m-d), correction.
+     * Yeni uygunsuzluk bildirimi (FR20 bildirim bölümü + FR73 kodları). data: title, description, source (tespit süreci), departmentId, locationId,
+     * detectedDate (Y-m-d), detectedTime (HH:MM), correction, processCode, categoryCode, staffMode, staffName, affectedRef, fr73Ref,
+     * actions (virgüllü AA kodları), urgent (Y/N). Risk, etki ve kritiklik bildirimde yoktur; kalite değerlendirir.
+     * Kritiklik (SEVERITY) kalite kabul edene kadar varsayılan değerde kalır ve gösterilmez.
      *
      * @param array<string,mixed> $data
      */
     public function create(array $actor, array $data): int
     {
         $company = $this->em->getReference(Company::class, $actor['company']);
+        $reporter = $this->em->getReference(AppUser::class, $actor['id']);
+        // Bildiren, birim, şube ve görev: giriş yapan kullanıcının güncel görev kaydından otomatik (personel değiştiremez); kayıt yoksa seçim kullanılır
+        $assign = $this->assignment($actor['company'], $actor['id']);
+        if ($assign !== null) {
+            $data['departmentId'] = $assign['departmentId'];
+            if ($assign['locationId'] !== null) {
+                $data['locationId'] = $assign['locationId'];
+            }
+        }
+        $topic = $this->em->find(NcTopic::class, (int) ($data['topicId'] ?? 0));
+        if ($topic === null || $topic->isDeleted() || !$topic->isActive() || $topic->getLevelNo() !== 3 || (int) $topic->getCompany()?->getCompanyId() !== $actor['company']) {
+            throw new \InvalidArgumentException('TOPIC');
+        }
+        if (!self::isQuality($actor) && ($topic->isQualityOnly() || $topic->getParent()?->isQualityOnly())) {
+            throw new \InvalidArgumentException('TOPIC');   // yalnızca kalite birimine açık başlık
+        }
+        $data['source'] = $topic->getRootStage();   // teknik süreç (preanalitik / analitik / postanalitik / destek ...) seçilen başlıktan otomatik
         $department = $this->em->find(Department::class, (int) ($data['departmentId'] ?? 0));
         if ($department === null || $department->isDeleted() || (int) $department->getCompany()?->getCompanyId() !== $actor['company']) {
             throw new \InvalidArgumentException('DEPARTMENT');
@@ -281,20 +407,30 @@ final class Nonconformities
         if ($detected > $this->today) {
             throw new \InvalidArgumentException('DETECTED_DATE');
         }
-        $reporter = $this->em->getReference(AppUser::class, $actor['id']);
-        $nc = new Nonconformity($company, $this->nextNo($actor['company']), (string) ($data['title'] ?? ''), (string) ($data['description'] ?? ''),
-            (string) ($data['source'] ?? ''), (string) ($data['severity'] ?? ''), $department, $detected, $reporter);
+        $locationId = (int) ($data['locationId'] ?? 0);
+        $location = null;
+        if ($locationId > 0) {
+            $location = $this->em->find(Location::class, $locationId);
+            if ($location === null || $location->isDeleted() || (int) $location->getCompany()?->getCompanyId() !== $actor['company']) {
+                throw new \InvalidArgumentException('LOCATION');
+            }
+        } elseif ((int) $this->em->createQuery("SELECT COUNT(l.locationId) FROM QMS\ORG\Location l WHERE IDENTITY(l.company) = :C AND l.activeFl = 'Y' AND l.recordFl > 0")
+                ->setParameter('C', $actor['company'])->getSingleScalarResult() > 0) {
+            throw new \InvalidArgumentException('LOCATION');   // şubeler tanımlıysa şube seçimi zorunlu
+        }
+        $nc = new Nonconformity($company, $this->nextNo($actor['company'], $location), trim((string) ($data['title'] ?? '')) !== '' ? (string) $data['title'] : $topic->getTopicName(), (string) ($data['description'] ?? ''),
+            (string) ($data['source'] ?? ''), 'MINOR', $department, $detected, $reporter);
         $nc->setCorrection($data['correction'] ?? null);
-        $nc->setAssessment($this->assessmentData($data, false));
+        $nc->setReport($data, $location);
+        $nc->setTopic($topic, $data['topicNote'] ?? null);
+        $nc->setReporterInfo($reporter->getUsername(), $assign['positionName'] ?? $reporter->getTitle());
         $this->em->persist($nc);
         $this->em->flush();
-        $this->record($nc, 'REPORTED', $nc->getTitle(), ['title' => $nc->getTitle(), 'source' => $nc->getSource(), 'severity' => $nc->getSeverity(),
-            'riskHarm' => $nc->getRiskHarm(), 'stopAnalysis' => $nc->getStopAnalysisFl()], 'CREATE');
-        $this->notifyQuality($nc, self::EV_REPORTED, 'Yeni uygunsuzluk bildirimi: ' . $nc->getNcNo(),
-            $nc->getTitle() . ' · ' . $department->getDepartmentName() . ' · Bildiren: ' . $reporter->getFullName(), Nonconformity::ST_REPORTED);
-        if ($nc->isServiceStopped()) {
-            $this->notifyStop($nc);
-        }
+        $this->record($nc, 'REPORTED', $nc->getTitle(), ['title' => $nc->getTitle(), 'source' => $nc->getSource(), 'topic' => $nc->getTopicPath(), 'locationId' => $location?->getLocationId(),
+            'processCode' => $nc->getProcessCode(), 'categoryCode' => $nc->getCategoryCode(), 'actions' => $nc->getImmediateActions(), 'urgent' => $nc->isUrgent()], 'CREATE');
+        $this->notifyQuality($nc, self::EV_REPORTED, ($nc->isUrgent() ? 'ACİL uygunsuzluk bildirimi: ' : 'Yeni uygunsuzluk bildirimi: ') . $nc->getNcNo(),
+            $nc->getTitle() . ' · ' . ($location ? $location->getLocationName() . ' / ' : '') . $department->getDepartmentName() . ' · Bildiren: ' . $reporter->getFullName()
+            . ' · Risk ve etki değerlendirmesi kalite yönetimden bekleniyor', Nonconformity::ST_REPORTED, $nc->isUrgent() ? \QMS\LOG\Notification::SEV_WARNING : \QMS\LOG\Notification::SEV_ACTION);
         return (int) $nc->getNcId();
     }
 
@@ -360,18 +496,21 @@ final class Nonconformities
     }
 
     /** Bildirimi kabul eder (sorumlu + termin) ya da gerekçeyle geçersiz sayar. */
-    public function evaluate(array $actor, int $ncId, bool $accept, ?int $ownerId, ?string $dueDate, ?string $reason): void
+    public function evaluate(array $actor, int $ncId, bool $accept, ?int $ownerId, ?string $dueDate, ?string $reason, ?string $severity = null): void
     {
         $nc = $this->forWrite($actor, $ncId, quality: true, statuses: [Nonconformity::ST_REPORTED]);
         if ($accept) {
+            if (!in_array($severity, Nonconformity::SEVERITIES, true)) {
+                throw new \InvalidArgumentException('SEVERITY_REQUIRED');   // kritiklik (A/B/C) kabulde kalite tarafından belirlenir
+            }
             $owner = $this->companyUser($actor['company'], (int) $ownerId, 'OWNER');
             $due = $this->date($dueDate, 'DUE_DATE');
             if ($due < $this->today) {
                 throw new \InvalidArgumentException('DUE_DATE_PAST');
             }
-            $nc->setOwner($owner)->setDueDate($due)->setStatus(Nonconformity::ST_ANALYSIS);
+            $nc->setOwner($owner)->setDueDate($due)->setSeverity($severity)->setStatus(Nonconformity::ST_ANALYSIS);
             $this->em->flush();
-            $this->record($nc, 'ACCEPTED', $owner->getFullName() . ' · ' . $due->format('d.m.Y'), ['ownerId' => $ownerId, 'dueDate' => $due->format('Y-m-d')], 'UPDATE');
+            $this->record($nc, 'ACCEPTED', $owner->getFullName() . ' · ' . $due->format('d.m.Y'), ['ownerId' => $ownerId, 'dueDate' => $due->format('Y-m-d'), 'severity' => $severity], 'UPDATE');
             $this->notifyUsers($nc, [(int) $owner->getUserId()], self::EV_ASSIGNED, 'Size atanan uygunsuzluk: ' . $nc->getNcNo(),
                 $nc->getTitle() . ' · Termin: ' . $due->format('d.m.Y') . ' · Kök neden analizi ve faaliyet planı sizden bekleniyor', \QMS\LOG\Notification::SEV_ACTION);
             $this->notifyUsers($nc, [(int) $nc->getReporter()->getUserId()], self::EV_ASSIGNED, 'Bildiriminiz kabul edildi: ' . $nc->getNcNo(),
@@ -412,19 +551,20 @@ final class Nonconformities
         if ($nc === null || !$this->canSee($actor, $nc)) {
             throw new \InvalidArgumentException('NOT_FOUND');
         }
-        $owner = $nc->getOwner() !== null && (int) $nc->getOwner()->getUserId() === $actor['id'];
-        $reporter = (int) $nc->getReporter()->getUserId() === $actor['id'];
-        if (!(self::isQuality($actor) || $owner || ($reporter && $nc->getStatus() === Nonconformity::ST_REPORTED))) {
-            throw new \InvalidArgumentException('FORBIDDEN');
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');   // risk ve etki değerlendirmesi yalnızca kalite yönetimin işidir
         }
         if (!$nc->isOpen()) {
             throw new \InvalidArgumentException('STATUS');
         }
         $wasStopped = $nc->isServiceStopped();
         $hadRestart = $nc->getRestartAt() !== null;
+        if (!empty($data['severity'])) {
+            $nc->setSeverity((string) $data['severity']);   // kritiklik A/B/C yalnızca kalitede değişir
+        }
         $nc->setAssessment($this->assessmentData($data, true, $nc));
         $this->em->flush();
-        $this->record($nc, 'ASSESSMENT', null, ['harm' => $nc->getRiskHarm(), 'recurrence' => $nc->getRiskRecurrence(), 'impact' => $nc->getRiskImpact(),
+        $this->record($nc, 'ASSESSMENT', null, ['severity' => $nc->getSeverity(), 'harm' => $nc->getRiskHarm(), 'recurrence' => $nc->getRiskRecurrence(), 'impact' => $nc->getRiskImpact(),
             'stop' => $nc->getStopAnalysisFl(), 'restartAt' => $nc->getRestartAt()?->format('Y-m-d H:i'), 'patientInformed' => $nc->getPatientInformedFl()], 'UPDATE');
         if (!$wasStopped && $nc->isServiceStopped()) {
             $this->notifyStop($nc);
@@ -457,6 +597,455 @@ final class Nonconformities
             ['ncDocumentId' => $x->getNcDocumentId(), 'documentId' => $doc?->getDocumentId(), 'docName' => $x->getDocName(), 'note' => $x->getChangeNote()],
             'CREATE', 'qms_nc_document', (int) $x->getNcDocumentId());
         return (int) $x->getNcDocumentId();
+    }
+
+    /**
+     * Uygunsuzluğu ilgili prosedür / talimata bağlar (yürürlükteki doküman; bağlandığı andaki revizyon no saklanır).
+     * Uygulama durumu: PENDING | FOLLOWED | NOT_FOLLOWED | INADEQUATE; uygulanmadı / yetersiz için açıklama zorunlu.
+     */
+    public function addRef(array $actor, int $ncId, int $documentId, string $compliance, ?string $note): int
+    {
+        $nc = $this->forWrite($actor, $ncId, quality: false, statuses: self::REF_STATUSES);
+        $doc = $documentId > 0 ? $this->em->find(Document::class, $documentId) : null;
+        if ($doc === null || $doc->isDeleted() || (int) $doc->getCompany()?->getCompanyId() !== $actor['company'] || $doc->getDocStatus() === Document::STATUS_CANCELLED) {
+            throw new \InvalidArgumentException('DOCUMENT_NOT_FOUND');
+        }
+        if ((int) $this->em->createQuery("SELECT COUNT(x.ncRefId) FROM QMS\CAPA\NcRef x WHERE x.nc = :NC AND x.document = :D AND x.recordFl > 0")
+                ->setParameter('NC', $nc)->setParameter('D', $doc)->getSingleScalarResult() > 0) {
+            throw new \InvalidArgumentException('REF_EXISTS');
+        }
+        $x = new NcRef($nc, $doc, $doc->getCurrentRevision()?->getRevisionNo(), $compliance, $note);
+        $this->em->persist($x);
+        $this->em->flush();
+        $this->record($nc, 'REF_ADDED', $this->refLabel($x), ['ncRefId' => $x->getNcRefId(), 'documentId' => $doc->getDocumentId(),
+            'revisionNo' => $x->getRevisionNo(), 'compliance' => $x->getCompliance(), 'note' => $x->getNote()], 'CREATE', 'qms_nc_ref', (int) $x->getNcRefId());
+        return (int) $x->getNcRefId();
+    }
+
+    /** Bağlı dokümanın uygulama durumunu ve açıklamasını günceller. */
+    public function updateRef(array $actor, int $ncRefId, string $compliance, ?string $note): void
+    {
+        $x = $this->ref($actor, $ncRefId);
+        $nc = $this->forWrite($actor, (int) $x->getNc()->getNcId(), quality: false, statuses: self::REF_STATUSES);
+        $x->assess($compliance, $note);
+        $this->em->flush();
+        $this->record($nc, 'REF_UPDATED', $this->refLabel($x), ['ncRefId' => $ncRefId, 'compliance' => $x->getCompliance(), 'note' => $x->getNote()],
+            'UPDATE', 'qms_nc_ref', $ncRefId);
+    }
+
+    /** Prosedür / talimat bağlantısını kaldırır (yumuşak silme). */
+    public function deleteRef(array $actor, int $ncRefId): void
+    {
+        $x = $this->ref($actor, $ncRefId);
+        $nc = $this->forWrite($actor, (int) $x->getNc()->getNcId(), quality: false, statuses: self::REF_STATUSES);
+        $x->softDelete();
+        $x->setActive(false);
+        $this->em->flush();
+        $this->record($nc, 'REF_REMOVED', $this->refLabel($x), ['ncRefId' => $ncRefId], 'DELETE', 'qms_nc_ref', $ncRefId);
+    }
+
+    /**
+     * Bir dokümana bağlı uygunsuzluklar (doküman ana listesi): bağlandığı revizyon, uygulama durumu ve açıklama. Yalnızca kullanıcının
+     * görebildiği kayıtlar gelir (kalite / denetçi / yönetici hepsi); en yeni kayıt önce.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function byDocument(array $actor, int $documentId): array
+    {
+        $out = [];
+        foreach ($this->em->createQuery("
+            SELECT n.ncId, n.ncNo, n.title, n.status, n.detectedDate, dp.departmentName, x.compliance, x.note, x.revisionNo refRev, r.revisionNo curRev
+              FROM QMS\CAPA\NcRef x JOIN x.nc n JOIN n.department dp JOIN x.document d LEFT JOIN d.currentRevision r
+             WHERE d.documentId = :D AND IDENTITY(n.company) = :C AND n.recordFl > 0 AND x.recordFl > 0
+             ORDER BY n.ncId DESC")->setParameter('D', $documentId)->setParameter('C', $actor['company'])->setMaxResults(self::LIST_LIMIT)->getArrayResult() as $x) {
+            if (!self::canViewAll($actor) && !$this->canSee($actor, $this->em->getReference(Nonconformity::class, (int) $x['ncId']))) {
+                continue;
+            }
+            $out[] = [
+                'ncId' => (int) $x['ncId'], 'ncNo' => $x['ncNo'], 'title' => $x['title'], 'status' => $x['status'], 'department' => $x['departmentName'],
+                'detectedDate' => $x['detectedDate']->format('Y-m-d'), 'compliance' => $x['compliance'], 'note' => $x['note'],
+                'revisionNo' => $x['refRev'] !== null ? (int) $x['refRev'] : null, 'currentRevisionNo' => $x['curRev'] !== null ? (int) $x['curRev'] : null,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Doküman ana listesi için: dokümanlara bağlı uygunsuzluk sayıları (yalnızca kullanıcının görebildiği kayıtlar).
+     * total = bağlı kayıt, open = hâlâ açık olanlar, bad = bağlı dokümanın uygulanmadığı / yetersiz bulunduğu kayıtlar.
+     *
+     * @param list<int> $documentIds
+     * @return array<int, array{total:int, open:int, bad:int}>
+     */
+    public function refStats(array $actor, array $documentIds): array
+    {
+        $out = [];
+        foreach (array_chunk($documentIds, self::IN_CHUNK) as $chunk) {
+            $params = ['IDS' => $chunk, 'C' => $actor['company']];
+            $where = $this->refVisibility($actor, $params);
+            foreach ($this->em->createQuery("
+                SELECT IDENTITY(x.document) documentId, n.status, x.compliance, COUNT(x.ncRefId) cnt
+                  FROM QMS\CAPA\NcRef x JOIN x.nc n
+                 WHERE IDENTITY(x.document) IN (:IDS) AND IDENTITY(n.company) = :C AND n.recordFl > 0 AND x.recordFl > 0" . $where . "
+                 GROUP BY x.document, n.status, x.compliance")->setParameters($params)->getArrayResult() as $r) {
+                $id = (int) $r['documentId'];
+                $out[$id] ??= ['total' => 0, 'open' => 0, 'bad' => 0];
+                $n = (int) $r['cnt'];
+                $out[$id]['total'] += $n;
+                $out[$id]['open'] += in_array($r['status'], Nonconformity::OPEN_STATUSES, true) ? $n : 0;
+                $out[$id]['bad'] += in_array($r['compliance'], [NcRef::NOT_FOLLOWED, NcRef::INADEQUATE], true) ? $n : 0;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Doküman ana listesi süzgeci: "dokümana bağlı uygunsuzluğu var" koşulu (DQL; d = Document takma adı). mode: ANY | OPEN | BAD.
+     * Görünürlük kuralı uygulanır. $params'a gereken parametreler eklenir.
+     *
+     * @param array<string,mixed> $params
+     */
+    public function refExistsDql(array $actor, string $mode, array &$params): string
+    {
+        $params['NCF_C'] = $actor['company'];
+        $extra = $this->refVisibility($actor, $params, 'NCF_U');
+        if ($mode === 'OPEN') {
+            $extra .= " AND n.status IN ('" . implode("','", Nonconformity::OPEN_STATUSES) . "')";
+        } elseif ($mode === 'BAD') {
+            $extra .= " AND x.compliance IN ('" . NcRef::NOT_FOLLOWED . "','" . NcRef::INADEQUATE . "')";
+        }
+        return " AND EXISTS (SELECT x.ncRefId FROM QMS\CAPA\NcRef x JOIN x.nc n WHERE x.document = d AND IDENTITY(n.company) = :NCF_C AND n.recordFl > 0 AND x.recordFl > 0" . $extra . ")";
+    }
+
+    // Tüm kayıtları göremeyen kullanıcı için "kendi kaydı" koşulu (n = uygunsuzluk takma adı)
+    private function refVisibility(array $actor, array &$params, string $param = 'U'): string
+    {
+        if (self::canViewAll($actor)) {
+            return '';
+        }
+        $params[$param] = $actor['id'];
+        return " AND (IDENTITY(n.reporter) = :" . $param . " OR IDENTITY(n.owner) = :" . $param . " OR EXISTS (
+                    SELECT 1 FROM QMS\CAPA\NcAction ax WHERE ax.nc = n AND IDENTITY(ax.responsible) = :" . $param . " AND ax.recordFl > 0))";
+    }
+
+    private function ref(array $actor, int $ncRefId): NcRef
+    {
+        $x = $ncRefId > 0 ? $this->em->find(NcRef::class, $ncRefId) : null;
+        if ($x === null || $x->isDeleted() || (int) $x->getNc()->getCompany()->getCompanyId() !== $actor['company']) {
+            throw new \InvalidArgumentException('NOT_FOUND');
+        }
+        return $x;
+    }
+
+    private function refLabel(NcRef $x): string
+    {
+        $d = $x->getDocument();
+        return trim(($d->getDocCode() ?? '') . ' ' . $d->getDocTitle()) . ' · ' . $x->getCompliance();
+    }
+
+    /**
+     * Aynı uygunsuzluk türünde son 12 ayda açılmış diğer kayıtlar (kalitenin "tekrar mı?" değerlendirmesine yardımcı): toplam ve en yeni 5'i.
+     * Tür seçilmemiş (eski) kayıtlarda boş döner.
+     *
+     * @return array{total:int, sameLocation:int, rows:list<array<string,mixed>>}|array{}
+     */
+    private function similar(Nonconformity $nc): array
+    {
+        if ($nc->getTopic() === null) {
+            return [];
+        }
+        $from = $this->today->modify('-12 months');
+        $q = fn (string $select) => $this->em->createQuery("SELECT $select FROM QMS\CAPA\Nonconformity n LEFT JOIN n.location lc
+             WHERE n.topic = :T AND n.ncId <> :ID AND n.recordFl > 0 AND IDENTITY(n.company) = :C AND n.detectedDate >= :F AND n.status <> 'REJECTED'")
+            ->setParameters(['T' => $nc->getTopic(), 'ID' => $nc->getNcId(), 'C' => $nc->getCompany()->getCompanyId(), 'F' => $from]);
+        $rows = $q('n.ncId, n.ncNo, n.detectedDate, n.status, lc.locationName')->setMaxResults(5)->getArrayResult();
+        $total = (int) $q('COUNT(n.ncId)')->getSingleScalarResult();
+        $same = $nc->getLocation() === null ? 0 : (int) $this->em->createQuery("SELECT COUNT(n.ncId) FROM QMS\CAPA\Nonconformity n
+             WHERE n.topic = :T AND n.ncId <> :ID AND n.recordFl > 0 AND IDENTITY(n.company) = :C AND n.detectedDate >= :F AND n.status <> 'REJECTED' AND n.location = :L")
+            ->setParameters(['T' => $nc->getTopic(), 'ID' => $nc->getNcId(), 'C' => $nc->getCompany()->getCompanyId(), 'F' => $from, 'L' => $nc->getLocation()])->getSingleScalarResult();
+        usort($rows, fn (array $a, array $b): int => $b['detectedDate'] <=> $a['detectedDate']);
+        return ['total' => $total, 'sameLocation' => $same, 'rows' => array_map(fn (array $r): array => ['id' => (int) $r['ncId'], 'no' => $r['ncNo'],
+            'date' => $r['detectedDate']->format('d.m.Y'), 'status' => $r['status'], 'location' => $r['locationName']], $rows)];
+    }
+
+    /**
+     * Kalite değerlendirmesi (FR20 "Değerlendirme ve bildirim" + "DÖF kararı"): hasta/numune/sonuç etkisi, düzeltme doğrulaması, tekrar riski ve
+     * karar (Düzeltme yeterli / İzlem gerekli / DÖF gerekli). Yalnızca kalite; açık kayıtta. Karar zaman çizelgesine ve denetim kaydına yazılır.
+     *
+     * @param array<string,mixed> $data impact, impactNote, correctionOk, systemic, decision, decisionNote
+     */
+    public function saveEvaluation(array $actor, int $ncId, array $data): void
+    {
+        $nc = $this->forWrite($actor, $ncId, quality: true, statuses: self::REF_STATUSES);
+        $before = $nc->getDecision();
+        $nc->setEvaluation($data, $this->em->getReference(AppUser::class, $actor['id']), new \DateTimeImmutable());
+        $this->em->flush();
+        $this->record($nc, 'EVAL_SAVED', $nc->getDecision(), ['impact' => $nc->getImpactStatus(), 'correctionOk' => $nc->getCorrectionOkFl(),
+            'systemic' => $nc->getSystemicStatus(), 'repeat' => $nc->getRepeatStatus(), 'scope' => $nc->getScope(), 'decision' => $nc->getDecision(), 'previousDecision' => $before], 'UPDATE');
+    }
+
+    // ── Ekler (belge / fotoğraf) ─────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Kayda belge / fotoğraf ekler (bildiren, kayıt sorumlusu, kalite; kayıt kapanmadan). $files: PHP'nin $_FILES biçimi (tek ya da çoklu).
+     * Tür (pdf, jpg, png, doc/docx, xls/xlsx), boyut (10 MB) ve kayıt başına sayı (10) sınırlıdır. Hata olursa bu çağrıda yazılan dosyalar silinir.
+     *
+     * @param array<string,mixed> $files
+     */
+    public function addAttachments(array $actor, int $ncId, array $files): int
+    {
+        $list = $this->normalizeFiles($files);
+        if ($list === []) {
+            return 0;
+        }
+        $nc = $this->find($actor['company'], $ncId);
+        if ($nc === null || !$this->canSee($actor, $nc)) {
+            throw new \InvalidArgumentException('NOT_FOUND');
+        }
+        $owner = $nc->getOwner() !== null && (int) $nc->getOwner()->getUserId() === $actor['id'];
+        $reporter = (int) $nc->getReporter()->getUserId() === $actor['id'];
+        if (!(self::isQuality($actor) || $owner || $reporter)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        if (in_array($nc->getStatus(), [Nonconformity::ST_CLOSED, Nonconformity::ST_REJECTED], true)) {
+            throw new \InvalidArgumentException('STATUS');
+        }
+        $have = (int) $this->em->createQuery("SELECT COUNT(a.attachmentId) FROM QMS\CAPA\NcAttachment a WHERE a.nc = :NC AND a.recordFl > 0")->setParameter('NC', $nc)->getSingleScalarResult();
+        if ($have + count($list) > NcAttachment::MAX_COUNT) {
+            throw new \InvalidArgumentException('ATTACH_COUNT');
+        }
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $created = [];   // bu çağrıda yeni yazılan dosyalar (hata olursa silinir)
+        try {
+            foreach ($list as $f) {
+                if ($f['error'] !== UPLOAD_ERR_OK) {
+                    throw new \InvalidArgumentException($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE ? 'ATTACH_SIZE' : 'ATTACH_UPLOAD');
+                }
+                $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+                if (!isset(NcAttachment::TYPES[$ext])) {
+                    throw new \InvalidArgumentException('ATTACH_TYPE');
+                }
+                if ($f['size'] <= 0 || $f['size'] > NcAttachment::MAX_SIZE) {
+                    throw new \InvalidArgumentException($f['size'] <= 0 ? 'ATTACH_EMPTY' : 'ATTACH_SIZE');
+                }
+                $mime = (string) finfo_file($finfo, $f['tmp_name']);
+                if (!in_array($mime, NcAttachment::TYPES[$ext], true) || (in_array($ext, ['jpg', 'jpeg', 'png'], true) && @getimagesize($f['tmp_name']) === false)) {
+                    throw new \InvalidArgumentException('ATTACH_TYPE');
+                }
+                $dir = 'nc/' . $ncId;
+                $hash = hash_file('sha256', $f['tmp_name']);
+                $rel = $dir . '/att-' . substr($hash, 0, 8) . '.' . $ext;
+                $existed = is_file(FileStorage::absolute($rel));
+                $stored = FileStorage::put($f['tmp_name'], $dir, 'att', $ext, is_uploaded_file($f['tmp_name']));
+                if (!$existed) {
+                    $created[] = $stored;
+                }
+                $this->em->persist(new NcAttachment($nc, $f['name'], $stored, $mime, (int) $f['size'], $hash));
+            }
+            $this->em->flush();
+        } catch (\Throwable $e) {
+            foreach ($created as $rel) {
+                FileStorage::delete($rel);
+            }
+            throw $e;
+        }
+        $this->record($nc, 'ATTACH_ADDED', implode(', ', array_column($list, 'name')), ['files' => array_column($list, 'name'), 'count' => count($list)], 'CREATE');
+        return count($list);
+    }
+
+    /** Eki kaldırır (yumuşak silme; dosya depoda kalır): kalite ya da eki yükleyen, kayıt kapanmadan. */
+    public function deleteAttachment(array $actor, int $attachmentId): void
+    {
+        $a = $this->em->find(NcAttachment::class, $attachmentId);
+        $nc = $a !== null && !$a->isDeleted() ? $this->find($actor['company'], (int) $a->getNc()->getNcId()) : null;
+        if ($a === null || $nc === null || !$this->canSee($actor, $nc)) {
+            throw new \InvalidArgumentException('NOT_FOUND');
+        }
+        if (!(self::isQuality($actor) || (int) $a->getCreatedBy()?->getUserId() === $actor['id'])) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        if (in_array($nc->getStatus(), [Nonconformity::ST_CLOSED, Nonconformity::ST_REJECTED], true)) {
+            throw new \InvalidArgumentException('STATUS');
+        }
+        $a->softDelete();
+        $this->em->flush();
+        $this->record($nc, 'ATTACH_DELETED', $a->getFileName(), ['file' => $a->getFileName(), 'attachmentId' => $attachmentId], 'DELETE');
+    }
+
+    /**
+     * İndirilecek ek: kaydı görmeye yetkili olan alır. Dönen yol depoda mutlak yoldur.
+     *
+     * @return array{name:string, mime:string, path:string}
+     */
+    public function attachmentFile(array $actor, int $attachmentId): array
+    {
+        $a = $this->em->find(NcAttachment::class, $attachmentId);
+        $nc = $a !== null && !$a->isDeleted() ? $this->find($actor['company'], (int) $a->getNc()->getNcId()) : null;
+        if ($a === null || $nc === null || !$this->canSee($actor, $nc)) {
+            throw new \InvalidArgumentException('NOT_FOUND');
+        }
+        $path = FileStorage::absolute($a->getStoredPath());
+        if (!is_file($path)) {
+            throw new \InvalidArgumentException('ATTACH_MISSING');
+        }
+        return ['name' => $a->getFileName(), 'mime' => $a->getMimeType(), 'path' => $path];
+    }
+
+    /** $_FILES (tek ya da çoklu) → düz liste; boş seçimler atlanır. */
+    private function normalizeFiles(array $files): array
+    {
+        $out = [];
+        if (!isset($files['name'])) {
+            return $out;
+        }
+        foreach ((array) $files['name'] as $i => $name) {
+            $get = fn (string $k) => is_array($files[$k]) ? $files[$k][$i] : $files[$k];
+            if ((int) $get('error') === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $out[] = ['name' => (string) $name, 'tmp_name' => (string) $get('tmp_name'), 'size' => (int) $get('size'), 'error' => (int) $get('error')];
+        }
+        return $out;
+    }
+
+    // ── Başlık listesi yönetimi (kalite) ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * Başlık listesinin tamamı (pasifler dahil) ve her başlığın kaç kayıtta (alt başlıkları dahil) kullanıldığı. Yalnızca kalite.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function topicsAll(array $actor): array
+    {
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        $rows = $this->em->createQuery("
+            SELECT t.topicId, IDENTITY(t.parent) parentId, t.levelNo, t.code, t.topicName, t.stage, t.otherFl, t.qualityOnlyFl, t.activeFl, t.sortNo FROM QMS\CAPA\NcTopic t
+             WHERE IDENTITY(t.company) = :C AND t.recordFl > 0 ORDER BY t.levelNo, t.sortNo, t.topicName")->setParameter('C', $actor['company'])->getArrayResult();
+        $leafUse = [];
+        foreach ($this->em->getConnection()->fetchAllAssociative("SELECT TOPIC_ID, COUNT(*) n FROM qms_nc WHERE COMPANY_ID = ? AND RECORD_FL > 0 AND TOPIC_ID IS NOT NULL GROUP BY TOPIC_ID", [$actor['company']]) as $u) {
+            $leafUse[(int) $u['TOPIC_ID']] = (int) $u['n'];
+        }
+        $parent = [];
+        foreach ($rows as $r) {
+            $parent[(int) $r['topicId']] = $r['parentId'] !== null ? (int) $r['parentId'] : null;
+        }
+        $used = [];
+        foreach ($leafUse as $id => $n) {
+            for ($x = $id; $x !== null; $x = $parent[$x] ?? null) {
+                $used[$x] = ($used[$x] ?? 0) + $n;
+            }
+        }
+        return array_map(fn (array $r): array => ['id' => (int) $r['topicId'], 'parentId' => $r['parentId'] !== null ? (int) $r['parentId'] : null, 'level' => (int) $r['levelNo'],
+            'code' => $r['code'], 'name' => $r['topicName'], 'stage' => $r['stage'], 'other' => $r['otherFl'] === 'Y', 'qualityOnly' => $r['qualityOnlyFl'] === 'Y', 'active' => $r['activeFl'] === 'Y',
+            'sort' => (int) $r['sortNo'], 'used' => $used[(int) $r['topicId']] ?? 0], $rows);
+    }
+
+    /**
+     * Başlık ekler ya da düzenler (kalite). topicId 0 ise yeni; yenide parentId (1. seviyede 0) ve level verilir. Ana başlıkta teknik süreç (stage)
+     * zorunlu; "Diğer" işareti yalnızca uygunsuzluk türünde. Ad, aynı üst başlık altında tekil. Mevcut kayıtlar seçim anındaki yolu sakladığından değişmez.
+     *
+     * @param array{topicId?:int, parentId?:int, level?:int, name?:string, stage?:?string, other?:string} $d
+     */
+    public function saveTopic(array $actor, array $d): int
+    {
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        $name = trim((string) ($d['name'] ?? ''));
+        if ($name === '' || mb_strlen($name) > 150) {
+            throw new \InvalidArgumentException('TOPIC_NAME');
+        }
+        $id = (int) ($d['topicId'] ?? 0);
+        if ($id > 0) {
+            $topic = $this->topicFor($actor, $id);
+            $parent = $topic->getParent();
+            $level = $topic->getLevelNo();
+        } else {
+            $level = (int) ($d['level'] ?? 0);
+            if (!in_array($level, [1, 2, 3], true)) {
+                throw new \InvalidArgumentException('TOPIC_PARENT');
+            }
+            $parent = null;
+            if ($level > 1) {
+                $parent = $this->topicFor($actor, (int) ($d['parentId'] ?? 0));
+                if ($parent->getLevelNo() !== $level - 1) {
+                    throw new \InvalidArgumentException('TOPIC_PARENT');
+                }
+            }
+            $topic = null;
+        }
+        $stage = $level === 1 ? (string) ($d['stage'] ?? '') : null;
+        if ($level === 1 && !in_array($stage, NcTopic::STAGES, true)) {
+            throw new \InvalidArgumentException('TOPIC_STAGE');
+        }
+        $other = $level === 3 && ($d['other'] ?? 'N') === 'Y';
+        $qualityOnly = $level > 1 && ($d['qualityOnly'] ?? 'N') === 'Y';
+        $dup = $this->em->createQuery("
+            SELECT COUNT(t.topicId) FROM QMS\CAPA\NcTopic t WHERE IDENTITY(t.company) = :C AND t.recordFl > 0 AND t.levelNo = :L AND t.topicId <> :ID AND t.topicName = :N
+               AND " . ($parent === null ? "t.parent IS NULL" : "IDENTITY(t.parent) = :P"))
+            ->setParameters(['C' => $actor['company'], 'L' => $level, 'ID' => $id, 'N' => $name] + ($parent === null ? [] : ['P' => $parent->getTopicId()]))->getSingleScalarResult();
+        if ((int) $dup > 0) {
+            throw new \InvalidArgumentException('TOPIC_NAME_EXISTS');
+        }
+        if ($topic === null) {
+            $max = (int) $this->em->getConnection()->fetchOne("SELECT MAX(SORT_NO) FROM qms_nc_topic WHERE COMPANY_ID = ? AND LEVEL_NO = ? AND " . ($parent === null ? "PARENT_ID IS NULL" : "PARENT_ID = " . (int) $parent->getTopicId()), [$actor['company'], $level]);
+            $topic = new NcTopic($this->em->getReference(Company::class, $actor['company']), $parent, $level, 'U' . date('ymdHis') . random_int(10, 99), $name, $stage, $other, $max + 1);
+            $topic->setQualityOnly($qualityOnly);
+            $this->em->persist($topic);
+            $action = 'CREATE';
+        } else {
+            $topic->setTopicName($name)->setStage($stage)->setOther($other)->setQualityOnly($qualityOnly);
+            $action = 'UPDATE';
+        }
+        $this->em->flush();
+        AuditLogger::log($this->em, 'qms_nc_topic', (int) $topic->getTopicId(), $action, ['name' => $name, 'level' => $level, 'stage' => $stage, 'other' => $other, 'parentId' => $parent?->getTopicId()]);
+        return (int) $topic->getTopicId();
+    }
+
+    /** Başlığı kardeşleri arasında bir sıra yukarı (dir = -1) ya da aşağı (dir = 1) taşır. */
+    public function moveTopic(array $actor, int $topicId, int $dir): void
+    {
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        $topic = $this->topicFor($actor, $topicId);
+        $parentId = $topic->getParent()?->getTopicId();
+        $sibs = array_values(array_filter($this->em->getRepository(NcTopic::class)->findBy(['company' => $actor['company'], 'levelNo' => $topic->getLevelNo()], ['sortNo' => 'ASC', 'topicName' => 'ASC']),
+            fn (NcTopic $t): bool => !$t->isDeleted() && $t->getParent()?->getTopicId() === $parentId));
+        $i = array_search($topic, $sibs, true);
+        $j = $i + ($dir < 0 ? -1 : 1);
+        if ($i === false || !isset($sibs[$j])) {
+            return;
+        }
+        [$sibs[$i], $sibs[$j]] = [$sibs[$j], $sibs[$i]];
+        foreach ($sibs as $n => $t) {
+            $t->setSortNo($n + 1);
+        }
+        $this->em->flush();
+        AuditLogger::log($this->em, 'qms_nc_topic', $topicId, 'UPDATE', ['move' => $dir < 0 ? 'up' : 'down']);
+    }
+
+    /** Başlığı pasife alır / yeniden etkinleştirir (kullanılmış başlık silinmez; pasif başlık bildirim formunda görünmez). */
+    public function setTopicActive(array $actor, int $topicId, bool $active): void
+    {
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        $topic = $this->topicFor($actor, $topicId);
+        $topic->setActive($active);
+        $this->em->flush();
+        AuditLogger::log($this->em, 'qms_nc_topic', $topicId, 'UPDATE', ['active' => $active]);
+    }
+
+    private function topicFor(array $actor, int $topicId): NcTopic
+    {
+        $t = $this->em->find(NcTopic::class, $topicId);
+        if ($t === null || $t->isDeleted() || (int) $t->getCompany()?->getCompanyId() !== $actor['company']) {
+            throw new \InvalidArgumentException('TOPIC');
+        }
+        return $t;
     }
 
     /** Doküman satırını kaldırır (yumuşak silme). */
@@ -593,8 +1182,15 @@ final class Nonconformities
         if ($effective && $nc->isServiceStopped()) {
             throw new \InvalidArgumentException('RESTART_REQUIRED');
         }
+        if ($effective && (!in_array($nc->getImpactStatus(), ['YES', 'NO'], true) || $nc->getDecision() === null)) {
+            throw new \InvalidArgumentException('EVAL_REQUIRED');   // PR05: etki değerlendirmesi sonuçlanmadan (ve karar verilmeden) kapatılamaz
+        }
         if (!$effective && $note === '') {
             throw new \InvalidArgumentException('VERIFY_NOTE');
+        }
+        if ($effective && (int) $this->em->createQuery("SELECT COUNT(x.ncRefId) FROM QMS\CAPA\NcRef x WHERE x.nc = :NC AND x.compliance = :P AND x.recordFl > 0")
+                ->setParameter('NC', $nc)->setParameter('P', NcRef::PENDING)->getSingleScalarResult() > 0) {
+            throw new \InvalidArgumentException('REF_PENDING');   // bağlı prosedür / talimatın uygulanıp uygulanmadığı belirlenmeden kapatılamaz
         }
         $nc->setVerification($effective ? 'Y' : 'N', $note)->setRecurredFl($recurred);
         $recipients = array_values(array_unique(array_filter([
@@ -799,14 +1395,16 @@ final class Nonconformities
         return $d;
     }
 
-    // DOF-2026-0001: şirket + yıl bazında sıra (eşzamanlı iki bildirim aynı numarayı almasın diye kilitli okunur)
-    private function nextNo(int $companyId): string
+    // UYG-ALS-2026-0001: şube kodu + yıl bazında sıra; şube yoksa UYG-2026-0001 (eşzamanlı iki bildirim aynı numarayı almasın diye kilitli okunur)
+    private function nextNo(int $companyId, ?Location $location = null): string
     {
         $year = $this->today->format('Y');
+        $code = $location !== null ? preg_replace('/[^A-Z0-9-]/', '', mb_strtoupper(strtr($location->getCode(), ['İ' => 'I', 'ı' => 'I', 'Ş' => 'S', 'ş' => 'S', 'Ğ' => 'G', 'ğ' => 'G', 'Ü' => 'U', 'ü' => 'U', 'Ö' => 'O', 'ö' => 'O', 'Ç' => 'C', 'ç' => 'C']))) : '';
+        $prefix = 'UYG-' . ($code !== '' ? $code . '-' : '') . $year . '-';
         $max = $this->em->getConnection()->fetchOne(
             "SELECT MAX(CAST(RIGHT(NC_NO, 4) AS int)) FROM qms_nc WITH (UPDLOCK, HOLDLOCK) WHERE COMPANY_ID = ? AND NC_NO LIKE ?",
-            [$companyId, 'DOF-' . $year . '-%']);
-        return sprintf('DOF-%s-%04d', $year, ((int) $max) + 1);
+            [$companyId, $prefix . '____']);
+        return sprintf('%s%04d', $prefix, ((int) $max) + 1);
     }
 
     /** Zaman çizelgesi + denetim kaydı (aynı olay). */
@@ -831,9 +1429,9 @@ final class Nonconformities
         return array_values(array_unique($ids));
     }
 
-    private function notifyQuality(Nonconformity $nc, string $event, string $title, string $body, string $status): void
+    private function notifyQuality(Nonconformity $nc, string $event, string $title, string $body, string $status, string $severity = \QMS\LOG\Notification::SEV_ACTION): void
     {
-        $this->notifyUsers($nc, $this->quality((int) $nc->getCompany()->getCompanyId()), $event, $title, $body, \QMS\LOG\Notification::SEV_ACTION);
+        $this->notifyUsers($nc, $this->quality((int) $nc->getCompany()->getCompanyId()), $event, $title, $body, $severity);
     }
 
     private function notifyAction(Nonconformity $nc, NcAction $a): void
