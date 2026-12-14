@@ -281,6 +281,7 @@ $.DLNFrame = {
             REVIEW_TO: $('#REVIEW_TO').val() || '',
             CONFIDENTIALITY: $('#CONFIDENTIALITY').val() || '',
             SHOW_CANCELLED: $('#SHOW_CANCELLED').is(':checked') ? 'Y' : 'N',
+            NC_FILTER: $('#NC_FILTER').val() || '',
             FAVORITES: $('#FAVORITES').is(':checked') ? 'Y' : 'N'
         };
     },
@@ -301,6 +302,7 @@ $.DLNFrame = {
         $('#REVIEW_TO').val(f.REVIEW_TO || '');
         $('#CONFIDENTIALITY').val(f.CONFIDENTIALITY || '').trigger('change.select2');
         $('#SHOW_CANCELLED').prop('checked', f.SHOW_CANCELLED === 'Y');
+        $('#NC_FILTER').val(f.NC_FILTER || '').trigger('change.select2');
         $('#FAVORITES').prop('checked', f.FAVORITES === 'Y');
         if (f.VIEW === 'D' || f.VIEW === 'S') {
             $d.view = f.VIEW;
@@ -516,6 +518,7 @@ $.DLNFrame = {
             ['type', 'COL_TYPE', null, null, true],
             ['rev', 'COL_REV', 'rev', null, false],
             ['status', 'COL_STATUS', null, null, true],
+            ['nc', 'COL_NC', null, 'COL_NC_TIP', true],
             ['date', 'COL_DATE', 'effective', 'COL_DATE_TIP', true],
             ['validity', 'COL_VALIDITY', 'review', 'COL_VALIDITY_TIP', false],
             ['owner', 'COL_OWNER', null, null, true]
@@ -653,6 +656,15 @@ $.DLNFrame = {
                     case 'status':
                         $td.append($t.statusHtml(d));
                         break;
+                    case 'nc':
+                        $td.addClass('nowrap');
+                        if (d.ncTotal > 0) {
+                            $td.append($('<span class="qm-nc">').toggleClass('is-bad', d.ncBad > 0).toggleClass('is-open', d.ncBad === 0 && d.ncOpen > 0)
+                                .attr('title', L['NC_TIP'].replace('{0}', d.ncTotal).replace('{1}', d.ncOpen).replace('{2}', d.ncBad)).text(d.ncTotal));
+                        } else {
+                            $td.text('—');
+                        }
+                        break;
                     case 'date':
                         $td.addClass('nowrap').text(d.effectiveDate || '—');
                         break;
@@ -766,6 +778,7 @@ $.DLNFrame = {
             $t.loadPdf();
             $t.loadWorkflow();
             $t.loadLinks(documentId);
+            $t.loadNcs(documentId);
             $d.dist = null;
             $('#distBody').empty();
             $t.loadDistribution(documentId);
@@ -1230,6 +1243,34 @@ $.DLNFrame = {
         $t.request('getLinks', { DOCUMENT_ID: documentId }, function (result) {
             $t.data.links = result['resObject'];
             $t.renderLinks();
+        });
+    },
+
+    /* ---------------- Bağlı uygunsuzluklar ---------------- */
+
+    loadNcs: function (documentId) {
+        const $t = $.DLNFrame;
+        $('#ncsBox').empty();
+        $('#ncsCount').hide();
+        $t.request('getNcs', { DOCUMENT_ID: documentId }, function (result) {
+            const L = $t.data.lang;
+            const rows = result['records'] || [];
+            const $box = $('#ncsBox').empty();
+            $('#ncsCount').text(rows.length).toggle(rows.length > 0);
+            if (!rows.length) { $box.append($('<div class="text-muted small">').text(L['NCS_EMPTY'])); return; }
+            const bad = rows.filter(function (x) { return x.compliance === 'NOT_FOLLOWED' || x.compliance === 'INADEQUATE'; }).length;
+            $box.append($('<div class="text-muted small mb-1">').text(L['NCS_SUMMARY'].replace('{0}', rows.length).replace('{1}', bad)));
+            const $ul = $('<ul>');
+            rows.forEach(function (x) {
+                const cls = { FOLLOWED: 'qm-badge-ok', NOT_FOLLOWED: 'qm-badge-err', INADEQUATE: 'qm-badge-wait' }[x.compliance] || '';
+                const rev = x.revisionNo !== null ? 'Rev ' + $t.pad(x.revisionNo) + (x.currentRevisionNo !== null && x.currentRevisionNo !== x.revisionNo ? ' → ' + $t.pad(x.currentRevisionNo) : '') : '';
+                $ul.append($('<li>').append(
+                    $('<b>').text(x.ncNo), document.createTextNode(' ' + x.title + ' '),
+                    $('<span class="qm-badge">').addClass(cls).text(L['NCREF_' + x.compliance]), ' ',
+                    $('<span class="text-muted">').text(' · ' + L['NCST_' + x.status] + ' · ' + x.department + ' · ' + x.detectedDate.split('-').reverse().join('.') + (rev ? ' · ' + rev : '')),
+                    x.note ? $('<div class="text-muted small">').text(x.note) : null));
+            });
+            $box.append($ul);
         });
     },
 

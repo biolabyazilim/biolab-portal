@@ -94,7 +94,10 @@ $.DLNFrame = {
             if (this.files && this.files[0]) { $t.planExcel(this.files[0], 'preview'); }
             this.value = '';
         });
-        $('#pxPreview').on('click', '#pxApply', function () { $t.planExcel($t.data.pxFile, 'apply'); })
+        $('#pxStatus').on('click', '#pxUseKnown', function () { $t.planExcel($t.data.xlsFile, 'preview'); })
+                      .on('click', '#pxOpenPlan', function () { $t.openPlanScreen(); });
+        $('#pxPreview').on('click', '#pxOpenPlan2', function () { $t.openPlanScreen(); })
+                       .on('click', '#pxApply', function () { $t.planExcel($t.data.pxFile, 'apply'); })
                        .on('click', '#pxCancel', function () { $t.data.pxFile = null; $('#pxPreview').empty(); $t.loadState(); });
         $('#staff').on('change', 'select', function () { $t.setStaffStatus($(this).data('id'), this.value); });
         $('#staff').on('click', '.kt-acc-open', function () { $t.openAccount($(this).data('id')); });
@@ -348,6 +351,7 @@ $.DLNFrame = {
     /** Planlama Excel'i → yeni personel kararları (sunucu yalnız okur; kaydetme yine "Onayla ve kaydet" ile) */
     suggestFromExcel: function (file) {
         const $t = $.DLNFrame;
+        $t.data.xlsFile = file;   // Planlama Excel'i kartı aynı dosyayı yeniden sormadan kullanabilir
         const fd = new FormData();
         fd.append('FILE_ID', $t.data.file.fileId);
         fd.append('FILE', file, file.name);
@@ -482,9 +486,18 @@ $.DLNFrame = {
 
     renderPlanExcel: function (o) {
         const $t = $.DLNFrame;
-        $('#pxStatus').html(o.planExcel > 0
-            ? '<i class="fas fa-check-circle text-success"></i> ' + $t.esc($t.tr('PX_DONE', $t.fmt(o.planExcel)))
-            : '<i class="fas fa-info-circle"></i> ' + $t.esc($t.tr(o.last ? 'PX_NOT_YET' : 'PX_NEED_KATIP')));
+        const pl = o.plans || {};
+        $t.data.hasDraft = !!pl.draft;
+        $t.data.hasPlan = !!(pl.draft || pl.approved);
+        const line = function (ok, text) { return '<div><i class="fas ' + (ok ? 'fa-check-circle text-success' : 'fa-circle text-muted') + '"></i> ' + $t.esc(text) + '</div>'; };
+        let st = line(o.planExcel > 0, $t.tr(o.planExcel > 0 ? 'PX_DONE_SHORT' : (o.last ? 'PX_LINE_LOC_NO' : 'PX_NEED_KATIP'), $t.fmt(o.planExcel)))
+            + line(pl.approved || pl.draft, $t.tr(pl.approved ? 'PX_LINE_PLAN_OK' : (pl.draft ? 'PX_LINE_PLAN_DRAFT' : 'PX_LINE_PLAN_NO')));
+        if (pl.approved || pl.draft) { st += '<a href="#" id="pxOpenPlan" class="ml-3"><small>' + $t.esc($t.tr('PX_OPEN_PLAN')) + '</small></a>'; }
+        if (o.last && $t.data.xlsFile) {
+            st += '<button type="button" class="btn btn-xs btn-info mt-2" id="pxUseKnown"><i class="fas fa-file-excel"></i> '
+                + $t.esc($t.tr('PX_USE_KNOWN', $t.data.xlsFile.name)) + '</button>';
+        }
+        $('#pxStatus').html(st);
         $('#pxPick').toggle(!!o.last);
         $t.renderCheck(o.checkList);
     },
@@ -520,10 +533,13 @@ $.DLNFrame = {
                 success: function (result) {
                     if (!result || result['resCode'] !== 0) { $.SHT.error((result && result['resMsg']) || 'Dosya okunamadı.'); return; }
                     if (mode === 'apply') {
+                        const wantPlan = $t.data.pxWantPlan;
+                        $t.data.pxWantPlan = false;
                         $t.data.pxFile = null;
                         $('#pxPreview').empty();
                         $.fn.ntyi({ type: 'information', layout: 'topRight', timeout: 8000, text: result['resMsg'] });
                         $t.loadState();
+                        if (wantPlan) { $t.importPlan(file); }
                     } else {
                         $t.data.pxFile = file;
                         $t.renderPxPreview(result['resObject']);
@@ -533,7 +549,40 @@ $.DLNFrame = {
                 error: function () { $('.frame-block').ublk(); $.SHT.error('Sunucuya ulaşılamadı.'); }
             });
         };
-        if (mode === 'apply') { $.SHT.confirm('warning', $t.tr('PX_CONFIRM'), send); } else { send(); }
+        if (mode === 'apply') {
+            $t.data.pxWantPlan = $('#pxPlan').prop('checked');
+            $.SHT.confirm('warning', $t.tr('PX_CONFIRM') + ($t.data.pxWantPlan ? '\n\n' + $t.tr('PX_CONFIRM_PLAN') : ''), send);
+        } else { send(); }
+    },
+
+    /** Aynı Excel'deki ZİYARET PLANI sayfası taslak plan olur (Ziyaret planı ekranının eski "Excel'den yükle"si; rapor orada görünür) */
+    importPlan: function (file) {
+        const $t = $.DLNFrame;
+        const fd = new FormData();
+        fd.append('FILE', file, file.name);
+        $.ajaxq('frame', {
+            url: proxyPath + 'app=../../../apps/biolab-saha-takip/plan_ziyaret/php/planZiyaret-1.0.0@setImportExcel',
+            type: 'POST',
+            dataType: 'json',
+            data: fd,
+            processData: false,
+            contentType: false,
+            beforeSend: function () { $('.frame-block').blk(); },
+            success: function (result) {
+                if (!result || result['resCode'] !== 0) { $.SHT.error((result && result['resMsg']) || $t.tr('PX_PLAN_FAIL')); return; }
+                $.fn.ntyi({ type: 'information', layout: 'topRight', timeout: 8000, text: $t.tr('PX_PLAN_DONE') });
+                $('#pxPreview').html('<div class="kt-box"><div class="kt-intro mb-2">' + $t.esc($t.tr('PX_PLAN_DONE')) + '</div>'
+                    + '<button type="button" class="btn btn-xs btn-primary" id="pxOpenPlan2"><i class="fas fa-arrow-right"></i> ' + $t.esc($t.tr('PX_OPEN_PLAN')) + '</button></div>');
+                $t.loadState();
+            },
+            complete: function () { $('.frame-block').ublk(); },
+            error: function () { $('.frame-block').ublk(); $.SHT.error($t.tr('PX_PLAN_FAIL')); }
+        });
+    },
+
+    /** Ana çerçevenin menüsünden Planlama → Ziyaret planı'nı açar */
+    openPlanScreen: function () {
+        try { window.parent.document.querySelector('a[href*="plan_ziyaret/planZiyaret"]').click(); } catch (e) { /* menü bulunamazsa kullanıcı menüden gider */ }
     },
 
     renderPxPreview: function (r) {
@@ -562,6 +611,9 @@ $.DLNFrame = {
             h += '<div class="kt-note">' + rules.skipped.map(function (x) { return $t.esc($t.tr('ROW') + ' ' + x.row + ': ' + x.firm + ' — ' + x.why); }).join('<br>') + '</div>';
         }
         h += '<div class="kt-note"><i class="fas fa-sliders-h"></i> ' + $t.esc($t.tr('PX_PARAMS_NOTE')) + '</div>';
+        h += '<div class="kt-note"><label class="mb-1"><input type="checkbox" id="pxPlan"' + ($t.data.hasPlan ? '' : ' checked') + '> <b>'
+            + $t.esc($t.tr('PX_PLAN_CHECK')) + '</b></label><br>'
+            + $t.esc($t.tr($t.data.hasDraft ? 'PX_PLAN_NOTE_DRAFT' : ($t.data.hasPlan ? 'PX_PLAN_NOTE_APPROVED' : 'PX_PLAN_NOTE_NONE'))) + '</div>';
         h += '<div class="kt-intro mb-1">' + $t.esc($t.tr('PX_AFTER')) + '</div>'
             + '<div class="d-flex justify-content-end" style="gap:6px"><button type="button" class="btn btn-xs btn-default" id="pxCancel">'
             + $t.esc($t.tr('BTN_CANCEL')) + '</button><button type="button" class="btn btn-xs btn-primary" id="pxApply"><i class="fas fa-check"></i> '

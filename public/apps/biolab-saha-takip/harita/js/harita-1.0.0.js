@@ -156,6 +156,8 @@ $.DLNFrame = {
         $d.map = L.map('map', { zoomControl: true }).setView(DEFAULT_CENTER, 6);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
+            // OSM, Referer göndermeyen istekleri engeller (403 "Access blocked"); sunucuda Referrer-Policy: same-origin olabilir
+            referrerPolicy: 'origin',
             attribution: '&copy; OpenStreetMap'
         }).addTo($d.map);
         // Firma katmanları: gruplanmayanlar + Tümü'nde görevsiz firmaların grupları

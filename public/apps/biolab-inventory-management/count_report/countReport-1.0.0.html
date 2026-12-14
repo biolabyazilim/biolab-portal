@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Sayım raporu · Stok Kontrol</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+
+    <style>
+        /* Sipariş sonrası kontrol ile aynı dil: mavi vurgu, küçük yazı, saydam durum kutuları, jqGrid liste */
+        body.cr-page {
+            --cr-accent: #3178c6; --cr-accent-soft: rgba(49, 120, 198, .09); --cr-ink: #1b2430; --cr-muted: #6b7686;
+            --cr-line: #e3e8ef; --cr-surface: #fff; --cr-bg: #f6f8fb; --cr-radius: 8px;
+            --cr-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+            --cr-ease: cubic-bezier(.2, .7, .2, 1);
+            background: radial-gradient(900px 260px at 8% -60px, rgba(49, 120, 198, .10), transparent 70%),
+                        radial-gradient(700px 240px at 92% -40px, rgba(196, 50, 31, .06), transparent 70%), var(--cr-bg);
+            background-attachment: fixed; color: var(--cr-ink); font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+            font-size: 12.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+        }
+        .cr-wrap { max-width: 100%; padding: 14px 18px 32px; }
+        .cr-lead { margin: 0 0 10px; color: var(--cr-muted); font-size: 12px; max-width: 900px; }
+
+        /* Süzgeçler */
+        .cr-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; margin-bottom: 10px; }
+        .cr-field { display: flex; flex-direction: column; gap: 2px; }
+        .cr-field label { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--cr-muted); }
+        .cr-field input { height: 28px; padding: 2px 8px; font-size: 12px; border: 1px solid var(--cr-line); border-radius: 6px; box-shadow: none;
+                          transition: border-color .15s, box-shadow .15s; }
+        .cr-field input:focus { border-color: var(--cr-accent); box-shadow: 0 0 0 3px var(--cr-accent-soft); outline: 0; }
+        .cr-quick { display: inline-flex; gap: 2px; padding: 3px; background: #eaeef4; border-radius: var(--cr-radius); }
+        .cr-quick button { padding: 3px 9px; border: 0; border-radius: 6px; background: transparent; color: var(--cr-muted); font-size: 11.5px; font-weight: 600;
+                           cursor: pointer; transition: background .18s var(--cr-ease), color .18s, box-shadow .18s; }
+        .cr-quick button:hover { color: var(--cr-ink); }
+        .cr-quick button.active { background: var(--cr-surface); color: var(--cr-accent); box-shadow: 0 1px 3px rgba(27, 36, 48, .12); }
+        .cr-search { flex: 1 1 160px; position: relative; }
+        .cr-search .fa-search { position: absolute; left: 9px; bottom: 9px; font-size: 10px; color: var(--cr-muted); pointer-events: none; }
+        .cr-search input { padding-left: 25px; }
+        .cr-icon-btn { height: 28px; padding: 0 10px; font-size: 11.5px; color: var(--cr-muted); background: var(--cr-surface); border: 1px solid var(--cr-line);
+                       border-radius: 6px; cursor: pointer; transition: color .15s, border-color .15s; }
+        .cr-icon-btn:hover { color: var(--cr-accent); border-color: var(--cr-accent); }
+        .cr-icon-btn.is-busy i { animation: cr-spin .8s linear infinite; }
+
+        /* Durum kutuları: cam görünümlü, kendi renginde */
+        .cr-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .cr-tile { --tile: var(--cr-accent);
+                   position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; text-align: left; cursor: pointer;
+                   color: var(--cr-ink); overflow: hidden; isolation: isolate;
+                   background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 7%, rgba(255, 255, 255, .78)), rgba(255, 255, 255, .55));
+                   border: 1px solid color-mix(in srgb, var(--tile) 14%, #e3e8ef); border-radius: 12px;
+                   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+                   box-shadow: 0 1px 2px rgba(27, 36, 48, .05), 0 2px 8px -4px rgba(27, 36, 48, .08), inset 0 1px 0 rgba(255, 255, 255, .7);
+                   transition: transform .25s var(--cr-ease), box-shadow .25s var(--cr-ease), border-color .2s, background .2s;
+                   animation: cr-in .35s var(--cr-ease) both; }
+        .cr-tile::after { content: ""; position: absolute; z-index: -1; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%;
+                          background: radial-gradient(circle, color-mix(in srgb, var(--tile) 22%, transparent), transparent 70%);
+                          transition: transform .4s var(--cr-ease), opacity .3s; opacity: .7; }
+        .cr-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tile) 32%, transparent);
+                         box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--tile) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .7); }
+        .cr-tile:hover::after { transform: scale(1.35); opacity: 1; }
+        .cr-tile.is-active { border-color: color-mix(in srgb, var(--tile) 55%, transparent);
+                             background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 13%, #fff), color-mix(in srgb, var(--tile) 4%, #fff));
+                             box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile) 14%, transparent), 0 8px 24px -10px color-mix(in srgb, var(--tile) 40%, transparent); }
+        .cr-tile:focus-visible { outline: 2px solid var(--tile); outline-offset: 2px; }
+        .cr-tile-ico { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; color: var(--tile);
+                       background: color-mix(in srgb, var(--tile) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent);
+                       transition: transform .25s var(--cr-ease); }
+        .cr-tile:hover .cr-tile-ico { transform: rotate(-6deg) scale(1.06); }
+        .cr-tile-txt { min-width: 0; }
+        .cr-tile-label { display: block; font-size: 11px; font-weight: 600; color: var(--cr-muted); }
+        .cr-tile b { display: block; margin: 1px 0; font-size: 20px; font-weight: 650; font-family: var(--cr-mono); line-height: 1.2; letter-spacing: -.02em; }
+        .cr-tile.is-active b { color: var(--tile); }
+        .cr-tile small { display: block; font-size: 10.5px; line-height: 1.3; color: var(--cr-muted); white-space: normal; overflow-wrap: anywhere; }
+        .cr-tile:nth-child(2) { animation-delay: .04s; } .cr-tile:nth-child(3) { animation-delay: .08s; }
+        .cr-tile:nth-child(4) { animation-delay: .12s; } .cr-tile:nth-child(5) { animation-delay: .16s; }
+        .cr-tile[data-level="BIG"] { --tile: #d63a2a; } .cr-tile[data-level="SHORT"] { --tile: #d98a0b; }
+        .cr-tile[data-level="OVER"] { --tile: #7c5cdb; } .cr-tile[data-level="ZERO"] { --tile: #16a34a; } .cr-tile[data-level="NOT_COUNTED"] { --tile: #64748b; }
+        .cr-badge-teal { background: #e3f5f3; color: #0f766e; } .cr-badge-info { background: #e8f1fb; color: #2463a8; }
+
+        /* Liste: jqGrid (getGridList) */
+        .cr-box { background: var(--cr-surface); border: 1px solid var(--cr-line); border-radius: var(--cr-radius); overflow: hidden;
+                  animation: cr-in .32s var(--cr-ease) .08s both; }
+        .cr-box-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--cr-line); }
+        .cr-box-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+        .cr-box .ui-jqgrid { font-size: 12px; border: 0; }
+        .cr-box .ui-jqgrid .ui-jqgrid-htable th { padding: 6px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+                                                  color: var(--cr-muted); background: #f8fafc; }
+        .cr-box .ui-jqgrid .ui-jqgrid-htable th div { white-space: normal; height: auto; }
+        .cr-box .ui-jqgrid tr.jqgrow td { padding: 4px 8px; vertical-align: middle; font-size: 12px; transition: background .12s; }
+        .cr-box .ui-jqgrid tr.jqgrow:hover td { background: var(--cr-accent-soft); }
+        .cr-box .ui-jqgrid .ui-pg-table { font-size: 11.5px; }
+        .cr-msg { padding: 18px 12px; text-align: center; color: var(--cr-muted); font-size: 12px; }
+        .cr-foot { padding: 8px 12px; border-top: 1px solid var(--cr-line); color: var(--cr-muted); font-size: 11px; }
+        .cr-name div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cr-name a { margin-left: 4px; color: var(--cr-muted); font-size: 10px; }
+        .cr-name a:hover { color: var(--cr-accent); }
+        .cr-mono { font-family: var(--cr-mono); font-size: 11.5px; }
+        .cr-sub { color: var(--cr-muted); font-size: 11px; }
+
+        .cr-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; white-space: nowrap; line-height: 1.5; }
+        .cr-badge-danger { background: #fde9e6; color: #c4321f; }
+        .cr-badge-excess { background: #f1ecfa; color: #6d4bb8; }
+        .cr-badge-warn   { background: #fff2dc; color: #b26a00; }
+        .cr-badge-wait   { background: #eef1f5; color: #5d6b7c; }
+        .cr-badge-ok     { background: #e6f4ec; color: #1f8a4c; }
+
+        /* Tedarikçi süzgeci: select2 (aramalı), diğer alanlarla aynı yükseklik */
+        .cr-supplier { width: 230px; }
+        .cr-depot { width: 250px; }
+        .cr-session { width: 260px; }
+        .cr-session .select2-container .select2-selection--single { height: 28px; border-color: var(--cr-line); border-radius: 6px; }
+        .cr-session .select2-container .select2-selection--single .select2-selection__rendered { line-height: 26px; font-size: 12px; padding-left: 8px; }
+        .cr-session .select2-container .select2-selection--single .select2-selection__arrow { height: 26px; }
+        .cr-excel { color: #1d6f42; } .cr-excel:hover { color: #1d6f42; border-color: #1d6f42; }
+        .cr-diff-minus { color: #c4321f; font-weight: 600; } .cr-diff-plus { color: #6d4bb8; font-weight: 600; }
+        .cr-supplier .select2-container .select2-selection--single, .cr-depot .select2-container .select2-selection--single { height: 28px; border-color: var(--cr-line); border-radius: 6px; }
+        .cr-supplier .select2-container .select2-selection--single .select2-selection__rendered, .cr-depot .select2-container .select2-selection--single .select2-selection__rendered { line-height: 26px; font-size: 12px; padding-left: 8px; }
+        .cr-supplier .select2-container .select2-selection--single .select2-selection__arrow, .cr-depot .select2-container .select2-selection--single .select2-selection__arrow { height: 26px; }
+        .cr-supplier .select2-container--focus .select2-selection--single,
+        .cr-depot .select2-container--focus .select2-selection--single, .cr-depot .select2-container--open .select2-selection--single,
+        .cr-supplier .select2-container--open .select2-selection--single { border-color: var(--cr-accent); box-shadow: 0 0 0 3px var(--cr-accent-soft); }
+        .select2-results__option { font-size: 12px; padding: 5px 8px; }
+        .select2-search--dropdown .select2-search__field { height: 26px; font-size: 12px; }
+        /* Sütun başlıkları kesilmesin: kelime kelime alt satıra geçer, harf aralığı ve yan boşluk dar; başlıklar alta hizalı */
+        body.cr-page .ui-jqgrid .ui-jqgrid-htable th { vertical-align: bottom; letter-spacing: 0; padding-left: 5px !important; padding-right: 5px !important; }
+        body.cr-page .ui-jqgrid .ui-jqgrid-htable th div { height: auto; white-space: normal; line-height: 1.25; }
+        /* Süzgeç ve durum kutuları sayfa kayarken üstte kalır */
+        .cr-sticky { position: sticky; top: 0; z-index: 20; margin: 0 -18px 12px; padding: 8px 18px 2px;
+                     background: rgba(246, 248, 251, .88); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+                     border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+        .cr-sticky.is-stuck { border-bottom-color: var(--cr-line); box-shadow: 0 6px 14px -12px rgba(27, 36, 48, .35); }
+        .cr-sticky .cr-tiles { margin-bottom: 8px; }
+        @keyframes cr-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes cr-spin { to { transform: rotate(360deg); } }
+        @media (max-width: 900px) { .cr-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cr-wrap { padding: 10px; } }
+        @media (prefers-reduced-motion: reduce) { .cr-tile, .cr-box { animation: none; } .cr-tile, .cr-tile-ico, .cr-quick button { transition: none; } }
+        [hidden] { display: none !important; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block cr-page">
+<div class="autoheight">
+    <div class="container-fluid cr-wrap">
+
+        <h1 class="sr-only" data-tr="PAGE_TITLE">Sayım raporu</h1>
+        <p class="cr-lead">Netsis'teki ay sonu sayım fişleri: sayım günü sistemde ne vardı, ne sayıldı, fark ne. Büyük farklar önce gelir; Excel'e alınabilir.</p>
+
+        <div class="cr-sticky js-sticky">
+        <div class="cr-bar">
+            <div class="cr-field cr-session">
+                <label for="F_COUNT_DATE">Sayım</label>
+                <select id="F_COUNT_DATE" name="F_COUNT_DATE" class="form-control" style="width:100%"></select>
+            </div>
+            <div class="cr-field cr-depot">
+                <label for="F_DEPOT">Depo</label>
+                <select id="F_DEPOT" name="F_DEPOT" class="form-control" style="width:100%"></select>
+            </div>
+            <div class="cr-field cr-supplier">
+                <label for="F_SUPPLIER">Tedarikçi</label>
+                <select id="F_SUPPLIER" name="F_SUPPLIER" class="form-control" style="width:100%"></select>
+            </div>
+            <div class="cr-field cr-search">
+                <label for="F_Q">Ara</label>
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="F_Q" class="form-control" placeholder="Malzeme adı, stok kodu ya da tedarikçi" autocomplete="off">
+            </div>
+            <button type="button" class="cr-icon-btn cr-excel" id="btnExcel" title="Listeyi Excel'e al (seçili süzgeçlerle)"><i class="fas fa-file-excel"></i> Excel</button>
+            <button type="button" class="cr-icon-btn" id="btnRefresh" title="Netsis'ten yeniden oku"><i class="fas fa-sync-alt"></i></button>
+        </div>
+
+        <!-- Durum kutuları: LEVEL süzgeci; sayılar resObject.counts'tan -->
+        <div class="cr-tiles" id="tiles" role="group" aria-label="Duruma göre süz">
+            <button type="button" class="cr-tile" data-level="BIG"><span class="cr-tile-ico"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span><span class="cr-tile-txt"><span class="cr-tile-label">Büyük fark</span><b>—</b><small>olağan farkın çok dışında, inceleyin</small></span></button>
+            <button type="button" class="cr-tile" data-level="SHORT"><span class="cr-tile-ico"><i class="fas fa-arrow-down" aria-hidden="true"></i></span><span class="cr-tile-txt"><span class="cr-tile-label">Eksik çıktı</span><b>—</b><small>sayılan, sistemdekinden az</small></span></button>
+            <button type="button" class="cr-tile" data-level="OVER"><span class="cr-tile-ico"><i class="fas fa-arrow-up" aria-hidden="true"></i></span><span class="cr-tile-txt"><span class="cr-tile-label">Fazla çıktı</span><b>—</b><small>sayılan, sistemdekinden çok</small></span></button>
+            <button type="button" class="cr-tile" data-level="ZERO"><span class="cr-tile-ico"><i class="fas fa-check-circle" aria-hidden="true"></i></span><span class="cr-tile-txt"><span class="cr-tile-label">Fark yok</span><b>—</b><small>sayılan, sistemdekiyle aynı</small></span></button>
+            <button type="button" class="cr-tile" data-level="NOT_COUNTED"><span class="cr-tile-ico"><i class="fas fa-question-circle" aria-hidden="true"></i></span><span class="cr-tile-txt"><span class="cr-tile-label">Fişte yok</span><b>—</b><small>stok var, sayım fişinde satırı yok</small></span></button>
+        </div>
+
+        </div>
+
+        <section class="cr-box">
+            <div class="cr-box-head">
+                <h3 id="listTitle">Tüm malzemeler</h3>
+                <span class="cr-sub" id="listSub"></span>
+            </div>
+            <!-- Liste: jqGrid (getGridList). Sıralama, sayfalama ve süzme sunucuda. -->
+            <table id="jqGrid"></table>
+            <div id="jqGridPager"></div>
+            <div id="gridMsg" class="cr-msg" hidden></div>
+            <div class="cr-foot" id="listFoot"></div>
+        </section>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="js/countReport-1.0.0.js?v=1.2.0"></script>
+</body>
+</html>

@@ -1,0 +1,5282 @@
+[
+ {
+  "no": 1,
+  "name": "Hasta, Kimlik ve Test İstemi",
+  "stage": "PREANALYTIC",
+  "subs": [
+   {
+    "name": "Hasta kaydı ve hasta bilgileri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Hasta kaydı oluşturulamaması",
+      "other": false
+     },
+     {
+      "name": "Mükerrer hasta kaydı oluşturulması",
+      "other": false
+     },
+     {
+      "name": "Hasta adı veya soyadının hatalı kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "T.C. kimlik numarasının hatalı kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Yabancı kimlik veya pasaport numarasının hatalı kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Doğum tarihinin hatalı kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Cinsiyet bilgisinin hatalı kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "İletişim bilgilerinin eksik veya hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Hasta bilgilerinin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Hasta bilgilerinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Farklı hastaya ait bilgilerin kullanılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kimlik doğrulama ve hasta eşleştirme",
+    "quality": false,
+    "types": [
+     {
+      "name": "Hastanın kimliğinin doğrulanmaması",
+      "other": false
+     },
+     {
+      "name": "Kimlik belgesi kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Aynı isimli hastaların karıştırılması",
+      "other": false
+     },
+     {
+      "name": "Hasta ile numunenin eşleştirilememesi",
+      "other": false
+     },
+     {
+      "name": "Hasta ile istem formunun eşleştirilememesi",
+      "other": false
+     },
+     {
+      "name": "Hasta ile barkodun eşleştirilememesi",
+      "other": false
+     },
+     {
+      "name": "Kimlik bilgilerinin sözlü beyana göre kontrolsüz kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Kimlik doğrulama bilgilerinin eksik kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış hastaya ait numune veya sonuç işlemi yapılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İstem girişi ve kapsamı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Test isteminin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Test isteminin eksik olması",
+      "other": false
+     },
+     {
+      "name": "İstenen testin sisteme girilmemesi",
+      "other": false
+     },
+     {
+      "name": "İstenmeyen testin sisteme eklenmesi",
+      "other": false
+     },
+     {
+      "name": "Aynı testin mükerrer girilmesi",
+      "other": false
+     },
+     {
+      "name": "Test isteminin okunamaması",
+      "other": false
+     },
+     {
+      "name": "Hekim bilgilerinin eksik veya hatalı olması",
+      "other": false
+     },
+     {
+      "name": "İstem tarihi veya saatinin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Test, test kodu ve panel seçimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış test kodunun seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış test adının seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış panel veya profil seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan testin seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Çalışılmayan testin isteme açılması",
+      "other": false
+     },
+     {
+      "name": "Özel koşul gerektiren testin koşulsuz isteme alınması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Klinik bilgi ve ön tanı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Klinik bilginin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Klinik bilginin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Klinik bilginin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Ön tanının belirtilmemesi",
+      "other": false
+     },
+     {
+      "name": "Ön tanının yanlış kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Klinik bilgi ile istenen testin uyumsuz olması",
+      "other": false
+     },
+     {
+      "name": "İlaç kullanım bilgisinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Gebelik bilgisinin belirtilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yaş veya cinsiyet açısından önemli klinik bilginin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Test değerlendirmesi için gerekli klinik bilginin laboratuvara iletilmemesi veya kayıt dışı iletilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Hasta hazırlığı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Hastanın açlık durumunun uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Açlık süresinin belirtilmemesi",
+      "other": false
+     },
+     {
+      "name": "Egzersiz veya fiziksel aktivite koşulunun uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Test için gerekli bekleme süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Hasta hazırlığına ilişkin bilginin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Hastaya gerekli bilgilendirmenin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İlaç, gebelik ve zamanlı test koşulları",
+    "quality": false,
+    "types": [
+     {
+      "name": "İlaç kullanımının dikkate alınmaması",
+      "other": false
+     },
+     {
+      "name": "İlaç kesilmesi veya ilaç uygulama zamanının belirtilmemesi",
+      "other": false
+     },
+     {
+      "name": "Günlük, saatlik veya zamanlı test koşulunun sağlanmaması",
+      "other": false
+     },
+     {
+      "name": "Gebelik haftasının eksik veya hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Adet döngüsü bilgisinin eksik olması",
+      "other": false
+     },
+     {
+      "name": "İlaç düzeyi testi için son doz bilgisinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İstem önceliği, değişikliği ve iptali",
+    "quality": false,
+    "types": [
+     {
+      "name": "Acil istemin belirtilmemesi",
+      "other": false
+     },
+     {
+      "name": "Acil olmayan istemin acil olarak işaretlenmesi",
+      "other": false
+     },
+     {
+      "name": "İstem önceliğinin yanlış girilmesi",
+      "other": false
+     },
+     {
+      "name": "İstem değişikliğinin kayda alınmaması",
+      "other": false
+     },
+     {
+      "name": "İstem değişikliğinin yetkisiz yapılması",
+      "other": false
+     },
+     {
+      "name": "İptal edilen testin sistemden kaldırılmaması",
+      "other": false
+     },
+     {
+      "name": "İptal edilmeyen testin çalışılmaması",
+      "other": false
+     },
+     {
+      "name": "Hekim tarafından yapılan değişikliğin laboratuvara iletilmemesi",
+      "other": false
+     },
+     {
+      "name": "İstem iptalinin yanlış hastaya uygulanması",
+      "other": false
+     },
+     {
+      "name": "İstem değişikliği sonrası eski istem bilgilerinin kullanılmaya devam edilmesi",
+      "other": false
+     },
+     {
+      "name": "İstem değişikliği ile numune uygunluğunun yeniden değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 2,
+  "name": "Numune Alma",
+  "stage": "PREANALYTIC",
+  "subs": [
+   {
+    "name": "Numune alma yöntemi ve bölgesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış bölgeden numune alınması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan damardan numune alınması",
+      "other": false
+     },
+     {
+      "name": "Numune alma yöntemine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Numune alma öncesi bölge hazırlığının yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan iğne veya ekipman kullanılması",
+      "other": false
+     },
+     {
+      "name": "Numune alma işleminin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune türü, tüp ve kap",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış numune türünün alınması",
+      "other": false
+     },
+     {
+      "name": "Yanlış tüp kullanılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış kap kullanılması",
+      "other": false
+     },
+     {
+      "name": "Tüp veya kabın hasarlı olması",
+      "other": false
+     },
+     {
+      "name": "Tüp veya kabın steril olmaması",
+      "other": false
+     },
+     {
+      "name": "Tüp veya kabın son kullanma tarihinin geçmiş olması",
+      "other": false
+     },
+     {
+      "name": "Gerekli tüp veya kabın kullanılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune alma zamanı ve zamanlı numuneler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin yanlış zamanda alınması",
+      "other": false
+     },
+     {
+      "name": "Zamanlı numunenin başlangıç saatinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Zamanlı numunenin bitiş saatinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Zamanlı numune süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "İlaç düzeyi numunesinin yanlış zamanda alınması",
+      "other": false
+     },
+     {
+      "name": "Sabah veya gece numunesinin yanlış zamanda alınması",
+      "other": false
+     },
+     {
+      "name": "Numune alma tarihi veya saatinin hatalı kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune miktarı ve tüp doluluk oranı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numune miktarının yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Tüpün eksik doldurulması",
+      "other": false
+     },
+     {
+      "name": "Tüpün aşırı doldurulması",
+      "other": false
+     },
+     {
+      "name": "Kan–antikoagülan oranının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin tüp içinde bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Gerekli numune sayısının alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Katkı maddesi, karıştırma ve homojenizasyon",
+    "quality": false,
+    "types": [
+     {
+      "name": "Katkı maddesinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Tüpün yeterince karıştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Tüpün aşırı karıştırılması",
+      "other": false
+     },
+     {
+      "name": "Tüpün yanlış sürede veya şekilde karıştırılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kan alma uygulaması",
+    "quality": false,
+    "types": [
+     {
+      "name": "Turnikenin uygun olmayan sürede uygulanması",
+      "other": false
+     },
+     {
+      "name": "Kan alma sırasına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Kan alma sırasında damar dışına kaçış oluşması",
+      "other": false
+     },
+     {
+      "name": "Kan alma sırasında hastanın yaralanması",
+      "other": false
+     },
+     {
+      "name": "Kan alma işleminin başarısız olması",
+      "other": false
+     },
+     {
+      "name": "Kan alma sırasında hastada bayılma",
+      "other": false
+     },
+     {
+      "name": "Kan alma sonrası hematom gelişmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Özel numunelerin alınması",
+    "quality": false,
+    "types": [
+     {
+      "name": "İdrar numunesinin uygun alınmaması",
+      "other": false
+     },
+     {
+      "name": "Gaita numunesinin uygun alınmaması",
+      "other": false
+     },
+     {
+      "name": "Tükürük numunesinin uygun alınmaması",
+      "other": false
+     },
+     {
+      "name": "BOS veya vücut sıvısı numunesinin uygun alınmaması",
+      "other": false
+     },
+     {
+      "name": "Mikrobiyolojik numunenin uygun alınmaması",
+      "other": false
+     },
+     {
+      "name": "Doku veya özel materyalin uygun alınmaması",
+      "other": false
+     },
+     {
+      "name": "Özel test için gerekli numune koşuluna uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontaminasyon ve sterilite",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin dış kaynakla kontamine olması",
+      "other": false
+     },
+     {
+      "name": "Steril koşullara uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Steril olmayan malzeme kullanılması",
+      "other": false
+     },
+     {
+      "name": "Numune kabının iç yüzeyine temas edilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin başka numune ile karışması",
+      "other": false
+     },
+     {
+      "name": "Kontaminasyon riskinin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Etiketleme ve barkod",
+    "quality": false,
+    "types": [
+     {
+      "name": "Barkod oluşturulamaması",
+      "other": false
+     },
+     {
+      "name": "Barkodun yanlış hastaya ait olması",
+      "other": false
+     },
+     {
+      "name": "Barkodun yanlış numuneye basılması",
+      "other": false
+     },
+     {
+      "name": "Barkod bilgilerinin istem formuyla uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Barkodun okunamaması",
+      "other": false
+     },
+     {
+      "name": "Barkodun eksik veya hatalı basılması",
+      "other": false
+     },
+     {
+      "name": "Barkodun numune üzerinde bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Barkodun yanlış tüpe veya kaba yapıştırılması",
+      "other": false
+     },
+     {
+      "name": "Barkodun numune bilgilerini kapatması",
+      "other": false
+     },
+     {
+      "name": "Barkodun birden fazla numunede kullanılması",
+      "other": false
+     },
+     {
+      "name": "Barkodun numune üzerinde gevşek veya hatalı yapıştırılması",
+      "other": false
+     },
+     {
+      "name": "Eski barkodun numune üzerinde kalması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune alma sonrası işlem ve kayıt",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numune alma saatinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numune alan kişinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numune alma işleminin sistemde tamamlanmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin uygun şekilde kapatılmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin uygun taşıma sürecine aktarılmaması",
+      "other": false
+     },
+     {
+      "name": "Numune alma sonrası hastaya gerekli bilginin verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 3,
+  "name": "Numune Kabul, Ret ve Taşıma",
+  "stage": "PREANALYTIC",
+  "subs": [
+   {
+    "name": "Numune teslim alma ve kayıt",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin teslim alınmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin teslim alma saatinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin teslim eden kişi veya kurumunun kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin sisteme kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin bekletilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin kaybolması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune kabul ve ret",
+    "quality": false,
+    "types": [
+     {
+      "name": "Uygun olmayan numunenin kabul edilmesi",
+      "other": false
+     },
+     {
+      "name": "Uygun numunenin reddedilmesi",
+      "other": false
+     },
+     {
+      "name": "Ret kriterinin yanlış uygulanması",
+      "other": false
+     },
+     {
+      "name": "Ret nedeninin belirtilmemesi",
+      "other": false
+     },
+     {
+      "name": "Ret işleminin sisteme kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numune reddi hakkında ilgili birime bilgi verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Ret sonrası yeni numune sürecinin başlatılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune–istem uyumu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numune ile istemin uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin istemsiz gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "İstemin numunesiz bulunması",
+      "other": false
+     },
+     {
+      "name": "Yanlış hastaya ait numunenin kabul edilmesi",
+      "other": false
+     },
+     {
+      "name": "Aynı numunenin yanlış isteme bağlanması",
+      "other": false
+     },
+     {
+      "name": "Numune türünün test istemine uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Test isteminde belirtilen numune sayısının eksik olması",
+      "other": false
+     },
+     {
+      "name": "İstenilen test için gerekli ek numunenin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Hasta kaydı ile istem formundaki bilgilerin uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune–istem–LBYS kayıt uyumu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numune ile LBYS kaydının uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Numune barkodu ile sistem kaydının uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "İstem formu ile LBYS kaydının uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Test istemi ile sistem kaydının uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Taşıma ve paketleme koşulları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin uygun sıcaklıkta taşınmaması",
+      "other": false
+     },
+     {
+      "name": "Taşıma süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin uygun taşıma kabı olmadan gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin sızdırmaz şekilde paketlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin dik konumda taşınmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin ışık veya ısıdan korunmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin başka materyallerle karışık taşınması",
+      "other": false
+     },
+     {
+      "name": "Taşıma sırasında numunenin zarar görmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kurye, teslimat ve numune kaybı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin kurye tarafından geç alınması",
+      "other": false
+     },
+     {
+      "name": "Numunenin laboratuvara geç ulaştırılması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış laboratuvara gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin kurye sürecinde kaybolması",
+      "other": false
+     },
+     {
+      "name": "Teslimat kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kurumdan gelen numuneler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Dış kurumdan eksik bilgiyle numune gelmesi",
+      "other": false
+     },
+     {
+      "name": "Dış kurumdan uygun olmayan numune gelmesi",
+      "other": false
+     },
+     {
+      "name": "Dış kurum numunesinin yanlış etiketlenmesi",
+      "other": false
+     },
+     {
+      "name": "Dış kuruma numune kabul koşullarının bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 4,
+  "name": "Numune Kalitesi, Hazırlama ve Saklama",
+  "stage": "PREANALYTIC",
+  "subs": [
+   {
+    "name": "Numune bütünlüğü ve görünümü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Hemolizli numune",
+      "other": false
+     },
+     {
+      "name": "Lipemik numune",
+      "other": false
+     },
+     {
+      "name": "İkterik numune",
+      "other": false
+     },
+     {
+      "name": "Pıhtılı numune",
+      "other": false
+     },
+     {
+      "name": "Fibrin içeren numune",
+      "other": false
+     },
+     {
+      "name": "Hücre içeren numune",
+      "other": false
+     },
+     {
+      "name": "Sızıntılı veya kırılmış numune",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune miktarı ve uygunluğu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Test için uygun olmayan numune",
+      "other": false
+     },
+     {
+      "name": "Numunenin tamamen tükenmesi",
+      "other": false
+     },
+     {
+      "name": "Numune miktarının test sayısı için yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune kontaminasyonu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin başka numune ile kontamine olması",
+      "other": false
+     },
+     {
+      "name": "Dış ortamla kontaminasyon",
+      "other": false
+     },
+     {
+      "name": "Antikoagülan veya katkı maddesi kontaminasyonu",
+      "other": false
+     },
+     {
+      "name": "Dezenfektan veya temizlik maddesi kontaminasyonu",
+      "other": false
+     },
+     {
+      "name": "Numune kabının kontamine olması",
+      "other": false
+     },
+     {
+      "name": "Numune hazırlama sırasında kontaminasyon",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Santrifüj ve numune ayırma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin santrifüj edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış santrifüj süresi",
+      "other": false
+     },
+     {
+      "name": "Yanlış santrifüj hızı",
+      "other": false
+     },
+     {
+      "name": "Santrifüj sonrası hücrelerin ayrılmaması",
+      "other": false
+     },
+     {
+      "name": "Jel üzerinde hücre kalması",
+      "other": false
+     },
+     {
+      "name": "Santrifüj sırasında tüpün kırılması",
+      "other": false
+     },
+     {
+      "name": "Santrifüj kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Aliquot ve sekonder tüpe aktarma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Aliquot işleminin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış sekonder tüp kullanılması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış tüpe aktarılması",
+      "other": false
+     },
+     {
+      "name": "Aliquot etiketinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Aliquot ile ana numunenin eşleştirilememesi",
+      "other": false
+     },
+     {
+      "name": "Aktarım sırasında numune kaybı",
+      "other": false
+     },
+     {
+      "name": "Aktarım sırasında kontaminasyon",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune ön işlemi ve hazırlama",
+    "quality": false,
+    "types": [
+     {
+      "name": "Gerekli ön işlemin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış ön işlem uygulanması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yeterince karıştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış seyreltilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış filtrelenmesi",
+      "other": false
+     },
+     {
+      "name": "Hazırlama işleminin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune stabilitesi ve saklama koşulları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin uygun sıcaklıkta saklanmaması",
+      "other": false
+     },
+     {
+      "name": "Saklama süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin oda sıcaklığında bekletilmesi",
+      "other": false
+     },
+     {
+      "name": "Numune soğuk zincirinin bozulması",
+      "other": false
+     },
+     {
+      "name": "Numunenin ışığa maruz kalması",
+      "other": false
+     },
+     {
+      "name": "Numunenin uygun olmayan alanda saklanması",
+      "other": false
+     },
+     {
+      "name": "Stabilite süresi geçmiş numunenin çalışılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dondurma, çözme ve saklama süreci",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin uygun olmayan sıcaklıkta dondurulması",
+      "other": false
+     },
+     {
+      "name": "Numunenin tekrar tekrar dondurulup çözülmesi",
+      "other": false
+     },
+     {
+      "name": "Çözme işleminin uygun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Çözülmüş numunenin yeniden saklanması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 5,
+  "name": "Cihaz ve Ekipman",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "Cihaz seçimi, kurulumu ve kullanıma alma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Uygun olmayan cihazın kullanılması",
+      "other": false
+     },
+     {
+      "name": "Cihaz kurulum şartlarının sağlanmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz kabul kayıtlarının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Cihazın yetkisiz kişi tarafından kullanıma açılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Cihaz kullanımı ve çalışma prosedürleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihaz kullanım talimatına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Cihazın yanlış programda çalıştırılması",
+      "other": false
+     },
+     {
+      "name": "Cihazın yanlış başlatılması veya kapatılması",
+      "other": false
+     },
+     {
+      "name": "Cihazın kapasitesinin üzerinde kullanılması",
+      "other": false
+     },
+     {
+      "name": "Cihazın yetkisiz kişi tarafından kullanılması",
+      "other": false
+     },
+     {
+      "name": "Çalışma kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Cihaz doğrulama, performans ve uygunluk değerlendirmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihaz doğrulamasının yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Performans değerlendirmesinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz uygunluk kriterlerinin karşılanmaması",
+      "other": false
+     },
+     {
+      "name": "Yeni cihazın doğrulama yapılmadan kullanılması",
+      "other": false
+     },
+     {
+      "name": "Cihaz değişikliği sonrası değerlendirme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz yazılımı güncellendikten sonra doğrulama yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Cihazın çevresel ve teknik çalışma koşulları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihaz sıcaklığının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Nem koşullarının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Elektrik veya enerji koşullarının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Cihazın uygun olmayan zeminde bulunması",
+      "other": false
+     },
+     {
+      "name": "Havalandırma koşullarının yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Cihaz çevresinde yeterli alan bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Çevresel koşulların kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Cihaz kayıtları ve cihaz dosyası",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihaz dosyasının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz kayıtlarının güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Cihazın kullanım dışı bırakılması ve devreden çıkarılması",
+    "quality": false,
+    "types": [
+     {
+      "name": "Arızalı cihazın kullanım dışı bırakılmaması",
+      "other": false
+     },
+     {
+      "name": "Kullanım dışı cihazın yanlışlıkla kullanılması",
+      "other": false
+     },
+     {
+      "name": "Cihazın devreden çıkarma kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Cihazdan kalan malzeme veya verilerin yönetilmemesi",
+      "other": false
+     },
+     {
+      "name": "Devreden çıkarma sonrası güvenlik kontrolü yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 6,
+  "name": "Reaktif, Kalibrasyon, Ölçüm ve Sarf Malzeme",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "Reaktif, kit ve kalibratör seçimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış reaktif veya kit seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Teste uygun olmayan ürün kullanılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış lot ürün kullanılması",
+      "other": false
+     },
+     {
+      "name": "Ürün bilgilerinin sistemle uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Saklama koşulları ve stabilite",
+    "quality": false,
+    "types": [
+     {
+      "name": "Ürünün uygun sıcaklıkta saklanmaması",
+      "other": false
+     },
+     {
+      "name": "Reaktif veya ürün soğuk zincirinin bozulması",
+      "other": false
+     },
+     {
+      "name": "Ürünün ışığa veya ısıya maruz kalması",
+      "other": false
+     },
+     {
+      "name": "Saklama sıcaklık kayıtlarının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Stabilitesi bozulan ürünün kullanılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Son kullanma tarihi ve kullanım süresi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Son kullanma tarihi geçmiş ürün kullanılması",
+      "other": false
+     },
+     {
+      "name": "Son kullanma tarihi kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Açıldıktan sonra kullanım süresinin geçirilmesi",
+      "other": false
+     },
+     {
+      "name": "Ürün üzerinde açılış tarihinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Reaktif/kit hazırlama ve kullanıma açma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Reaktifin yanlış hazırlanması",
+      "other": false
+     },
+     {
+      "name": "Reaktifin eksik veya fazla hazırlanması",
+      "other": false
+     },
+     {
+      "name": "Hazırlama süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış çözücü kullanılması",
+      "other": false
+     },
+     {
+      "name": "Hazırlanan ürünün yanlış etiketlenmesi",
+      "other": false
+     },
+     {
+      "name": "Hazırlama kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kalibrasyon ve kalibrasyon uygunluğu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kalibrasyonun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Kalibrasyon süresinin geçirilmesi",
+      "other": false
+     },
+     {
+      "name": "Kalibrasyonun başarısız olması",
+      "other": false
+     },
+     {
+      "name": "Yanlış kalibratör kullanılması",
+      "other": false
+     },
+     {
+      "name": "Kalibrasyon sonucunun değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kalibrasyon sonrası hasta sonucu çalışılması",
+      "other": false
+     },
+     {
+      "name": "Kalibrasyon kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Ölçüm izlenebilirliği ve ölçüm koşulları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Ölçüm izlenebilirliğinin sağlanamaması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan ölçüm koşullarında çalışılması",
+      "other": false
+     },
+     {
+      "name": "Ölçüm koşullarının kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sarf malzeme uygunluğu ve kullanımı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Uygun olmayan sarf malzeme kullanılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış sarf malzeme kullanılması",
+      "other": false
+     },
+     {
+      "name": "Sarf malzemenin kontamine olması",
+      "other": false
+     },
+     {
+      "name": "Sarf malzemenin hasarlı olması",
+      "other": false
+     },
+     {
+      "name": "Sarf malzeme kullanım talimatına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Lot geri çağırma ve ürün kaynaklı uygunsuzluklar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Geri çağrılan ürünün kullanılmaya devam edilmesi",
+      "other": false
+     },
+     {
+      "name": "Ürün uyarısının ilgili birime iletilmemesi",
+      "other": false
+     },
+     {
+      "name": "Lot değişikliğinin değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Ürüne bağlı beklenmeyen sonuç oluşması",
+      "other": false
+     },
+     {
+      "name": "Ürün kaynaklı tekrarların incelenmemesi",
+      "other": false
+     },
+     {
+      "name": "Ürün uygunsuzluğunun tedarikçiye bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 7,
+  "name": "Analiz, Metot ve Yöntem Doğrulama",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "Analiz yöntemi ve çalışma prosedürü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış analiz yöntemi kullanılması",
+      "other": false
+     },
+     {
+      "name": "Analiz prosedürüne uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Güncel olmayan prosedürle çalışılması",
+      "other": false
+     },
+     {
+      "name": "Analiz sırasına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Yetkisiz yöntem değişikliği yapılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Metot doğrulama ve validasyon",
+    "quality": true,
+    "types": [
+     {
+      "name": "Metot doğrulamasının yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Validasyonun tamamlanmaması",
+      "other": false
+     },
+     {
+      "name": "Doğrulama kriterlerinin karşılanmaması",
+      "other": false
+     },
+     {
+      "name": "Yeni yöntemin onay olmadan kullanılması",
+      "other": false
+     },
+     {
+      "name": "Yöntem değişikliği sonrası değerlendirme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Doğrulama kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Ölçüm belirsizliğinin hesaplanmaması veya güncellenmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Testin doğru numunede ve doğru yöntemle çalışılması",
+    "quality": false,
+    "types": [
+     {
+      "name": "Testin yanlış numunede çalışılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış test parametresinin seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış cihaza yönlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Testin çalışılmadan tamamlandı olarak işaretlenmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Analiz çalışma koşulları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Analiz başlangıç kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Çalışma sıcaklığının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Çalışma süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz yükleme kurallarına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Analiz sırasında çevresel koşulların bozulması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Ölçüm aralığı, dilüsyon ve tekrar çalışma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Ölçüm aralığı dışında sonucun değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Gerekli dilüsyonun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış dilüsyon oranı kullanılması",
+      "other": false
+     },
+     {
+      "name": "Dilüsyon sonucunun yanlış hesaplanması",
+      "other": false
+     },
+     {
+      "name": "Gerekli tekrar çalışmanın yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Tekrar çalışmanın yanlış numunede yapılması",
+      "other": false
+     },
+     {
+      "name": "Tekrar sonucu ile ilk sonucun değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Refleks ve tamamlayıcı testler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Gerekli refleks testin çalışılmaması",
+      "other": false
+     },
+     {
+      "name": "Gereksiz refleks test çalışılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış tamamlayıcı test seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Refleks test kuralının yanlış uygulanması",
+      "other": false
+     },
+     {
+      "name": "Tamamlayıcı test isteminin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Tamamlayıcı test sonucunun ana testle ilişkilendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Manuel işlem, hesaplama ve birim dönüşümü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Manuel işlem hatası",
+      "other": false
+     },
+     {
+      "name": "Yanlış hesaplama yapılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış formül kullanılması",
+      "other": false
+     },
+     {
+      "name": "Birim dönüşümünün yanlış yapılması",
+      "other": false
+     },
+     {
+      "name": "Sonucun yanlış yuvarlanması",
+      "other": false
+     },
+     {
+      "name": "Manuel sonucun sisteme yanlış girilmesi",
+      "other": false
+     },
+     {
+      "name": "Hesaplama kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontaminasyon, carry-over ve analitik etkileşim",
+    "quality": false,
+    "types": [
+     {
+      "name": "Carry-over oluşması",
+      "other": false
+     },
+     {
+      "name": "Analitik etkileşimin değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Önceki numune etkisinin gözden kaçırılması",
+      "other": false
+     },
+     {
+      "name": "Kontaminasyon kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Analiz sürecinde oluşan hata ve beklenmeyen durumlar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Analizin yarıda kalması veya tamamlanamaması",
+      "other": false
+     },
+     {
+      "name": "Sonucun alınamaması",
+      "other": false
+     },
+     {
+      "name": "Analiz sırasında numune kaybı",
+      "other": false
+     },
+     {
+      "name": "Analiz hatasının kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Morfolojik ve mikroskobik değerlendirme",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yayma preparatının yanlış değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "İdrar sedimentinin yanlış değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Hızlı test (strip) sonucunun yanlış okunması",
+      "other": false
+     },
+     {
+      "name": "Manuel hücre sayımında hata yapılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Hasta başı testleri (POCT)",
+    "quality": false,
+    "types": [
+     {
+      "name": "POCT cihazında kalite kontrolün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "POCT sonucunun LBYS'ye aktarılmaması",
+      "other": false
+     },
+     {
+      "name": "POCT cihazının yetkisiz kişi tarafından kullanılması",
+      "other": false
+     },
+     {
+      "name": "POCT strip veya kartuşunun son kullanma tarihinin geçmesi",
+      "other": false
+     },
+     {
+      "name": "POCT cihazının bakım veya kalibrasyonunun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Mikrobiyoloji ve moleküler testler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Besiyeri veya kit kalite kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Kültür inkübasyon süresi veya koşullarının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Negatif kontrolde pozitiflik (PCR kontaminasyonu şüphesi)",
+      "other": false
+     },
+     {
+      "name": "Pozitif kültür veya kritik mikrobiyolojik sonucun bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 8,
+  "name": "İç Kalite Kontrol",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "İç kalite kontrol planı ve kapsamı",
+    "quality": false,
+    "types": [
+     {
+      "name": "İç kalite kontrol planının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Test için kontrol planlanmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol sıklığının yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Kontrol seviyelerinin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Kontrol planına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol planının güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol materyali ve seviye seçimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Uygun olmayan kontrol materyali kullanılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış kontrol seviyesinin seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Gerekli kontrol seviyesinin çalışılmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol materyalinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol materyalinin yanlış tanımlanması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol materyalinin hazırlanması ve saklanması",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrol materyalinin yanlış hazırlanması",
+      "other": false
+     },
+     {
+      "name": "Kontrol materyalinin uygun saklanmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol materyalinin son kullanma tarihinin geçmesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol materyalinin kontamine olması",
+      "other": false
+     },
+     {
+      "name": "Açılış veya hazırlama tarihinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol materyalinin stabilitesinin bozulması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol çalışma zamanı ve sıklığı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrolün çalışılmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrolün geç çalışılması",
+      "other": false
+     },
+     {
+      "name": "Çalışma öncesi kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Çalışma sonrası kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Lot değişiminde kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Bakım veya kalibrasyon sonrası kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol sonuçlarının değerlendirilmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrol sonucunun değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol sonucunun yanlış değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol sonucu ile önceki sonuçların karşılaştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol sonuçlarının onaylanmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol kuralları ve kabul kriterleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrol kabul kriterlerine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış kalite kontrol kuralı kullanılması",
+      "other": false
+     },
+     {
+      "name": "Uygun kontrol sonucunun reddedilmesi",
+      "other": false
+     },
+     {
+      "name": "Kural ihlalinin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol dışı sonuçlarda yapılan işlemler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrol dışı sonuçta inceleme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol dışı sonuçta tekrar kontrol çalışılmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol dışı sonuçta gerekli düzeltmenin (yeniden kalibrasyon, reaktif değişimi vb.) yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Sorunun kaynağının araştırılmaması",
+      "other": false
+     },
+     {
+      "name": "İlgili sorumluya bilgi verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol uygunsuzluğu nedeniyle sonuç verme süreci",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrol uygun değilken hasta sonucu verilmesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol uygun değilken sonuç onaylanması",
+      "other": false
+     },
+     {
+      "name": "Kontrol problemi devam ederken analize başlanması",
+      "other": false
+     },
+     {
+      "name": "Etkilenen sonuçların belirlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Etkilenen sonuçların yeniden değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol düzeldikten sonra sonuçların kontrol edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol kayıtları ve izlenebilirlik",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kontrol kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Kontrol tarih veya saatinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrolü yapan kişinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol lotunun kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol sonuçlarının silinmesi veya değiştirilmesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol kayıtlarının geriye dönük izlenememesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kontrol sonuçlarının trend ve performans takibi",
+    "quality": true,
+    "types": [
+     {
+      "name": "Trend takibinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Tekrarlayan sapmaların fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol performansının değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kontrol grafiğinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Uzun süreli kaymanın incelenmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 9,
+  "name": "Dış Kalite Değerlendirmesi",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "Dış kalite programı ve test kapsamı",
+    "quality": true,
+    "types": [
+     {
+      "name": "Gerekli dış kalite programına katılım sağlanmaması",
+      "other": false
+     },
+     {
+      "name": "Testin dış kalite kapsamına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Dış kalite programının güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan program seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kalite numunesinin kabulü ve kaydı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Dış kalite numunesinin teslim alınmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin sisteme kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Numune bilgilerinin eksik kaydedilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış test veya programa bağlanması",
+      "other": false
+     },
+     {
+      "name": "Numunenin hasarlı teslim alınması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kalite numunesinin hazırlanması ve çalışılması",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin çalışılmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış hazırlanması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış cihazda çalışılması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış yöntemle çalışılması",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış zamanda çalışılması",
+      "other": false
+     },
+     {
+      "name": "Numunenin uygun olmayan koşulda çalışılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kalite numunesinin saklanması ve süresi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin uygun saklanmaması",
+      "other": false
+     },
+     {
+      "name": "Saklama sıcaklığına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin stabilite süresinin geçirilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin kaybolması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuçların sisteme girilmesi ve gönderilmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun sisteme girilmemesi",
+      "other": false
+     },
+     {
+      "name": "Sonucun yanlış girilmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış birim kullanılması",
+      "other": false
+     },
+     {
+      "name": "Yanlış yöntem seçilmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış sonuç gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Sonucun onaylanmadan gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç gönderim süresi ve program takvimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun son gönderim tarihinin geçirilmesi",
+      "other": false
+     },
+     {
+      "name": "Sonuç gönderim tarihinin takip edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Program takviminin ilgili kişilere bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kalite sonucu ve performans değerlendirmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Dış kalite sonucunun değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Başarısız sonucun fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Performans raporunun incelenmemesi",
+      "other": false
+     },
+     {
+      "name": "Sonuç ile hedef değer arasındaki farkın değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Tekrarlayan başarısızlığın izlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Başarısız dış kalite sonucu",
+      "other": false
+     },
+     {
+      "name": "Kabul edilemez performans",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kalite sonucu sonrası inceleme ve düzeltme",
+    "quality": true,
+    "types": [
+     {
+      "name": "Başarısızlık sonrası inceleme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Kök neden araştırılmaması",
+      "other": false
+     },
+     {
+      "name": "İlgili personele bilgi verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Tekrar değerlendirme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Sonuç sonrası etkinlik kontrolü yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış kalite kayıtları ve raporların izlenebilirliği",
+    "quality": true,
+    "types": [
+     {
+      "name": "Dış kalite raporunun bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Sonuç gönderim kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Performans raporunun arşivlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Dış kalite kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Dış kalite kayıtlarına erişilememesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 10,
+  "name": "Sonuç Değerlendirme ve Onay",
+  "stage": "POSTANALYTIC",
+  "subs": [
+   {
+    "name": "Sonuçların teknik değerlendirilmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun teknik açıdan değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Analitik hata işaretinin gözden kaçırılması",
+      "other": false
+     },
+     {
+      "name": "Sonuçla birlikte kalite kontrol durumunun incelenmemesi",
+      "other": false
+     },
+     {
+      "name": "Sonuç açıklamasının dikkate alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuçların klinik değerlendirilmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Klinik bilgiyle uyumsuz sonucun fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Klinik bilgi olmadan sonuç değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Beklenmeyen sonucun incelenmemesi",
+      "other": false
+     },
+     {
+      "name": "Klinik açıdan şüpheli sonucun uzman görüşüne sunulmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç onay süreci",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun yetkisiz kişi tarafından onaylanması",
+      "other": false
+     },
+     {
+      "name": "Sonucun onaylanmadan raporlanması",
+      "other": false
+     },
+     {
+      "name": "Sonuç onayının gecikmesi",
+      "other": false
+     },
+     {
+      "name": "Onay işleminin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Delta kontrol ve önceki sonuç karşılaştırması",
+    "quality": false,
+    "types": [
+     {
+      "name": "Delta kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Önceki sonuçla karşılaştırma yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Anlamlı değişikliğin fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış hastanın önceki sonucuyla karşılaştırma yapılması",
+      "other": false
+     },
+     {
+      "name": "Delta kontrol sonucunun kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Referans aralık ve karar sınırı kontrolü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış referans aralık kullanılması",
+      "other": false
+     },
+     {
+      "name": "Referans aralığın hastaya uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Yaş veya cinsiyete uygun aralık kullanılmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış karar sınırı kullanılması",
+      "other": false
+     },
+     {
+      "name": "Referans aralığın sistemde görünmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç uyumsuzluğu ve tekrar değerlendirme",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonuçlar arasında uyumsuzluk bulunması",
+      "other": false
+     },
+     {
+      "name": "Tekrar sonucu ile ilk sonucun karşılaştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Uyumsuz sonucun araştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Sonucun doğrulama yapılmadan verilmesi",
+      "other": false
+     },
+     {
+      "name": "Şüpheli sonucun tekrar değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Uzman görüşü ve konsültasyon",
+    "quality": false,
+    "types": [
+     {
+      "name": "Gerekli durumda uzman görüşü alınmaması",
+      "other": false
+     },
+     {
+      "name": "Uzman görüşünün gecikmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış uzmana yönlendirme yapılması",
+      "other": false
+     },
+     {
+      "name": "Uzman görüşünün kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Uzman önerisinin uygulanmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç değişikliği, iptali ve düzeltme işlemleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun yetkisiz değiştirilmesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış sonucun silinmesi",
+      "other": false
+     },
+     {
+      "name": "Sonuç düzeltme nedeninin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç değerlendirme kayıtları ve izlenebilirlik",
+    "quality": false,
+    "types": [
+     {
+      "name": "Değerlendirme kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Sonuç onay kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Değerlendiren kişinin belli olmaması",
+      "other": false
+     },
+     {
+      "name": "Değerlendirme tarih veya saatinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 11,
+  "name": "Raporlama, Kritik Değer, Sonuç Süresi ve Numune Arşivi",
+  "stage": "POSTANALYTIC",
+  "subs": [
+   {
+    "name": "Rapor oluşturma ve rapor formatı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Rapor oluşturulamaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış rapor formatı kullanılması",
+      "other": false
+     },
+     {
+      "name": "Raporun yanlış hastaya ait olması",
+      "other": false
+     },
+     {
+      "name": "Raporun eksik test içermesi",
+      "other": false
+     },
+     {
+      "name": "Raporun mükerrer oluşturulması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Rapor içeriği ve hasta bilgilerinin doğruluğu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Hasta bilgilerinin raporda hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Test adının hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Sonucun rapora yanlış aktarılması",
+      "other": false
+     },
+     {
+      "name": "Numune tarihinin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Rapor tarihi veya saatinin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Hekim veya kurum bilgilerinin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Birim, referans aralık ve açıklamalar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonuç biriminin yanlış olması",
+      "other": false
+     },
+     {
+      "name": "Açıklamanın eksik olması",
+      "other": false
+     },
+     {
+      "name": "Teste ait yorumun yanlış olması",
+      "other": false
+     },
+     {
+      "name": "Yöntem bilgisinin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kritik ve panik değer bildirimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kritik değerin fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kritik değerin geç bildirilmesi",
+      "other": false
+     },
+     {
+      "name": "Kritik değerin yanlış kişiye bildirilmesi",
+      "other": false
+     },
+     {
+      "name": "Kritik değer bildirim kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Bildirimin doğrulanmaması",
+      "other": false
+     },
+     {
+      "name": "Kritik değer listesinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç bildirim yöntemi ve iletişim",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun ilgili kişiye iletilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış kişiye sonuç bildirilmesi",
+      "other": false
+     },
+     {
+      "name": "Güvenli olmayan yöntemle sonuç paylaşılması",
+      "other": false
+     },
+     {
+      "name": "Sonuç bildirim kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "İletişim bilgilerinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç verme süresi ve gecikmeler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun hedef sürede tamamlanmaması",
+      "other": false
+     },
+     {
+      "name": "Sonuç verme süresinin takip edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Gecikmenin ilgili kişiye bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Gecikme nedeninin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Acil sonucun gecikmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Düzeltilmiş ve yeniden düzenlenmiş raporlar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Düzeltilmiş rapor oluşturulmaması",
+      "other": false
+     },
+     {
+      "name": "Düzeltilmiş raporun ilgili kişiye gönderilmemesi",
+      "other": false
+     },
+     {
+      "name": "Eski raporun sistemde geçerli kalması",
+      "other": false
+     },
+     {
+      "name": "Düzeltme kayıtlarının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Rapor gönderimi, erişimi ve teslimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Raporun gönderilememesi",
+      "other": false
+     },
+     {
+      "name": "Raporun yanlış kuruma gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Raporun hastaya veya hekime ulaşmaması",
+      "other": false
+     },
+     {
+      "name": "Raporun sistemde görüntülenememesi",
+      "other": false
+     },
+     {
+      "name": "Rapor teslim kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Rapor kayıtları ve izlenebilirlik",
+    "quality": false,
+    "types": [
+     {
+      "name": "Rapor kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Rapor arşivinin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Rapor geçmişine erişilememesi",
+      "other": false
+     },
+     {
+      "name": "Rapor değişikliklerinin izlenememesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune arşivleme ve imha",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin arşivlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin yanlış yerde arşivlenmesi",
+      "other": false
+     },
+     {
+      "name": "Arşiv numunesine ulaşılamaması",
+      "other": false
+     },
+     {
+      "name": "Arşiv süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Numunenin erken imha edilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin süresi geçtiği halde imha edilmemesi",
+      "other": false
+     },
+     {
+      "name": "İmha kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 12,
+  "name": "Bilgi Sistemi, Veri ve Kayıt",
+  "stage": "SUPPORT",
+  "subs": [
+   {
+    "name": "LBYS kullanıcı işlemleri ve erişim",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kullanıcının sisteme giriş yapamaması",
+      "other": false
+     },
+     {
+      "name": "Yetkisiz kullanıcının sisteme erişmesi",
+      "other": false
+     },
+     {
+      "name": "Kullanıcı yetkisinin görevine uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Kullanıcı hesabının başkası tarafından kullanılması",
+      "other": false
+     },
+     {
+      "name": "Kullanıcı hesabının zamanında kapatılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Hasta, numune ve test kayıtları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kaydın oluşturulamaması",
+      "other": false
+     },
+     {
+      "name": "Kaydın eksik oluşturulması",
+      "other": false
+     },
+     {
+      "name": "Kaydın yanlış oluşturulması",
+      "other": false
+     },
+     {
+      "name": "Kayıtların mükerrer olması",
+      "other": false
+     },
+     {
+      "name": "Hasta, numune veya test kaydına erişilememesi ya da kaydın görüntülenememesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Veri girişi ve veri bütünlüğü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Verinin yanlış girilmesi",
+      "other": false
+     },
+     {
+      "name": "Verinin eksik girilmesi",
+      "other": false
+     },
+     {
+      "name": "Veri bütünlüğünün bozulması",
+      "other": false
+     },
+     {
+      "name": "Veri doğrulamasının yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç aktarımı, ara yüz ve veri eşleştirme",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihaz ile LBYS bağlantısının kesilmesi",
+      "other": false
+     },
+     {
+      "name": "Sonuçların yanlış teste aktarılması",
+      "other": false
+     },
+     {
+      "name": "Cihaz ve LBYS sonuçlarının uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Manuel sonuç aktarımı sırasında hata yapılması",
+      "other": false
+     },
+     {
+      "name": "Ara yüz bağlantı kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Ara yüz hatasının fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Sonucun sisteme aktarılmaması",
+      "other": false
+     },
+     {
+      "name": "Sonucun yanlış eşleştirilmesi",
+      "other": false
+     },
+     {
+      "name": "Sonucun yanlış hastaya aktarılması",
+      "other": false
+     },
+     {
+      "name": "Sonucun eksik aktarılması",
+      "other": false
+     },
+     {
+      "name": "Sonuç aktarımı sonrası kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sistem kesintisi ve acil çalışma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sistem kesintisinin bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kesinti sırasında acil çalışma planına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Manuel kayıt tutulmaması",
+      "other": false
+     },
+     {
+      "name": "Kesinti sonrası verilerin sisteme aktarılmaması",
+      "other": false
+     },
+     {
+      "name": "Kesinti sonrası kayıtların doğrulanmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Veri güvenliği ve hasta mahremiyeti",
+    "quality": false,
+    "types": [
+     {
+      "name": "Hasta bilgilerinin yetkisiz paylaşılması",
+      "other": false
+     },
+     {
+      "name": "Şifre güvenliği ihlali",
+      "other": false
+     },
+     {
+      "name": "Ekran veya raporların açık bırakılması",
+      "other": false
+     },
+     {
+      "name": "Verilerin güvenli olmayan kanalla gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kayıt değişikliği, silinmesi ve düzeltme",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yetkisiz kayıt değişikliği",
+      "other": false
+     },
+     {
+      "name": "Kayıt silinmesi",
+      "other": false
+     },
+     {
+      "name": "Düzeltme nedeninin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Eski kaydın korunmaması",
+      "other": false
+     },
+     {
+      "name": "Değişiklik geçmişinin izlenememesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Yedekleme, geri yükleme ve veri sürekliliği",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yedekleme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Yedekleme işleminin başarısız olması",
+      "other": false
+     },
+     {
+      "name": "Yedeklerin kontrol edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Geri yükleme testinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Veri kaybı yaşanması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sistem kayıtları ve işlem izleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "İşlem kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Tarih veya saat bilgisinin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Sistem geçmişine erişilememesi",
+      "other": false
+     },
+     {
+      "name": "İşlem kayıtlarının silinmesi veya değişmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Test tanımları ve LBYS parametre yönetimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Referans aralık tanımının hatalı veya güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Birim tanımının hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Kritik değer limitinin hatalı veya güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Refleks test kuralının hatalı tanımlanması",
+      "other": false
+     },
+     {
+      "name": "Test kodu veya test adı tanımının hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Parametre değişikliğinin yetkisiz yapılması veya kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 13,
+  "name": "Doküman, Prosedür, Denetim ve Kalite Sistemi",
+  "stage": "QMS",
+  "subs": [
+   {
+    "name": "Doküman ve prosedür yönetimi",
+    "quality": true,
+    "types": [
+     {
+      "name": "Gerekli dokümanın bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Prosedürün uygulanmaması",
+      "other": false
+     },
+     {
+      "name": "Prosedürün yanlış uygulanması",
+      "other": false
+     },
+     {
+      "name": "Dokümana erişilememesi",
+      "other": false
+     },
+     {
+      "name": "Dokümanın ilgili personele duyurulmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dokümanların güncelliği ve revizyonu",
+    "quality": true,
+    "types": [
+     {
+      "name": "Güncel olmayan doküman kullanılması",
+      "other": false
+     },
+     {
+      "name": "Revizyonun zamanında yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Revizyon numarasının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Revizyon tarihinin hatalı olması",
+      "other": false
+     },
+     {
+      "name": "Laboratuvar el kitabı / numune alma rehberinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Form, liste ve kayıt yönetimi",
+    "quality": true,
+    "types": [
+     {
+      "name": "Formun bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış form kullanılması",
+      "other": false
+     },
+     {
+      "name": "Formun eksik doldurulması",
+      "other": false
+     },
+     {
+      "name": "Listenin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Kayıtların eksik tutulması",
+      "other": false
+     },
+     {
+      "name": "Kayıtların arşivlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Uygulama ile doküman uyumu",
+    "quality": true,
+    "types": [
+     {
+      "name": "Prosedürde tanımlı kontrolün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Prosedür ile sistem akışının uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Uygulama farklılığının kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İç denetim ve denetim bulguları",
+    "quality": true,
+    "types": [
+     {
+      "name": "İç denetimin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Denetim planına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Denetim bulgusunun kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Bulguların zamanında kapatılmaması",
+      "other": false
+     },
+     {
+      "name": "Denetim kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış denetim ve değerlendirme bulguları",
+    "quality": true,
+    "types": [
+     {
+      "name": "Dış denetim bulgusunun kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Denetim kanıtının sunulamaması",
+      "other": false
+     },
+     {
+      "name": "Dış denetim uygunsuzluğunun giderilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yanıt veya düzeltme planının gecikmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Risk ve fırsatların yönetimi",
+    "quality": true,
+    "types": [
+     {
+      "name": "Risk değerlendirmesinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Riskin yanlış değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Yüksek risk için önlem alınmaması",
+      "other": false
+     },
+     {
+      "name": "Risklerin güncellenmemesi",
+      "other": false
+     },
+     {
+      "name": "Fırsatların değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Risk kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Düzeltme, düzeltici faaliyet ve iyileştirme",
+    "quality": true,
+    "types": [
+     {
+      "name": "Gerekli düzeltmenin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Düzeltici faaliyet başlatılmaması",
+      "other": false
+     },
+     {
+      "name": "Faaliyet sorumlusunun belirlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Hedef tarihe uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Faaliyetin etkinliğinin değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Tekrarlayan uygunsuzluk için faaliyet yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kalite göstergeleri ve hedefler",
+    "quality": true,
+    "types": [
+     {
+      "name": "Kalite göstergesinin takip edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Verilerin eksik toplanması",
+      "other": false
+     },
+     {
+      "name": "Hedef değerlerin belirlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Hedef dışı sonuçların incelenmemesi",
+      "other": false
+     },
+     {
+      "name": "Göstergelerin zamanında raporlanmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Yönetimin gözden geçirmesi ve kalite toplantıları",
+    "quality": true,
+    "types": [
+     {
+      "name": "Yönetimin gözden geçirmesinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Toplantı gündeminin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Kararların kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Alınan kararların uygulanmaması",
+      "other": false
+     },
+     {
+      "name": "Kararların izlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Toplantı kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 14,
+  "name": "Personel, Eğitim, Yetkinlik ve İş Sağlığı Güvenliği",
+  "stage": "SUPPORT",
+  "subs": [
+   {
+    "name": "Personel görevlendirme ve sorumluluklar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Görevin uygun personele verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Sorumlunun belirlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Görev dağılımının belirsiz olması",
+      "other": false
+     },
+     {
+      "name": "Görev devrinin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Görev tanımı ve yetki uyumu",
+    "quality": false,
+    "types": [
+     {
+      "name": "Görev tanımının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Güncel olmayan görev tanımı kullanılması",
+      "other": false
+     },
+     {
+      "name": "Personelin görevi dışında işlem yapması",
+      "other": false
+     },
+     {
+      "name": "Yetkinin görevle uyumsuz olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Oryantasyon ve işe uyum",
+    "quality": false,
+    "types": [
+     {
+      "name": "Oryantasyon eğitiminin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Oryantasyon kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Yeni personelin gözetimsiz çalıştırılması",
+      "other": false
+     },
+     {
+      "name": "Göreve uygun bilgilendirme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Eğitim planı ve eğitim kayıtları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Gerekli eğitimin planlanmaması",
+      "other": false
+     },
+     {
+      "name": "Eğitimin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Eğitim katılım kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Eğitim içeriğinin yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Eğitim sonrası değerlendirme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Yetkinlik değerlendirmesi ve devamlılığı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yetkinlik değerlendirmesinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Yetkinliği doğrulanmamış personelin çalıştırılması",
+      "other": false
+     },
+     {
+      "name": "Yetkinlik değerlendirmesinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Yetersiz yetkinlik sonrası önlem alınmaması",
+      "other": false
+     },
+     {
+      "name": "Yetkinlik kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Personel yetersizliği ve iş yükü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yetersiz personel nedeniyle gecikme",
+      "other": false
+     },
+     {
+      "name": "Aşırı iş yükü nedeniyle hata oluşması",
+      "other": false
+     },
+     {
+      "name": "Görev için uygun personel bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Vardiya veya nöbet planındaki eksiklik",
+      "other": false
+     },
+     {
+      "name": "İzin veya devamsızlık nedeniyle sürecin aksaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İş sağlığı ve güvenliği",
+    "quality": false,
+    "types": [
+     {
+      "name": "İş güvenliği kurallarına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Güvenli çalışma koşullarının sağlanmaması",
+      "other": false
+     },
+     {
+      "name": "Tehlikeli durumun bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Acil durum prosedürüne uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kişisel koruyucu ekipman ve güvenli çalışma",
+    "quality": false,
+    "types": [
+     {
+      "name": "Kişisel koruyucu ekipman kullanılmaması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan ekipman kullanılması",
+      "other": false
+     },
+     {
+      "name": "Ekipmanın bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Ekipmanın hasarlı olması",
+      "other": false
+     },
+     {
+      "name": "Güvenli çalışma talimatına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Maruziyet, yaralanma ve iş kazaları",
+    "quality": false,
+    "types": [
+     {
+      "name": "İğne batması",
+      "other": false
+     },
+     {
+      "name": "Kesici veya delici alet yaralanması",
+      "other": false
+     },
+     {
+      "name": "Kimyasal maruziyet",
+      "other": false
+     },
+     {
+      "name": "Biyolojik maruziyet",
+      "other": false
+     },
+     {
+      "name": "Düşme veya çarpma",
+      "other": false
+     },
+     {
+      "name": "İş kazasının bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Maruziyet sonrası gerekli işlemin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Numune veya kimyasal dökülmesine uygun müdahale edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Personel iletişimi ve çalışma düzeni",
+    "quality": false,
+    "types": [
+     {
+      "name": "Görev tesliminin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Kritik bilginin personele iletilmemesi",
+      "other": false
+     },
+     {
+      "name": "Birimler arası iletişim eksikliği",
+      "other": false
+     },
+     {
+      "name": "Çalışma düzeninin süreci aksatması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 15,
+  "name": "Dış Laboratuvar, Tedarikçi ve Satın Alma",
+  "stage": "SUPPORT",
+  "subs": [
+   {
+    "name": "Dış laboratuvar seçimi ve değerlendirmesi",
+    "quality": true,
+    "types": [
+     {
+      "name": "Dış laboratuvarın değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan dış laboratuvarla çalışılması",
+      "other": false
+     },
+     {
+      "name": "Dış laboratuvar sözleşmesinin bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Dış laboratuvar performansının izlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Dış laboratuvar bilgilerinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış laboratuvara numune gönderimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin yanlış dış laboratuvara gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Numunenin geç gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Eksik bilgiyle gönderim yapılması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan numunenin gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Gönderim kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Sonuç takibinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Gönderilen dış laboratuvar numunesinin takip edilememesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Dış laboratuvar sonuçları ve raporları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Dış laboratuvar sonucunun ulaşmaması",
+      "other": false
+     },
+     {
+      "name": "Sonucun geç ulaşması",
+      "other": false
+     },
+     {
+      "name": "Yanlış sonuç veya rapor gönderilmesi",
+      "other": false
+     },
+     {
+      "name": "Rapor bilgilerinin eksik olması",
+      "other": false
+     },
+     {
+      "name": "Referans aralığın bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Dış laboratuvar sonucunun LBYS’ye yanlış aktarılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Tedarikçi seçimi ve değerlendirmesi",
+    "quality": true,
+    "types": [
+     {
+      "name": "Tedarikçi değerlendirmesinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan tedarikçiyle çalışılması",
+      "other": false
+     },
+     {
+      "name": "Tedarikçi performansının izlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Tedarikçi bilgilerinin güncel olmaması",
+      "other": false
+     },
+     {
+      "name": "Tedarikçi kaynaklı sorunun değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Satın alma ve ürün temini",
+    "quality": false,
+    "types": [
+     {
+      "name": "Gerekli ürünün zamanında temin edilememesi",
+      "other": false
+     },
+     {
+      "name": "Yanlış ürün satın alınması",
+      "other": false
+     },
+     {
+      "name": "Eksik ürün satın alınması",
+      "other": false
+     },
+     {
+      "name": "Onaysız ürün satın alınması",
+      "other": false
+     },
+     {
+      "name": "Satın alma talebinin gecikmesi",
+      "other": false
+     },
+     {
+      "name": "Satın alma kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 16,
+  "name": "Depo, Stok, Çevre, Atık ve Lojistik",
+  "stage": "SUPPORT",
+  "subs": [
+   {
+    "name": "Stok, sipariş ve son kullanma tarihi takibi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Malzemenin stokta bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Kritik stok seviyesinin takip edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Siparişin zamanında verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Stok sayımının yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Stok kaydının sistemle uyuşmaması",
+      "other": false
+     },
+     {
+      "name": "Son kullanma tarihi yaklaşan ürünlerin fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Son kullanma tarihi geçmiş malzeme bulunması",
+      "other": false
+     },
+     {
+      "name": "Son kullanma tarihi takibinin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Depolama ve malzeme yerleşimi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Malzemenin uygun yerde saklanmaması",
+      "other": false
+     },
+     {
+      "name": "Depo düzeninin uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Ürünlerin yanlış yerleştirilmesi",
+      "other": false
+     },
+     {
+      "name": "İlk giren ilk çıkar kuralına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Depoya yetkisiz erişim",
+      "other": false
+     },
+     {
+      "name": "Depo kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Teslim alma ve ürün uygunluk kontrolü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Teslim alınan ürünün kontrol edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Ürün miktarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Ürünün hasarlı olması",
+      "other": false
+     },
+     {
+      "name": "Yanlış ürün teslim alınması",
+      "other": false
+     },
+     {
+      "name": "Lot veya son kullanma tarihinin kontrol edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Teslim alma kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Lot bilgilerinin kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Laboratuvar çevre koşulları ve altyapı",
+    "quality": false,
+    "types": [
+     {
+      "name": "Laboratuvar ortam sıcaklığının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Laboratuvar ortam neminin uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Elektrik kesintisi",
+      "other": false
+     },
+     {
+      "name": "Su veya gaz kesintisi",
+      "other": false
+     },
+     {
+      "name": "Havalandırma yetersizliği",
+      "other": false
+     },
+     {
+      "name": "Aydınlatma yetersizliği",
+      "other": false
+     },
+     {
+      "name": "Fiziksel alanın yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Çevre koşulu kayıtlarının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Atık yönetimi ve bertaraf",
+    "quality": false,
+    "types": [
+     {
+      "name": "Atığın uygun kutuya atılmaması",
+      "other": false
+     },
+     {
+      "name": "Atıkların ayrıştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Atık kutusunun aşırı dolması",
+      "other": false
+     },
+     {
+      "name": "Atık kutusunun uygun kapatılmaması",
+      "other": false
+     },
+     {
+      "name": "Atıkların zamanında uzaklaştırılmaması",
+      "other": false
+     },
+     {
+      "name": "Atık kayıtlarının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Malzeme ve kargo lojistiği",
+    "quality": false,
+    "types": [
+     {
+      "name": "Gönderinin zamanında teslim edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Gönderinin kaybolması",
+      "other": false
+     },
+     {
+      "name": "Gönderinin hasarlı ulaşması",
+      "other": false
+     },
+     {
+      "name": "Uygun taşıma koşullarına uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Yanlış adrese gönderim yapılması",
+      "other": false
+     },
+     {
+      "name": "Malzeme / kargo gönderisine ait teslimat kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 17,
+  "name": "Şikâyet ve Kullanıcı Geri Bildirimi",
+  "stage": "COMPLAINT",
+  "subs": [
+   {
+    "name": "Hekim geri bildirimleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Laboratuvar hizmetiyle ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "Sonuç formatıyla ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "İletişim süreciyle ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "Sonuç süresiyle ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Kurum geri bildirimleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Laboratuvar hizmetiyle ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "Sonuç formatıyla ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "İletişim süreciyle ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "Sonuç süresiyle ilgili geri bildirim",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Hizmet, iletişim ve davranışla ilgili şikâyetler",
+    "quality": false,
+    "types": [
+     {
+      "name": "İletişim eksikliği",
+      "other": false
+     },
+     {
+      "name": "Yanlış bilgilendirme",
+      "other": false
+     },
+     {
+      "name": "Geç veya yetersiz yanıt verilmesi",
+      "other": false
+     },
+     {
+      "name": "Personel davranışıyla ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "İlgili birime ulaşılamaması",
+      "other": false
+     },
+     {
+      "name": "Bekleme süresiyle ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "Bilgilendirme eksikliğiyle ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Numune alma ve numune kabulüyle ilgili şikâyetler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Numunenin alınamaması",
+      "other": false
+     },
+     {
+      "name": "Numune alma işlemiyle ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "Numunenin reddedilmesiyle ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "Yeni numune istenmesiyle ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "Numune taşıma süreciyle ilgili şikâyet",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Sonuç süresi ve gecikmeyle ilgili şikâyetler",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun geç çıkması",
+      "other": false
+     },
+     {
+      "name": "Acil sonuç gecikmesi şikâyeti",
+      "other": false
+     },
+     {
+      "name": "Sonuç süresi hakkında bilgi verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Gecikme nedeninin açıklanmaması",
+      "other": false
+     },
+     {
+      "name": "Sonucun teslim edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Gizlilik, mahremiyet ve bilgi paylaşımı şikâyetleri",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun yanlış kişiye verilmesi",
+      "other": false
+     },
+     {
+      "name": "Hasta bilgilerinin yetkisiz paylaşıldığı bildirimi",
+      "other": false
+     },
+     {
+      "name": "Kişisel verilerin korunmaması",
+      "other": false
+     },
+     {
+      "name": "Mahremiyetin ihlal edilmesi",
+      "other": false
+     },
+     {
+      "name": "Güvenli olmayan iletişim kanalı kullanılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Şikâyetin kaydı, değerlendirilmesi ve yanıtlanması",
+    "quality": true,
+    "types": [
+     {
+      "name": "Şikâyetin kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "Şikâyetin geç değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Şikâyet sahibine yanıt verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yanıt süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "Şikâyet inceleme kaydının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Tekrarlayan şikâyetler ve iyileştirme",
+    "quality": true,
+    "types": [
+     {
+      "name": "Tekrarlayan şikâyetin fark edilmemesi",
+      "other": false
+     },
+     {
+      "name": "Şikâyet eğiliminin değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Aynı konuda yeniden şikâyet alınması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Şikâyet kayıtlarının izlenebilirliği",
+    "quality": true,
+    "types": [
+     {
+      "name": "Şikâyet kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Şikâyet kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Şikâyet değerlendirme sürecinin izlenememesi",
+      "other": false
+     },
+     {
+      "name": "Alınan kararın kaydedilmemesi",
+      "other": false
+     },
+     {
+      "name": "Kayıtların yetkisiz değiştirilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 18,
+  "name": "Sonuç İtirazı",
+  "stage": "COMPLAINT",
+  "subs": [
+   {
+    "name": "Hekim itirazları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun klinik durumla uyumsuz olduğu bildirimi",
+      "other": false
+     },
+     {
+      "name": "Sonucun önceki sonuçla uyumsuz olduğu bildirimi",
+      "other": false
+     },
+     {
+      "name": "Beklenmeyen veya şüpheli sonuç bildirimi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Hasta ve hasta yakını itirazları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonuca itiraz edilmesi",
+      "other": false
+     },
+     {
+      "name": "Beklenenden farklı sonuç çıktığı bildirimi",
+      "other": false
+     },
+     {
+      "name": "Başka laboratuvar sonucuyla uyumsuzluk bildirimi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Yanlış hasta veya yanlış numune itirazları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Yanlış hastaya ait sonuç itirazı",
+      "other": false
+     },
+     {
+      "name": "Yanlış numune çalışıldığı iddiası",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Rapor ve sonuç açıklamalarına ilişkin itirazlar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Rapor bilgilerinin hatalı olduğu bildirimi",
+      "other": false
+     },
+     {
+      "name": "Referans aralıkla ilgili itiraz",
+      "other": false
+     },
+     {
+      "name": "Birimle ilgili itiraz",
+      "other": false
+     },
+     {
+      "name": "Rapor açıklamasının yetersiz olması",
+      "other": false
+     },
+     {
+      "name": "Sonuç yorumunun anlaşılmaması",
+      "other": false
+     },
+     {
+      "name": "Raporun eksik olduğu bildirimi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İstenen işlem (itiraz talebi)",
+    "quality": false,
+    "types": [
+     {
+      "name": "Sonucun tekrar değerlendirilmesi talebi",
+      "other": false
+     },
+     {
+      "name": "Sonucun tekrar çalışılması talebi",
+      "other": false
+     },
+     {
+      "name": "Sonuç doğrulama talebi",
+      "other": false
+     },
+     {
+      "name": "Sonuç değişikliği talebi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İtirazın kaydı, değerlendirilmesi ve yanıtlanması",
+    "quality": true,
+    "types": [
+     {
+      "name": "İtirazın kayıt altına alınmaması",
+      "other": false
+     },
+     {
+      "name": "İtirazın geç değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "İtiraz sahibine yanıt verilmemesi",
+      "other": false
+     },
+     {
+      "name": "Yanıt süresine uyulmaması",
+      "other": false
+     },
+     {
+      "name": "İtiraz inceleme kaydının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "İtiraz sonucu ve bağlantılı uygunsuzluk",
+    "quality": true,
+    "types": [
+     {
+      "name": "İtiraz haklı bulunduğu halde düzeltme yapılmaması",
+      "other": false
+     },
+     {
+      "name": "İtiraz sonrası düzeltilmiş rapor oluşturulmaması",
+      "other": false
+     },
+     {
+      "name": "İtiraz sonucunun hekime veya hastaya bildirilmemesi",
+      "other": false
+     },
+     {
+      "name": "İtiraz kaynaklı uygunsuzluğun ilgili kayda bağlanmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 19,
+  "name": "Cihaz Arızası ve Teknik Servis",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "Cihaz arızası, alarm ve beklenmeyen durumlar",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihazın arızalanması",
+      "other": false
+     },
+     {
+      "name": "Cihaz alarmının dikkate alınmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz alarmının yanlış değerlendirilmesi",
+      "other": false
+     },
+     {
+      "name": "Cihazın çalışmayı durdurması",
+      "other": false
+     },
+     {
+      "name": "Cihazın hatalı sonuç üretmesi",
+      "other": false
+     },
+     {
+      "name": "Enerji kesintisinden etkilenmesi",
+      "other": false
+     },
+     {
+      "name": "Arızalı cihazla çalışmaya devam edilmesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Arıza bildirimi ve teknik servis müdahalesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Teknik servise zamanında bildirim yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Onarımın gecikmesi",
+      "other": false
+     },
+     {
+      "name": "Yetkisiz müdahale yapılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Onarım sonrası kontrol",
+    "quality": false,
+    "types": [
+     {
+      "name": "Onarım sonrası kontrol yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Servis sonrası kalibrasyon veya doğrulama yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Servis sonrası uygunluk onayı olmadan cihazın kullanılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Arıza sırasında yedek çalışma ve sonuçların etkilenmesi",
+    "quality": false,
+    "types": [
+     {
+      "name": "Arıza sırasında yedek cihaz veya yönteme geçilmemesi",
+      "other": false
+     },
+     {
+      "name": "Arıza öncesi çalışılan sonuçların etkilenip etkilenmediğinin değerlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Arıza nedeniyle bekleyen numunelerin uygun şekilde saklanmaması veya yönlendirilmemesi",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Arıza ve servis kayıtları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Servis raporunun bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz arıza kayıtlarının tutulmaması",
+      "other": false
+     },
+     {
+      "name": "Servis kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "no": 20,
+  "name": "Cihaz Bakımı ve Kalibrasyonu",
+  "stage": "ANALYTIC",
+  "subs": [
+   {
+    "name": "Planlı ve günlük bakım",
+    "quality": false,
+    "types": [
+     {
+      "name": "Planlı bakımın yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Günlük bakımın yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Temizlik ve dezenfeksiyon",
+    "quality": false,
+    "types": [
+     {
+      "name": "Cihazın uygun temizlenmemesi",
+      "other": false
+     },
+     {
+      "name": "Dezenfeksiyon işleminin yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Uygun olmayan temizlik malzemesi kullanılması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Cihaz kalibrasyonu ve periyodik performans kontrolü",
+    "quality": false,
+    "types": [
+     {
+      "name": "Periyodik performans kontrolünün yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Cihaz kalibrasyon kayıtlarının eksik olması",
+      "other": false
+     },
+     {
+      "name": "Cihaz kalibrasyonunun planlanan sürede yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Yardımcı ekipman ve ölçüm cihazları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Pipet kalibrasyonunun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Termometre veya sıcaklık ölçer kalibrasyonunun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Buzdolabı veya derin dondurucu sıcaklığının sınır dışına çıkması",
+      "other": false
+     },
+     {
+      "name": "Sıcaklık izleme kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Santrifüj devir ve süre doğrulamasının yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Etüv, su banyosu veya ısıtıcı sıcaklığının uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Terazi kalibrasyonunun yapılmaması",
+      "other": false
+     },
+     {
+      "name": "Saf su sistemi kalitesinin kontrol edilmemesi veya uygun olmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   },
+   {
+    "name": "Bakım kayıtları",
+    "quality": false,
+    "types": [
+     {
+      "name": "Bakım veya temizlik kaydının bulunmaması",
+      "other": false
+     },
+     {
+      "name": "Diğer",
+      "other": true
+     }
+    ]
+   }
+  ]
+ }
+]

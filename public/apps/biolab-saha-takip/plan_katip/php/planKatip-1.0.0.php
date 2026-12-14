@@ -129,6 +129,11 @@ switch ($query) {
                 "planExcel" => (int) $db->createQuery("SELECT COUNT(c.customerId) FROM BIO\SHT\Customer c WHERE IDENTITY(c.company) = :C AND c.locConfidence IS NOT NULL")
                                    ->setParameter("C", $companyId)->getSingleScalarResult(),
                 "checkList" => $last ? (new PlanExcelImport($db, $companyId))->checkListCounts() : null,
+                // Ziyaret planı var mı (Planlama Excel'i kartı: planı da Excel'den almak için)
+                "plans" => array(
+                    "draft"    => (int) $db->getConnection()->fetchOne("SELECT COUNT(*) FROM sht_plan WHERE COMPANY_ID = ? AND RECORD_FL > 0 AND STATUS = 'DRAFT'", array($companyId)) > 0,
+                    "approved" => (int) $db->getConnection()->fetchOne("SELECT COUNT(*) FROM sht_plan WHERE COMPANY_ID = ? AND RECORD_FL > 0 AND STATUS = 'APPROVED'", array($companyId)) > 0,
+                ),
             );
             $resCode = 0;
             $resMsg = "Ok";

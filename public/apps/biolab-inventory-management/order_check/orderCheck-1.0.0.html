@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Sipariş öncesi kontrol · Stok Kontrol</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+
+    <style>
+        /* Sade, sıkı, "geliştirici aracı" görünümü: TypeScript mavisi vurgu, küçük yazı, yumuşak geçişler */
+        body.oc-page {
+            --oc-accent: #3178c6; --oc-accent-soft: rgba(49, 120, 198, .09); --oc-ink: #1b2430; --oc-muted: #6b7686;
+            --oc-line: #e3e8ef; --oc-surface: #fff; --oc-bg: #f6f8fb; --oc-radius: 8px;
+            --oc-ok: #1f8a4c; --oc-warn: #b26a00; --oc-danger: #c4321f; --oc-idle: #5d6b7c; --oc-excess: #6d4bb8; --oc-late: #c2185b;
+            --oc-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+            --oc-ease: cubic-bezier(.2, .7, .2, 1);
+            /* Üstte çok hafif renk ışıması: saydam kartların arkasında derinlik verir */
+            background: radial-gradient(900px 260px at 8% -60px, rgba(49, 120, 198, .10), transparent 70%),
+                        radial-gradient(700px 240px at 92% -40px, rgba(124, 92, 219, .08), transparent 70%), var(--oc-bg);
+            background-attachment: fixed; color: var(--oc-ink); font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+            font-size: 12.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+        }
+        .oc-wrap { max-width: 100%; padding: 14px 18px 32px; }
+        .oc-lead { margin: 0 0 10px; color: var(--oc-muted); font-size: 12px; }
+
+        /* Arama */
+        .oc-search { position: relative; max-width: 520px; margin-bottom: 14px; }
+        .oc-search .fa-search { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--oc-muted); font-size: 11px; pointer-events: none; }
+        .oc-search input { height: 32px; padding: 0 10px 0 30px; font-size: 12.5px; border: 1px solid var(--oc-line); border-radius: var(--oc-radius);
+                           background: var(--oc-surface); box-shadow: none; transition: border-color .15s, box-shadow .15s; }
+        .oc-search input:focus { border-color: var(--oc-accent); box-shadow: 0 0 0 3px var(--oc-accent-soft); outline: 0; }
+        .oc-results { position: absolute; z-index: 20; left: 0; right: 0; top: 36px; max-height: 320px; overflow-y: auto; margin: 0; padding: 4px;
+                      list-style: none; background: var(--oc-surface); border: 1px solid var(--oc-line); border-radius: var(--oc-radius);
+                      box-shadow: 0 10px 30px rgba(27, 36, 48, .12); transform-origin: top; animation: oc-drop .16s var(--oc-ease); }
+        .oc-results li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px;
+                         border-radius: 6px; cursor: pointer; font-size: 12px; transition: background .12s; }
+        .oc-results li:hover, .oc-results li.is-active { background: var(--oc-accent-soft); }
+        .oc-results .oc-empty { display: block; color: var(--oc-muted); cursor: default; }
+        .oc-results .oc-empty:hover { background: none; }
+
+        /* Kart başlığı */
+        .oc-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 10px; }
+        .oc-head h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+        .oc-head .oc-meta { color: var(--oc-muted); font-size: 11.5px; font-family: var(--oc-mono); }
+        .oc-read { margin-left: auto; color: var(--oc-muted); font-size: 11px; }
+
+        /* Hüküm: solda renkli şerit */
+        .oc-verdict { position: relative; display: flex; gap: 10px; align-items: center; padding: 9px 12px 9px 15px; margin-bottom: 10px;
+                      background: var(--oc-surface); border: 1px solid var(--oc-line); border-radius: var(--oc-radius); overflow: hidden; }
+        .oc-verdict::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: currentColor; }
+        .oc-verdict i { font-size: 15px; }
+        .oc-verdict h2 { margin: 0; font-size: 13px; font-weight: 650; }
+        .oc-verdict p { margin: 1px 0 0; font-size: 11.5px; color: var(--oc-muted); }
+        .oc-verdict .oc-suggest { margin-left: auto; text-align: right; white-space: nowrap; font-size: 11px; color: var(--oc-muted); }
+        .oc-verdict .oc-suggest b { display: block; font-size: 15px; font-weight: 650; color: currentColor; font-family: var(--oc-mono); }
+        .oc-verdict.is-OK     { color: var(--oc-ok); }
+        .oc-verdict.is-IDLE   { color: var(--oc-idle); }
+        .oc-verdict.is-ORDER  { color: var(--oc-warn); }
+        .oc-verdict.is-URGENT { color: var(--oc-danger); background: #fff7f6; }
+        .oc-verdict.is-EXCESS { color: var(--oc-excess); }
+        .oc-verdict.is-LATE   { color: var(--oc-late); background: #fff6fa; }
+        .oc-verdict h2, .oc-verdict i { color: currentColor; }
+
+        /* Özet kutuları */
+        .oc-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 10px; }
+        .oc-kpi, .oc-box { background: var(--oc-surface); border: 1px solid var(--oc-line); border-radius: var(--oc-radius);
+                           transition: border-color .15s, box-shadow .2s, transform .2s var(--oc-ease); }
+        .oc-kpi:hover, .oc-box:hover { border-color: #cdd6e2; box-shadow: 0 4px 14px rgba(27, 36, 48, .06); }
+        .oc-kpi { padding: 9px 11px; }
+        .oc-kpi-label { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--oc-muted); }
+        .oc-kpi-value { margin-top: 2px; font-size: 17px; font-weight: 650; color: var(--oc-ink); font-family: var(--oc-mono); line-height: 1.25; letter-spacing: -.01em; }
+        .oc-kpi-value small { font-size: 11px; font-weight: 500; color: var(--oc-muted); font-family: inherit; }
+        .oc-kpi-note { margin-top: 1px; font-size: 11px; color: var(--oc-muted); font-family: "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: 0; }
+
+        /* Bölümler */
+        .oc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 10px; margin-bottom: 10px; }
+        .oc-box { padding: 10px 12px 12px; min-width: 0; }
+        .oc-box h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 12.5px; font-weight: 650; }
+        .oc-box h3 span { font-size: 11px; font-weight: 400; color: var(--oc-muted); }
+        .oc-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+        .oc-table th { padding: 4px 6px; border-bottom: 1px solid var(--oc-line); color: var(--oc-muted); font-size: 10.5px; font-weight: 600;
+                       letter-spacing: .04em; text-transform: uppercase; }
+        .oc-table td { padding: 5px 6px; border-bottom: 1px solid #f0f3f7; vertical-align: middle; }
+        .oc-table tbody tr { transition: background .12s; }
+        .oc-table tbody tr:hover { background: #f8fafd; }
+        .oc-table tr:last-child td { border-bottom: 0; }
+        .oc-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .oc-mono { font-family: var(--oc-mono); font-size: 11.5px; }
+        .oc-sub { color: var(--oc-muted); font-size: 11px; }
+        .oc-none { padding: 8px 2px; color: var(--oc-muted); font-size: 12px; }
+        .oc-warn { margin-top: 8px; padding: 6px 9px; border-radius: 6px; background: #fff8ec; color: #8a5300; font-size: 11px; border: 1px solid #f3dfb8; }
+
+        .oc-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; white-space: nowrap; line-height: 1.5; }
+        .oc-badge-ok     { background: #e6f4ec; color: var(--oc-ok); }
+        .oc-badge-warn   { background: #fff2dc; color: var(--oc-warn); }
+        .oc-badge-danger { background: #fde9e6; color: var(--oc-danger); }
+        .oc-badge-info   { background: var(--oc-accent-soft); color: var(--oc-accent); }
+        .oc-badge-wait   { background: #eef1f5; color: var(--oc-idle); }
+        .oc-badge-excess { background: #f1ecfa; color: var(--oc-excess); }
+        .oc-badge-late   { background: #fde8f0; color: var(--oc-late); }
+
+        /* 12 aylık tüketim: çubuklar aşağıdan büyüyerek gelir */
+        .oc-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: 110px; padding-top: 4px; }
+        .oc-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+        .oc-bar i { display: block; width: 100%; max-width: 22px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #4a90d9, var(--oc-accent));
+                    min-height: 2px; transform-origin: bottom; animation: oc-grow .5s var(--oc-ease) both; transition: filter .15s; }
+        .oc-bar:hover i { filter: brightness(1.15); }
+        .oc-bar span { margin-top: 3px; font-size: 10px; color: var(--oc-muted); }
+        .oc-bar b { font-size: 9.5px; font-weight: 600; color: var(--oc-muted); margin-bottom: 2px; white-space: nowrap; font-family: var(--oc-mono); }
+        .oc-how { margin: 0; padding-left: 16px; color: var(--oc-muted); font-size: 11.5px; }
+        .oc-how li { margin: 2px 0; }
+
+        /* Açılış: durum kutuları (süzgeç) + liste */
+        .oc-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+        /* Cam görünümlü kart: kendi renginin çok açık tonu, yarı saydam kenar, köşede renk parıltısı */
+        .oc-tile { --tile: var(--oc-accent);
+                   position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; text-align: left; cursor: pointer;
+                   color: var(--oc-ink); overflow: hidden; isolation: isolate;
+                   background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 7%, rgba(255, 255, 255, .78)), rgba(255, 255, 255, .55));
+                   border: 1px solid color-mix(in srgb, var(--tile) 14%, #e3e8ef); border-radius: 12px;
+                   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+                   box-shadow: 0 1px 2px rgba(27, 36, 48, .05), 0 2px 8px -4px rgba(27, 36, 48, .08), inset 0 1px 0 rgba(255, 255, 255, .7);
+                   transition: transform .25s var(--oc-ease), box-shadow .25s var(--oc-ease), border-color .2s, background .2s;
+                   animation: oc-in .35s var(--oc-ease) both; }
+        .oc-tile::after { content: ""; position: absolute; z-index: -1; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%;
+                          background: radial-gradient(circle, color-mix(in srgb, var(--tile) 22%, transparent), transparent 70%);
+                          transition: transform .4s var(--oc-ease), opacity .3s; opacity: .7; }
+        .oc-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tile) 32%, transparent);
+                         box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--tile) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .7); }
+        .oc-tile:hover::after { transform: scale(1.35); opacity: 1; }
+        .oc-tile.is-active { border-color: color-mix(in srgb, var(--tile) 55%, transparent);
+                             background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 13%, #fff), color-mix(in srgb, var(--tile) 4%, #fff));
+                             box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile) 14%, transparent), 0 8px 24px -10px color-mix(in srgb, var(--tile) 40%, transparent); }
+        .oc-tile:focus-visible { outline: 2px solid var(--tile); outline-offset: 2px; }
+        .oc-tile-ico { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; color: var(--tile);
+                       background: color-mix(in srgb, var(--tile) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent);
+                       transition: transform .25s var(--oc-ease); }
+        .oc-tile:hover .oc-tile-ico { transform: rotate(-6deg) scale(1.06); }
+        .oc-tile-txt { min-width: 0; }
+        .oc-tile-label { display: block; font-size: 11px; font-weight: 600; color: var(--oc-muted); letter-spacing: .01em; }
+        .oc-tile b { display: block; margin: 1px 0 1px; font-size: 20px; font-weight: 650; font-family: var(--oc-mono); line-height: 1.2;
+                     letter-spacing: -.02em; color: var(--oc-ink); font-variant-numeric: tabular-nums; }
+        .oc-tile.is-active b { color: var(--tile); }
+        .oc-tile small { display: block; font-size: 10.5px; line-height: 1.3; color: var(--oc-muted); white-space: normal; overflow-wrap: anywhere; }
+        .oc-tile:nth-child(2) { animation-delay: .04s; } .oc-tile:nth-child(3) { animation-delay: .08s; }
+        .oc-tile:nth-child(4) { animation-delay: .12s; } .oc-tile:nth-child(5) { animation-delay: .16s; } .oc-tile:nth-child(6) { animation-delay: .2s; }
+        .oc-tile[data-level="URGENT"] { --tile: #d63a2a; } .oc-tile[data-level="LATE"] { --tile: #c2185b; } .oc-tile[data-level="ORDER"] { --tile: #d98a0b; }
+        .oc-tile[data-level="EXCESS"] { --tile: #7c5cdb; } .oc-tile[data-level="IDLE"] { --tile: #64748b; }
+        .oc-tile[data-level="OK"] { --tile: #16a34a; }
+
+        .oc-list { padding: 0; animation: oc-in .32s var(--oc-ease) .08s both; }
+        .oc-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--oc-line); }
+        .oc-list-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+        .oc-list-head .oc-sub { margin-right: auto; }
+        .oc-filter { position: relative; }
+        .oc-filter i { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--oc-muted); }
+        .oc-filter input { width: 200px; height: 26px; padding: 0 8px 0 24px; font-size: 12px; border: 1px solid var(--oc-line); border-radius: 6px;
+                           transition: border-color .15s, box-shadow .15s, width .2s var(--oc-ease); }
+        .oc-filter input:focus { width: 240px; border-color: var(--oc-accent); box-shadow: 0 0 0 3px var(--oc-accent-soft); outline: 0; }
+        .oc-icon-btn { height: 26px; padding: 0 9px; font-size: 11.5px; color: var(--oc-muted); background: var(--oc-surface); border: 1px solid var(--oc-line);
+                       border-radius: 6px; cursor: pointer; transition: color .15s, border-color .15s; }
+        .oc-icon-btn:hover { color: var(--oc-accent); border-color: var(--oc-accent); }
+        .oc-excel { color: #1d6f42; } .oc-excel:hover { color: #1d6f42; border-color: #1d6f42; }
+        .oc-icon-btn.is-busy i { animation: oc-spin .8s linear infinite; }
+        /* Liste: jqGrid (getGridList), Netsis verileri ekranıyla aynı sıkı görünüm */
+        .oc-list .ui-jqgrid { font-size: 12px; border: 0; }
+        .oc-list .ui-jqgrid .ui-jqgrid-htable th { padding: 6px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+                                                  color: var(--oc-muted); background: #f8fafc; }
+        .oc-list .ui-jqgrid tr.jqgrow td { padding: 4px 8px; vertical-align: middle; font-size: 12px; cursor: pointer; transition: background .12s; }
+        .oc-list .ui-jqgrid tr.jqgrow:hover td { background: var(--oc-accent-soft); }
+        .oc-list .ui-jqgrid .ui-pg-table { font-size: 11.5px; }
+        .oc-list .oc-name div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* Kart tabloları: aynı jqGrid görünümü, sayfalama çubuğu yok (birkaç satır) */
+        .oc-box:not(.oc-list) .ui-jqgrid { font-size: 12px; border: 0; }
+        .oc-box:not(.oc-list) .ui-jqgrid .ui-jqgrid-htable th { padding: 4px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+                                                 color: var(--oc-muted); background: #f8fafc; }
+        .oc-box:not(.oc-list) .ui-jqgrid tr.jqgrow td { padding: 4px 6px; vertical-align: middle; white-space: normal; font-size: 12px; cursor: default; }
+        .oc-box:not(.oc-list) .ui-jqgrid .ui-jqgrid-htable th div { white-space: normal; height: auto; }
+        .oc-box:not(.oc-list) .ui-jqgrid-bdiv, .oc-box:not(.oc-list) .ui-jqgrid-hdiv { overflow-x: hidden !important; }
+        .oc-box:not(.oc-list) .ui-jqgrid tr.jqgrow:hover td { background: #f8fafd; }
+        .oc-box:not(.oc-list) .ui-jqgrid-pager { display: none; }
+        .oc-wrap-cell { white-space: normal; }
+        .oc-grid-msg { padding: 18px 12px; text-align: center; color: var(--oc-muted); font-size: 12px; }
+        .oc-back { margin-right: 4px; }
+        /* Tedarikçi süzgeci: select2 (aramalı), diğer alanlarla aynı yükseklik */
+        .oc-supplier { width: 260px; }
+        .oc-supplier .select2-container .select2-selection--single { height: 28px; border-color: var(--oc-line); border-radius: 6px; }
+        .oc-supplier .select2-container .select2-selection--single .select2-selection__rendered { line-height: 26px; font-size: 12px; padding-left: 8px; }
+        .oc-supplier .select2-container .select2-selection--single .select2-selection__arrow { height: 26px; }
+        .oc-supplier .select2-container--focus .select2-selection--single,
+        .oc-supplier .select2-container--open .select2-selection--single { border-color: var(--oc-accent); box-shadow: 0 0 0 3px var(--oc-accent-soft); }
+        .select2-results__option { font-size: 12px; padding: 5px 8px; }
+        .select2-search--dropdown .select2-search__field { height: 26px; font-size: 12px; }
+        @keyframes oc-spin { to { transform: rotate(360deg); } }
+        @media (max-width: 900px) { .oc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+        .oc-start { padding: 36px 12px; text-align: center; color: var(--oc-muted); font-size: 12px; }
+        .oc-start i { font-size: 22px; margin-bottom: 6px; color: #a9bad0; }
+
+        /* Geçişler: kart bölümleri sırayla yukarı kayarak gelir; yüklenirken hafif soluklaşır */
+        .oc-enter > * { animation: oc-in .32s var(--oc-ease) both; }
+        .oc-enter > *:nth-child(2) { animation-delay: .03s; }
+        .oc-enter > *:nth-child(3) { animation-delay: .06s; }
+        .oc-enter > *:nth-child(4) { animation-delay: .09s; }
+        .oc-enter > *:nth-child(5) { animation-delay: .12s; }
+        .oc-enter > *:nth-child(6) { animation-delay: .15s; }
+        #card { transition: opacity .2s; }
+        .oc-loading { opacity: .45; pointer-events: none; }
+        /* Sütun başlıkları kesilmesin: kelime kelime alt satıra geçer, harf aralığı ve yan boşluk dar; başlıklar alta hizalı */
+        body.oc-page .ui-jqgrid .ui-jqgrid-htable th { vertical-align: bottom; letter-spacing: 0; padding-left: 5px !important; padding-right: 5px !important; }
+        body.oc-page .ui-jqgrid .ui-jqgrid-htable th div { height: auto; white-space: normal; line-height: 1.25; }
+        /* Süzgeç ve durum kutuları sayfa kayarken üstte kalır */
+        .oc-sticky { position: sticky; top: 0; z-index: 20; margin: 0 -18px 12px; padding: 8px 18px 2px;
+                     background: rgba(246, 248, 251, .88); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+                     border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+        .oc-sticky.is-stuck { border-bottom-color: var(--oc-line); box-shadow: 0 6px 14px -12px rgba(27, 36, 48, .35); }
+        .oc-sticky .oc-tiles { margin-bottom: 8px; }
+        @keyframes oc-in   { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes oc-drop { from { opacity: 0; transform: scaleY(.96); } to { opacity: 1; transform: none; } }
+        @keyframes oc-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+        @media (max-width: 767px) { .oc-wrap { padding: 10px; } .oc-grid { grid-template-columns: minmax(0, 1fr); } .oc-verdict { flex-wrap: wrap; } .oc-verdict .oc-suggest { margin-left: 0; text-align: left; } }
+        @media (prefers-reduced-motion: reduce) { .oc-enter > *, .oc-results, .oc-bar i, .oc-tile, .oc-list { animation: none; } #card, .oc-kpi, .oc-box { transition: none; } }
+        [hidden] { display: none !important; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block oc-page">
+<div class="autoheight">
+    <div class="container-fluid oc-wrap">
+
+        <h1 class="sr-only" data-tr="PAGE_TITLE">Sipariş öncesi kontrol</h1>
+        <p class="oc-lead">Netsis'te sipariş girmeden önce bakın: aşağıda tüm ARUNA malzemelerinin durumu var; bir malzemeyi arayın ya da satıra tıklayın.</p>
+
+        <div class="oc-search">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" id="SEARCH" class="form-control" placeholder="Malzeme adı, stok kodu ya da üretici kodu (ör. GLUC, S27)"
+                   autocomplete="off" aria-label="Malzeme ara" aria-controls="results" aria-autocomplete="list">
+            <ul id="results" class="oc-results" role="listbox" hidden></ul>
+        </div>
+
+        <!-- Açılış: tüm ARUNA malzemelerinin durumu (getOverview). Kutu süzgeçtir; satıra tıklayınca kart açılır. -->
+        <div id="overview">
+            <div class="oc-sticky js-sticky">
+            <div class="oc-tiles" id="tiles" role="group" aria-label="Duruma göre süz">
+                <button type="button" class="oc-tile" data-level="URGENT"><span class="oc-tile-ico"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span><span class="oc-tile-txt"><span class="oc-tile-label">Acil</span><b>—</b><small>yeni stok gelmeden bitiyor</small></span></button>
+                <button type="button" class="oc-tile" data-level="LATE"><span class="oc-tile-ico"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span><span class="oc-tile-txt"><span class="oc-tile-label">Gecikmiş</span><b>—</b><small>yoldaki sipariş gelmedi, tedarikçiyi arayın</small></span></button>
+                <button type="button" class="oc-tile" data-level="ORDER"><span class="oc-tile-ico"><i class="fas fa-shopping-cart" aria-hidden="true"></i></span><span class="oc-tile-txt"><span class="oc-tile-label">Sipariş gerekli</span><b>—</b><small>elde + yolda hedefin altında, yetişiyor</small></span></button>
+                <button type="button" class="oc-tile" data-level="EXCESS"><span class="oc-tile-ico"><i class="fas fa-layer-group" aria-hidden="true"></i></span><span class="oc-tile-txt"><span class="oc-tile-label">Fazla stok</span><b>—</b><small>hedefin 2 katı, 6 aydan fazla</small></span></button>
+                <button type="button" class="oc-tile" data-level="IDLE"><span class="oc-tile-ico"><i class="fas fa-pause-circle" aria-hidden="true"></i></span><span class="oc-tile-txt"><span class="oc-tile-label">Hareketsiz</span><b>—</b><small>stok var, 180 gündür çıkış yok</small></span></button>
+                <button type="button" class="oc-tile" data-level="OK"><span class="oc-tile-ico"><i class="fas fa-check-circle" aria-hidden="true"></i></span><span class="oc-tile-txt"><span class="oc-tile-label">Tamam</span><b>—</b><small>hedefi karşılıyor</small></span></button>
+            </div>
+            </div>
+
+            <section class="oc-box oc-list">
+                <div class="oc-list-head">
+                    <h3 id="listTitle">Tüm malzemeler</h3>
+                    <span class="oc-sub" id="listSub"></span>
+                    <div class="oc-supplier"><select id="F_SUPPLIER" name="F_SUPPLIER" class="form-control" aria-label="Tedarikçi süzgeci" style="width:100%"></select></div>
+                    <label class="oc-filter mb-0"><i class="fas fa-filter" aria-hidden="true"></i>
+                        <input type="search" id="LIST_Q" placeholder="Listede süz: ad, kod, tedarikçi" autocomplete="off" aria-label="Listede süz"></label>
+                    <button type="button" class="oc-icon-btn oc-excel" id="btnExcel" title="Listeyi Excel'e al (seçili süzgeçlerle)"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button type="button" class="oc-icon-btn" id="btnRefresh" title="Netsis'ten yeniden oku"><i class="fas fa-sync-alt"></i></button>
+                </div>
+                <!-- Liste: jqGrid (getGridList). Sıralama, sayfalama ve süzme sunucuda. -->
+                <table id="jqGrid"></table>
+                <div id="jqGridPager"></div>
+                <div id="gridMsg" class="oc-grid-msg" hidden></div>
+            </section>
+        </div>
+
+        <div id="card" hidden>
+            <div class="oc-head">
+                <button type="button" class="oc-icon-btn oc-back" id="btnBack" title="Listeye dön (Esc)"><i class="fas fa-arrow-left"></i> Liste</button>
+                <h1 id="cName"></h1>
+                <span class="oc-meta" id="cMeta"></span>
+                <span class="oc-read" id="cRead"></span>
+            </div>
+
+            <div id="verdict" class="oc-verdict" role="status"></div>
+
+            <div class="oc-kpis" id="kpis"></div>
+
+            <div class="oc-grid">
+                <section class="oc-box">
+                    <h3>Açık siparişler <span id="openSub"></span></h3>
+                    <table id="gridOrders"></table><div id="gridOrdersPager"></div>
+                    <div id="gridOrdersMsg" class="oc-none" hidden></div>
+                    <div id="oldOpenWarn"></div>
+                </section>
+                <section class="oc-box">
+                    <h3>Tedarikçiler <span>son 400 günün sipariş ve girişleri</span></h3>
+                    <table id="gridSuppliers"></table><div id="gridSuppliersPager"></div>
+                    <div id="gridSuppliersMsg" class="oc-none" hidden></div>
+                </section>
+            </div>
+
+            <div class="oc-grid">
+                <section class="oc-box">
+                    <h3>Aylık tüketim <span id="useSub"></span></h3>
+                    <div class="oc-bars" id="bars"></div>
+                </section>
+                <section class="oc-box">
+                    <h3>Lotlar <span>SKT'si en yakın önce kullanılmalı</span></h3>
+                    <table id="gridLots"></table><div id="gridLotsPager"></div>
+                    <div id="gridLotsMsg" class="oc-none" hidden></div>
+                </section>
+            </div>
+
+            <section class="oc-box">
+                <h3>Nasıl hesaplandı?</h3>
+                <ul class="oc-how" id="how"></ul>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="js/orderCheck-1.0.0.js?v=1.8.0"></script>
+</body>
+</html>

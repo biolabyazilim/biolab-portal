@@ -88,7 +88,7 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const $d = $t.data;
         $d.map = L.map('pickMap').setView(DEFAULT_CENTER, 11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo($d.map);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'origin', attribution: '&copy; OpenStreetMap' }).addTo($d.map);
         $d.map.on('click', function (e) { $t.setLocation([e.latlng.lat, e.latlng.lng], false, true); });
     },
 

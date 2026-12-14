@@ -73,6 +73,9 @@
         .qm-sd-err{ color: #c81e1e; }
         .qm-sd-off{ color: #98a2b3; }
         .qm-ef{ color: #c0392b; }
+        .qm-nc{ display: inline-block; min-width: 22px; text-align: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #f2f4f7; color: #475467; cursor: default; }
+        .qm-nc.is-open{ background: #fef3c7; color: #92400e; }
+        .qm-nc.is-bad{ background: #fee2e2; color: #991b1b; }
         .qm-std{ display: inline-block; margin-left: 2px; padding: 0 7px; border-radius: 999px; background: #ccfbf1; color: #115e59; font-size: 10.5px; font-weight: 700; white-space: nowrap; cursor: default; }
         .qm-pager{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
         .qm-pager .btn{ font-size: 12px; padding: 1px 8px; }
@@ -227,6 +230,15 @@
                                             <option value="CONFIDENTIAL" data-tr="CONF_CONFIDENTIAL">Gizli</option>
                                         </select>
                                     </div>
+                                    <div class="form-group"><!--NC_FILTER-->
+                                        <label for="NC_FILTER" data-tr="F_NC" class="col-form-label-sm mb-0">§§F_NC</label>
+                                        <select id="NC_FILTER" class="form-control form-control-sm base" data-trph="FILTER_ALL" placeholder="">
+                                            <option value=""></option>
+                                            <option value="ANY" data-tr="FILTER_NC_ANY">Uygunsuzluğu olanlar</option>
+                                            <option value="OPEN" data-tr="FILTER_NC_OPEN">Açık uygunsuzluğu olanlar</option>
+                                            <option value="BAD" data-tr="FILTER_NC_BAD">Uygulanmamış / yetersiz bulunanlar</option>
+                                        </select>
+                                    </div>
                                     <div class="custom-control custom-checkbox">
                                         <input type="checkbox" class="custom-control-input" id="FAVORITES">
                                         <label class="custom-control-label" for="FAVORITES" data-tr="F_FAVORITES">Yalnızca favorilerim</label>
@@ -303,6 +315,7 @@
                                 <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabWorkflow" role="tab" data-tr="TAB_WORKFLOW">İş akışı</a></li>
                                 <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabDist" role="tab" data-tr="TAB_DIST">Dağıtım</a></li>
                                 <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabLinks" role="tab" data-tr="TAB_LINKS">İlişkiler</a></li>
+                                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabNcs" role="tab"><span data-tr="TAB_NCS">Uygunsuzluklar</span> <span class="badge badge-pill badge-secondary" id="ncsCount" style="display:none"></span></a></li>
                             </ul>
                         </div>
                         <div class="tab-content">
@@ -382,6 +395,11 @@
                             <!-- İlişkiler: doküman ağacındaki yeri ve atıflar (salt okunur; yönetimi Doküman yükleme ekranında) -->
                             <div class="tab-pane fade" id="tabLinks" role="tabpanel">
                                 <div class="qm-links" id="linksBox"></div>
+                            </div>
+
+                            <!-- Uygunsuzluklar: bu dokümana (prosedür / talimat) bağlanan DÖF kayıtları (salt okunur; bağlama Uygunsuzluk ve DÖF ekranında) -->
+                            <div class="tab-pane fade" id="tabNcs" role="tabpanel">
+                                <div class="qm-links" id="ncsBox"></div>
                             </div>
                         </div>
                     </div>

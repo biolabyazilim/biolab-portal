@@ -11,8 +11,12 @@
  *   setNc          → yeni bildirim (TITLE, DESCRIPTION, SOURCE, SEVERITY, DEPARTMENT_ID, DETECTED_DATE, CORRECTION + risk ve etki alanları)
  *   setAssessment  → NC_ID + risk ve etki alanları: RISK_HARM, RISK_RECURRENCE, RISK_IMPACT, PROCESSES, MEASURES, STOP_ANALYSIS (Y/N),
  *                    STOP_REASON, RESTART_AT (Y-m-dTH:i), PATIENT_INFORMED (Y/N), PATIENT_INFORMER (kalite / kayıt sorumlusu; bildirimde bildiren)
+ *   setEvaluation  → NC_ID, IMPACT (YES/NO/PENDING), IMPACT_NOTE, CORRECTION_OK (Y/N), SYSTEMIC (YES/NO/PENDING), REPEAT (YES/NO/PENDING), REPEAT_NOTE, SCOPE (SINGLE/MULTI/UNIT/BRANCH/WIDE), SCOPE_NOTE, DECISION (ENOUGH/FOLLOWUP/CAPA), DECISION_NOTE (yalnızca kalite)
+ *   setAttachment  → NC_ID + FILES[] (belge / fotoğraf; pdf, jpg, png, doc(x), xls(x); 10 MB, kayıt başına 10); deleteAttachment → ATTACHMENT_ID; getAttachment → ATTACHMENT_ID (base64)
  *   setDocument    → NC_ID, DOCUMENT_ID (revize edilecek mevcut doküman) ya da DOC_NAME (yeni doküman), CHANGE_NOTE; deleteDocument → NC_DOCUMENT_ID
- *   setEvaluate    → NC_ID, ACCEPT (Y/N), OWNER_ID, DUE_DATE, REASON (kalite)
+ *   setRef         → NC_ID, DOCUMENT_ID (ilgili prosedür / talimat), COMPLIANCE (PENDING | FOLLOWED | NOT_FOLLOWED | INADEQUATE), NOTE;
+ *                    updateRef → NC_REF_ID, COMPLIANCE, NOTE; deleteRef → NC_REF_ID
+ *   setEvaluate    → NC_ID, ACCEPT (Y/N), SEVERITY (kritiklik A/B/C = MINOR/MAJOR/CRITICAL; kabulde zorunlu), OWNER_ID, DUE_DATE, REASON (kalite)
  *   setOwner       → NC_ID, OWNER_ID, DUE_DATE (isteğe bağlı), REASON (kalite): kaydın sorumlusunu değiştirir
  *   setReopen      → NC_ID, REASON (kalite): geçersiz sayılan bildirimi yeniden değerlendirmeye açar
  *   setAnalysis    → NC_ID, ROOT_CAUSE, CORRECTION (kayıt sorumlusu / kalite)
@@ -50,10 +54,11 @@ switch ($query) {
     case "getOptions":
         $execType = ET_DEFAULT;
         try{
-            $resObject = $nc->options($actor["company"]) + array(
+            $resObject = $nc->options($actor["company"], Nonconformities::isQuality($actor)) + array(
                 "quality"  => Nonconformities::isQuality($actor),
                 "viewAll"  => Nonconformities::canViewAll($actor),
                 "userId"   => $actor["id"],
+                "me"       => qmsNcReporterInfo($db, $nc, $actor),
             );
             $resCode = 0;
             $resMsg = "Ok";
@@ -96,15 +101,23 @@ switch ($query) {
     case "setNc":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            return array("NC_ID" => $nc->create($actor, array(
+            $ncId = $nc->create($actor, array(
                 "title"        => $_POST["TITLE"] ?? "",
                 "description"  => $_POST["DESCRIPTION"] ?? "",
-                "source"       => $_POST["SOURCE"] ?? "",
-                "severity"     => $_POST["SEVERITY"] ?? "",
+                "topicId"      => (int) ($_POST["TOPIC_ID"] ?? 0),
+                "topicNote"    => $_POST["TOPIC_NOTE"] ?? null,
+                "eventPlace"   => $_POST["EVENT_PLACE"] ?? null,
                 "departmentId" => (int) ($_POST["DEPARTMENT_ID"] ?? 0),
+                "locationId"   => (int) ($_POST["LOCATION_ID"] ?? 0),
                 "detectedDate" => $_POST["DETECTED_DATE"] ?? "",
+                "detectedTime" => $_POST["DETECTED_TIME"] ?? "",
                 "correction"   => $_POST["CORRECTION"] ?? null,
-            ) + qmsNcAssessment($_POST)));
+                "affectedRef"  => $_POST["AFFECTED_REF"] ?? null,
+                "actions"      => $_POST["ACTIONS"] ?? "",
+                "urgent"       => ($_POST["URGENT"] ?? "N") === "Y" ? "Y" : "N",
+            ));
+            $nc->addAttachments($actor, $ncId, $_FILES["FILES"] ?? array());   // bildirimle birlikte seçilen belge / fotoğraflar (hata olursa kayıt da geri alınır)
+            return array("NC_ID" => $ncId);
         }, $lang["NC_SAVED"]);
         break;
 
@@ -114,6 +127,103 @@ switch ($query) {
             $nc->saveAssessment($actor, (int) ($_POST["NC_ID"] ?? 0), qmsNcAssessment($_POST));
             return null;
         }, $lang["ASSESSMENT_SAVED"]);
+        break;
+
+    case "setEvaluation":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->saveEvaluation($actor, (int) ($_POST["NC_ID"] ?? 0), array(
+                "impact"       => $_POST["IMPACT"] ?? null,
+                "impactNote"   => $_POST["IMPACT_NOTE"] ?? null,
+                "correctionOk" => $_POST["CORRECTION_OK"] ?? null,
+                "systemic"     => $_POST["SYSTEMIC"] ?? null,
+                "repeat"       => $_POST["REPEAT"] ?? null,
+                "repeatNote"   => $_POST["REPEAT_NOTE"] ?? null,
+                "scope"        => $_POST["SCOPE"] ?? null,
+                "scopeNote"    => $_POST["SCOPE_NOTE"] ?? null,
+                "decision"     => $_POST["DECISION"] ?? null,
+                "decisionNote" => $_POST["DECISION_NOTE"] ?? null,
+            ));
+            return null;
+        }, $lang["EVALUATION_SAVED"]);
+        break;
+
+    case "setAttachment":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            return array("COUNT" => $nc->addAttachments($actor, (int) ($_POST["NC_ID"] ?? 0), $_FILES["FILES"] ?? array()));
+        }, $lang["ATTACH_SAVED"]);
+        break;
+
+    case "deleteAttachment":
+        $execType = ET_DELETE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->deleteAttachment($actor, (int) ($_POST["ATTACHMENT_ID"] ?? 0));
+            return null;
+        }, $lang["ATTACH_DELETED"]);
+        break;
+
+    // İndirme: dosya yetki kontrolünden geçerek (web kökü dışındaki depodan) base64 olarak döner
+    case "getAttachment":
+        $execType = ET_DEFAULT;
+        try{
+            $f = $nc->attachmentFile($actor, (int) ($_POST["ATTACHMENT_ID"] ?? 0));
+            $resObject = array("fileName" => $f["name"], "mime" => $f["mime"], "base64" => base64_encode((string) file_get_contents($f["path"])));
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(InvalidArgumentException $e){
+            $resCode = 1;
+            $resMsg = $lang["ERR_" . $e->getMessage()] ?? $e->getMessage();
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "getTopics":
+        $execType = ET_DEFAULT;
+        try{
+            $resObject = $nc->topicsAll($actor);
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(InvalidArgumentException $e){
+            $resCode = 1;
+            $resMsg = $lang["ERR_" . $e->getMessage()] ?? $e->getMessage();
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setTopic":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            return array("TOPIC_ID" => $nc->saveTopic($actor, array(
+                "topicId"  => (int) ($_POST["TOPIC_ID"] ?? 0),
+                "parentId" => (int) ($_POST["PARENT_ID"] ?? 0),
+                "level"    => (int) ($_POST["LEVEL"] ?? 0),
+                "name"     => $_POST["NAME"] ?? "",
+                "stage"    => $_POST["STAGE"] ?? null,
+                "other"    => ($_POST["OTHER"] ?? "N") === "Y" ? "Y" : "N",
+                "qualityOnly" => ($_POST["QUALITY_ONLY"] ?? "N") === "Y" ? "Y" : "N",
+            )));
+        }, $lang["TOPIC_SAVED"]);
+        break;
+
+    case "moveTopic":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->moveTopic($actor, (int) ($_POST["TOPIC_ID"] ?? 0), (int) ($_POST["DIR"] ?? 0));
+            return null;
+        }, $lang["TOPIC_SAVED"]);
+        break;
+
+    case "setTopicActive":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->setTopicActive($actor, (int) ($_POST["TOPIC_ID"] ?? 0), ($_POST["ACTIVE"] ?? "N") === "Y");
+            return null;
+        }, $lang["TOPIC_SAVED"]);
         break;
 
     case "setDocument":
@@ -133,14 +243,38 @@ switch ($query) {
         }, $lang["DOCUMENT_DELETED"]);
         break;
 
+    case "setRef":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            return array("NC_REF_ID" => $nc->addRef($actor, (int) ($_POST["NC_ID"] ?? 0), (int) ($_POST["DOCUMENT_ID"] ?? 0),
+                (string) ($_POST["COMPLIANCE"] ?? ""), $_POST["NOTE"] ?? null));
+        }, $lang["REF_SAVED"]);
+        break;
+
+    case "updateRef":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->updateRef($actor, (int) ($_POST["NC_REF_ID"] ?? 0), (string) ($_POST["COMPLIANCE"] ?? ""), $_POST["NOTE"] ?? null);
+            return null;
+        }, $lang["REF_SAVED"]);
+        break;
+
+    case "deleteRef":
+        $execType = ET_DELETE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->deleteRef($actor, (int) ($_POST["NC_REF_ID"] ?? 0));
+            return null;
+        }, $lang["REF_DELETED"]);
+        break;
+
     case "getDocuments":
         $execType = ET_DEFAULT;
         try{
             $dtResponse = array_map(fn ($d) => array(
-                "documentId" => (int) $d["documentId"], "docCode" => $d["docCode"], "variantName" => $d["variantName"], "docTitle" => $d["docTitle"],
+                "documentId" => (int) $d["documentId"], "docCode" => $d["docCode"], "variantName" => $d["variantName"], "docTitle" => $d["docTitle"], "typeName" => $d["docTypeName"],
             ), $db->createQuery("
-                SELECT d.documentId, d.docCode, d.variantName, d.docTitle, CASE WHEN d.docCode IS NULL THEN 1 ELSE 0 END AS HIDDEN noCode
-                  FROM QMS\DOC\Document d
+                SELECT d.documentId, d.docCode, d.variantName, d.docTitle, t.docTypeName, CASE WHEN d.docCode IS NULL THEN 1 ELSE 0 END AS HIDDEN noCode
+                  FROM QMS\DOC\Document d JOIN d.docType t
                  WHERE IDENTITY(d.company) = :COMPANY_ID AND d.recordFl > 0 AND d.docStatus = 'ACTIVE'
                  ORDER BY noCode, d.docCode, d.docTitle, d.variantName")->setParameter("COMPANY_ID", $actor["company"])->getArrayResult());
             $resCode = 0;
@@ -155,7 +289,7 @@ switch ($query) {
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
             $accept = ($_POST["ACCEPT"] ?? "") === "Y";
-            $nc->evaluate($actor, (int) ($_POST["NC_ID"] ?? 0), $accept, (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["REASON"] ?? null);
+            $nc->evaluate($actor, (int) ($_POST["NC_ID"] ?? 0), $accept, (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["REASON"] ?? null, $_POST["SEVERITY"] ?? null);
             return null;
         }, $lang["EVALUATED"]);
         break;
@@ -242,7 +376,7 @@ switch ($query) {
             $s->freeze(1);
             $date = fn (?string $iso) => $iso ? date("d.m.Y", strtotime($iso)) : "";
             foreach ($list["rows"] as $r) {
-                $s->row(array($r["ncNo"], $r["title"], $lang["SRC_" . $r["source"]] ?? $r["source"], $lang["SEV_" . $r["severity"]] ?? $r["severity"],
+                $s->row(array($r["ncNo"], $r["title"], $lang["SRC_" . $r["source"]] ?? $r["source"], in_array($r["status"], array("REPORTED", "REJECTED"), true) ? "" : ($lang["SEV_" . $r["severity"]] ?? $r["severity"]),
                               ($lang["ST_" . $r["status"]] ?? $r["status"]) . ($r["overdue"] && in_array($r["status"], array("ANALYSIS", "ACTION"), true) ? " · " . $lang["OVERDUE"] : ""),
                               $r["departmentName"], $r["ownerName"] ?? "", $date($r["detectedDate"]), $date($r["dueDate"]),
                               $r["actions"] ? $r["actionsDone"] . " / " . $r["actions"] : "", $r["round"], $r["stopped"] ? $lang["XL_STOPPED"] : ""),
@@ -273,6 +407,7 @@ function qmsNcAssessment(array $post): array
         "restartAt"       => $post["RESTART_AT"] ?? null,
         "patientInformed" => $post["PATIENT_INFORMED"] ?? null,
         "patientInformer" => $post["PATIENT_INFORMER"] ?? null,
+        "severity"        => $post["SEVERITY"] ?? null,
     );
 }
 
@@ -304,4 +439,23 @@ function qmsNcWrite($db, array $lang, callable $work, string $okMessage): void
         $resCode = 100;//Console Log Error
         $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
     }
+}
+
+/**
+ * Bildirim formunun otomatik alanları: bildirimi yapan kullanıcı (ad, kullanıcı kodu), güncel görev kaydından birim / görev / şube.
+ * Görev kaydı yoksa hasAssignment false döner ve form birim / şube seçimini açar.
+ */
+function qmsNcReporterInfo($db, Nonconformities $nc, array $actor): array
+{
+    $user = $db->find(\QMS\MNG\AppUser::class, $actor["id"]);
+    $a = $nc->assignment($actor["company"], $actor["id"]);
+    return array(
+        "name"          => $user ? $user->getFullName() : "",
+        "code"          => $user ? $user->getUsername() : "",
+        "title"         => $a["positionName"] ?? ($user ? $user->getTitle() : null),
+        "department"    => $a["departmentName"] ?? null,
+        "location"      => $a["locationName"] ?? null,
+        "hasDepartment" => $a !== null,
+        "hasLocation"   => $a !== null && $a["locationId"] !== null,
+    );
 }

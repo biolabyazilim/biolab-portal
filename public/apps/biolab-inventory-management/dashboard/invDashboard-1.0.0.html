@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Özet · Stok Kontrol</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+
+    <style>
+        /* Diğer Stok Kontrol ekranlarıyla aynı dil: mavi vurgu, küçük yazı, saydam kutular */
+        body.db-page {
+            --db-accent: #3178c6; --db-accent-soft: rgba(49, 120, 198, .09); --db-ink: #1b2430; --db-muted: #6b7686;
+            --db-line: #e3e8ef; --db-surface: #fff; --db-bg: #f6f8fb; --db-radius: 8px;
+            --db-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+            --db-ease: cubic-bezier(.2, .7, .2, 1);
+            background: radial-gradient(900px 260px at 8% -60px, rgba(49, 120, 198, .10), transparent 70%),
+                        radial-gradient(700px 240px at 92% -40px, rgba(196, 50, 31, .06), transparent 70%), var(--db-bg);
+            background-attachment: fixed; color: var(--db-ink); font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+            font-size: 12.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+        }
+        .db-wrap { max-width: 100%; padding: 14px 18px 32px; }
+        .db-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+        .db-lead { margin: 0; color: var(--db-muted); font-size: 12px; flex: 1 1 400px; }
+        .db-icon-btn { height: 28px; padding: 0 10px; font-size: 11.5px; color: var(--db-muted); background: var(--db-surface); border: 1px solid var(--db-line);
+                       border-radius: 6px; cursor: pointer; transition: color .15s, border-color .15s; }
+        .db-icon-btn:hover { color: var(--db-accent); border-color: var(--db-accent); }
+        .db-icon-btn.is-busy i { animation: db-spin .8s linear infinite; }
+
+        /* Üst kutular: tıklayınca ilgili bloğa iner */
+        .db-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .db-tile { --tile: var(--db-accent);
+                   position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; text-align: left; cursor: pointer;
+                   color: var(--db-ink); overflow: hidden; isolation: isolate;
+                   background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 7%, rgba(255, 255, 255, .78)), rgba(255, 255, 255, .55));
+                   border: 1px solid color-mix(in srgb, var(--tile) 14%, #e3e8ef); border-radius: 12px;
+                   box-shadow: 0 1px 2px rgba(27, 36, 48, .05), 0 2px 8px -4px rgba(27, 36, 48, .08), inset 0 1px 0 rgba(255, 255, 255, .7);
+                   transition: transform .25s var(--db-ease), box-shadow .25s var(--db-ease), border-color .2s; animation: db-in .35s var(--db-ease) both; }
+        .db-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tile) 32%, transparent);
+                         box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--tile) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .7); }
+        .db-tile-ico { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; color: var(--tile);
+                       background: color-mix(in srgb, var(--tile) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent); }
+        .db-tile-txt { min-width: 0; }
+        .db-tile-label { display: block; font-size: 11px; font-weight: 600; color: var(--db-muted); }
+        .db-tile b { display: block; margin: 1px 0; font-size: 20px; font-weight: 650; font-family: var(--db-mono); line-height: 1.2; letter-spacing: -.02em; }
+        .db-tile.is-hot b { color: var(--tile); }
+        .db-tile small { display: block; font-size: 10.5px; line-height: 1.3; color: var(--db-muted); white-space: normal; }
+        .db-tile[data-go="urgent"] { --tile: #d63a2a; } .db-tile[data-go="late"] { --tile: #b4531a; } .db-tile[data-go="negative"] { --tile: #c4321f; }
+        .db-tile[data-go="dates"] { --tile: #7c5cdb; } .db-tile[data-go="counts"] { --tile: #d98a0b; } .db-tile[data-go="expiry"] { --tile: #0f766e; }
+
+        /* Bloklar */
+        .db-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+        .db-box { background: var(--db-surface); border: 1px solid var(--db-line); border-radius: var(--db-radius); overflow: hidden;
+                  animation: db-in .32s var(--db-ease) .08s both; scroll-margin-top: 12px; }
+        .db-box.is-flash { box-shadow: 0 0 0 3px var(--db-accent-soft); }
+        .db-box-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--db-line); }
+        .db-box-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+        .db-box-head h3 i { margin-right: 5px; color: var(--db-muted); font-size: 11px; }
+        .db-box-head a { margin-left: auto; font-size: 11px; color: var(--db-accent); }
+        .db-why { padding: 6px 12px; font-size: 11px; color: var(--db-muted); background: #fafbfd; border-bottom: 1px solid var(--db-line); }
+        .db-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .db-table th { padding: 5px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--db-muted);
+                       background: #f8fafc; border-bottom: 1px solid var(--db-line); text-align: left; vertical-align: bottom; }
+        .db-table td { padding: 5px 8px; border-bottom: 1px solid #eef1f5; vertical-align: middle; }
+        .db-table tr:last-child td { border-bottom: 0; }
+        .db-table tr:hover td { background: var(--db-accent-soft); }
+        .db-table .r { text-align: right; white-space: nowrap; }
+        .db-body { overflow-x: auto; }
+        .db-name { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .db-name a { color: inherit; } .db-name a:hover { color: var(--db-accent); }
+        .db-msg { padding: 16px 12px; text-align: center; color: var(--db-muted); font-size: 12px; }
+        .db-msg.is-ok { color: #1f8a4c; }
+        .db-mono { font-family: var(--db-mono); font-size: 11.5px; }
+        .db-sub { color: var(--db-muted); font-size: 11px; }
+        .db-neg { color: #c4321f; font-weight: 600; }
+        .db-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; white-space: nowrap; line-height: 1.5; }
+        .db-badge-danger { background: #fde9e6; color: #c4321f; } .db-badge-warn { background: #fff2dc; color: #b26a00; }
+        .db-badge-excess { background: #f1ecfa; color: #6d4bb8; } .db-badge-wait { background: #eef1f5; color: #5d6b7c; }
+        .db-badge-ok { background: #e6f4ec; color: #1f8a4c; }
+        @keyframes db-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes db-spin { to { transform: rotate(360deg); } }
+        @media (max-width: 1200px) { .db-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 900px) { .db-grid { grid-template-columns: 1fr; } .db-wrap { padding: 10px; } }
+        @media (max-width: 560px) { .db-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (prefers-reduced-motion: reduce) { .db-tile, .db-box { animation: none; transition: none; } }
+        [hidden] { display: none !important; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block db-page">
+<div class="autoheight">
+    <div class="container-fluid db-wrap">
+
+        <h1 class="sr-only" data-tr="PAGE_TITLE">Özet</h1>
+        <div class="db-top">
+            <p class="db-lead">Bugün bakılması gerekenler: acil ve gecikmiş siparişler, eksiye düşen stok, tarihi hatalı fişler, son sayımın büyük farkları ve SKT'si yaklaşan lotlar.</p>
+            <span class="db-sub" id="readAt"></span>
+            <button type="button" class="db-icon-btn" id="btnRefresh" title="Yeniden oku"><i class="fas fa-sync-alt"></i></button>
+        </div>
+
+        <!-- Üst kutular: sayılar bloklardan gelir; tıklayınca bloğa iner -->
+        <div class="db-tiles" id="tiles">
+            <button type="button" class="db-tile" data-go="urgent"><span class="db-tile-ico"><i class="fas fa-exclamation-triangle"></i></span><span class="db-tile-txt"><span class="db-tile-label">Acil sipariş</span><b>—</b><small>yeni stok gelmeden bitiyor</small></span></button>
+            <button type="button" class="db-tile" data-go="late"><span class="db-tile-ico"><i class="fas fa-hourglass-half"></i></span><span class="db-tile-txt"><span class="db-tile-label">Gecikmiş sipariş</span><b>—</b><small>yoldaki sipariş gelmedi</small></span></button>
+            <button type="button" class="db-tile" data-go="negative"><span class="db-tile-ico"><i class="fas fa-minus-circle"></i></span><span class="db-tile-txt"><span class="db-tile-label">Eksi bakiye</span><b>—</b><small>Netsis'te stoğu eksi</small></span></button>
+            <button type="button" class="db-tile" data-go="dates"><span class="db-tile-ico"><i class="fas fa-calendar-times"></i></span><span class="db-tile-txt"><span class="db-tile-label">Tarihi hatalı fiş</span><b>—</b><small>raporda stok eksi görünür</small></span></button>
+            <button type="button" class="db-tile" data-go="counts"><span class="db-tile-ico"><i class="fas fa-clipboard-check"></i></span><span class="db-tile-txt"><span class="db-tile-label">Sayımda büyük fark</span><b>—</b><small id="countSub">son sayım</small></span></button>
+            <button type="button" class="db-tile" data-go="expiry"><span class="db-tile-ico"><i class="fas fa-hourglass-end"></i></span><span class="db-tile-txt"><span class="db-tile-label">SKT</span><b>—</b><small>geçmiş / 30 gün içinde (merkez)</small></span></button>
+        </div>
+
+        <div class="db-grid">
+            <section class="db-box" id="box-urgent">
+                <div class="db-box-head"><h3><i class="fas fa-exclamation-triangle"></i>Acil siparişler</h3><a href="../order_check/orderCheck-1.0.0.html" target="_blank" rel="noopener">Sipariş öncesi kontrol <i class="fas fa-external-link-alt"></i></a></div>
+                <div class="db-body"><div class="db-msg">Yükleniyor…</div></div>
+            </section>
+            <section class="db-box" id="box-late">
+                <div class="db-box-head"><h3><i class="fas fa-hourglass-half"></i>Gecikmiş siparişler</h3><a href="../order_review/orderReview-1.0.0.html" target="_blank" rel="noopener">Sipariş sonrası kontrol <i class="fas fa-external-link-alt"></i></a></div>
+                <div class="db-body"><div class="db-msg">Yükleniyor…</div></div>
+            </section>
+            <section class="db-box" id="box-negative">
+                <div class="db-box-head"><h3><i class="fas fa-minus-circle"></i>Eksi bakiye</h3><a href="../netsis_data/netsisData-1.0.0.html" target="_blank" rel="noopener">Netsis verileri <i class="fas fa-external-link-alt"></i></a></div>
+                <div class="db-why">Netsis bakiyesi eksi olan malzemeler. Çoğunlukla giriş fişi kesilmeden çıkış yapılmıştır; giriş girilince düzelir.</div>
+                <div class="db-body"><div class="db-msg">Yükleniyor…</div></div>
+            </section>
+            <section class="db-box" id="box-dates">
+                <div class="db-box-head"><h3><i class="fas fa-calendar-times"></i>Tarihi hatalı fişler</h3><a href="../netsis_data/netsisData-1.0.0.html" target="_blank" rel="noopener">Tarih kontrolü <i class="fas fa-external-link-alt"></i></a></div>
+                <div class="db-why">Bu fişler tarih aralığıyla alınan Netsis raporlarında görünmez; "Raporda" sütunu o raporda görülen bakiyedir. Fiş tarihi Netsis'te düzeltilince kalkar.</div>
+                <div class="db-body"><div class="db-msg">Yükleniyor…</div></div>
+            </section>
+            <section class="db-box" id="box-counts">
+                <div class="db-box-head"><h3><i class="fas fa-clipboard-check"></i>Son sayım</h3><a href="../count_report/countReport-1.0.0.html" target="_blank" rel="noopener">Sayım raporu <i class="fas fa-external-link-alt"></i></a></div>
+                <div class="db-body"><div class="db-msg">Yükleniyor…</div></div>
+            </section>
+            <section class="db-box" id="box-expiry">
+                <div class="db-box-head"><h3><i class="fas fa-hourglass-end"></i>SKT'si geçen / yaklaşan lotlar</h3><a href="../netsis_data/netsisData-1.0.0.html" target="_blank" rel="noopener">Lot / SKT <i class="fas fa-external-link-alt"></i></a></div>
+                <div class="db-why">Depo 1 ve 11'de bakiyesi olan lotlar. SKT'si geçmiş görünen lot bitmiş ama lot çıkışı girilmemiş olabilir.</div>
+                <div class="db-body"><div class="db-msg">Yükleniyor…</div></div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="js/invDashboard-1.0.0.js?v=1.0.1"></script>
+</body>
+</html>
