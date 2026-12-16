@@ -32,6 +32,7 @@
         .nc-chip .n{ opacity: .7; font-weight: 400; margin-left: 4px; }
         .nc-chip.is-bad .n{ color: #f04438; opacity: 1; font-weight: 700; }
         .nc-chip.is-bad.active .n{ color: #fecdca; }
+        .nc-filters{ margin-bottom: 8px; } .nc-filters label{ margin: 4px 0 1px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #667085; }
         /* Liste */
         .nc-list{ max-height: 72vh; overflow: auto; padding-right: 2px; }
         .nc-item{ border: 1px solid #e4e7ec; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; cursor: pointer; transition: all .15s; position: relative; }
@@ -40,9 +41,11 @@
         .nc-item.is-late{ border-left: 3px solid #f04438; }
         .nc-item .no{ font-weight: 700; color: #0f2a43; font-size: 12.5px; }
         .nc-item .ttl{ color: #1f2d3d; font-size: 13px; margin: 2px 0 6px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .nc-item .org{ font-size: 11.5px; color: #475467; margin: -2px 0 4px; }
         .nc-item .meta{ font-size: 11.5px; color: #667085; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
         .nc-badge{ display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
         .st-REPORTED{ background: #e0f2fe; color: #0369a1; } .st-ANALYSIS{ background: #fef3c7; color: #92400e; } .st-ACTION{ background: #ede9fe; color: #5b21b6; }
+        .st-RETURNED{ background: #fef3c7; color: #b45309; }
         .st-VERIFY{ background: #cffafe; color: #0e7490; } .st-CLOSED{ background: #dcfae6; color: #067647; } .st-REJECTED{ background: #f1f5f9; color: #475569; }
         .sev-MINOR{ background: #f1f5f9; color: #475569; } .sev-MAJOR{ background: #ffedd5; color: #9a3412; } .sev-CRITICAL{ background: #fee4e2; color: #b42318; }
         .nc-late{ background: #fee4e2; color: #b42318; }
@@ -162,6 +165,19 @@
                                 <label class="custom-control-label" for="onlyMine" data-tr="ONLY_MINE" style="font-size:12px">Bana ait</label>
                             </div>
                         </div>
+                        <div class="nc-filters" id="ncFilters">
+                            <button type="button" class="btn btn-sm btn-link p-0" id="btnFilters"><i class="fas fa-filter mr-1"></i><span data-tr="FLT_TITLE">Süzgeçler</span> <span class="badge badge-pill badge-primary" id="fltCount" hidden></span></button>
+                            <div id="fltBox" hidden>
+                                <div class="row no-gutters" style="gap:6px 0">
+                                    <div class="col-6 pr-1"><label data-tr="FLT_FROM">Başlangıç tarihi</label><input type="date" id="FLT_FROM" class="form-control form-control-sm"></div>
+                                    <div class="col-6 pl-1"><label data-tr="FLT_TO">Bitiş tarihi</label><input type="date" id="FLT_TO" class="form-control form-control-sm"></div>
+                                    <div class="col-6 pr-1"><label data-tr="FLT_LOCATION">Şube</label><select id="FLT_LOCATION" class="form-control form-control-sm"></select></div>
+                                    <div class="col-6 pl-1"><label data-tr="FLT_DEPARTMENT">Birim</label><select id="FLT_DEPARTMENT" class="form-control form-control-sm"></select></div>
+                                    <div class="col-12"><label data-tr="FLT_ROOT">Ana başlık</label><select id="FLT_ROOT" class="form-control form-control-sm"></select></div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-link px-0" id="btnFltClear"><i class="fas fa-times mr-1"></i><span data-tr="FLT_CLEAR">Süzgeçleri temizle</span></button>
+                            </div>
+                        </div>
                         <div class="nc-list" id="list"></div>
                     </div>
                 </div>
@@ -251,6 +267,16 @@
                     <input type="text" id="NC_AFFECTED" class="form-control form-control-sm" maxlength="500" autocomplete="off"/>
                     <small class="nc-hint" data-tr="F_AFFECTED_HINT"></small>
                 </div>
+
+                <h6 class="nc-sec"><i class="fas fa-link"></i> <span data-tr="SEC_RELATED">İlişkili unsur</span></h6>
+                <div class="nc-hint mb-1" data-tr="RELATED_HINT"></div>
+                <div id="newRelated" class="nc-actions"></div>
+                <div class="form-group mt-2" id="wrapRelatedName" hidden><!--NC_RELATED_NAME-->
+                    <label for="NC_RELATED_NAME" data-tr="REL_NAME" class="col-form-label-sm">§§REL_NAME</label>
+                    <input type="text" id="NC_RELATED_NAME" class="form-control form-control-sm" maxlength="150" autocomplete="off"/>
+                    <small class="nc-hint" data-tr="F_STAFF_HINT"></small>
+                </div>
+                <div id="newRelatedNone" class="nc-actions"></div>
 
                 <h6 class="nc-sec"><i class="fas fa-paperclip"></i> <span data-tr="ATTACH_TITLE">Ek belge / fotoğraf</span></h6>
                 <div class="form-group"><!--NC_FILES-->
@@ -437,6 +463,65 @@
     </div>
 </div>
 
+<!-- Gerekçeli işlem (kalite): bildirene iade / DÖF'süz kapatma -->
+<div class="modal fade" id="modalReason" tabindex="-1" role="dialog" aria-labelledby="modalReasonLabel" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalReasonLabel"></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="nc-text mb-3" id="reasonContext" hidden></div>
+                <div class="form-group mb-0"><!--RS_REASON-->
+                    <label for="RS_REASON" class="col-form-label-sm" id="reasonLabel"></label>
+                    <textarea id="RS_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
+                    <small class="nc-hint" id="reasonHint"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnReasonSave"><i class="fas fa-check"></i> <span id="reasonBtn"></span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- İade edilen bildirimi düzeltip yeniden gönder (bildiren) -->
+<div class="modal fade" id="modalResubmit" tabindex="-1" role="dialog" aria-labelledby="modalResubmitLabel" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalResubmitLabel" data-tr="RESUBMIT_TITLE">Bildirimi düzelt ve yeniden gönder</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="nc-banner"><i class="fas fa-undo-alt mr-1"></i> <b data-tr="F_RETURN_REASON">İade gerekçesi</b>: <span id="rsReturnReason"></span></div>
+                <div class="form-group"><!--RS_DESCRIPTION-->
+                    <label for="RS_DESCRIPTION" class="col-form-label-sm" data-tr="F_DESCRIPTION">Açıklama</label>
+                    <textarea id="RS_DESCRIPTION" class="form-control form-control-sm" rows="5" maxlength="2000"></textarea>
+                </div>
+                <div class="form-group"><!--RS_CORRECTION-->
+                    <label for="RS_CORRECTION" class="col-form-label-sm" data-tr="F_CORRECTION">Düzeltme</label>
+                    <textarea id="RS_CORRECTION" class="form-control form-control-sm" rows="3" maxlength="2000"></textarea>
+                </div>
+                <div class="form-group"><!--RS_NOTE-->
+                    <label for="RS_NOTE" class="col-form-label-sm" data-tr="F_RESUBMIT_NOTE">Yanıtınız (neyi düzelttiniz?)</label>
+                    <textarea id="RS_NOTE" class="form-control form-control-sm" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="RS_FILES" class="col-form-label-sm" data-tr="F_FILES">Belge / fotoğraf</label>
+                    <input type="file" id="RS_FILES" class="form-control-file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnResubmitSave"><i class="fas fa-paper-plane"></i> <span data-tr="BTN_RESUBMIT">Yeniden gönder</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Faaliyet ekle / düzenle -->
 <div class="modal fade" id="modalAction" tabindex="-1" role="dialog" aria-labelledby="modalActionLabel">
     <div class="modal-dialog" role="document">
@@ -610,6 +695,6 @@
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <input type="file" id="ATT_ADD" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
-<script src="js/qmsNc-1.0.0.js?v=20261212a"></script>
+<script src="js/qmsNc-1.0.0.js?v=20261215e"></script>
 </body>
 </html>

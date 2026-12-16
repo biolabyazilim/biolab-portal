@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Biolab QMS'in ilk yönetici kullanıcısını oluşturur (migration şifre içermesin diye ayrı):
  *   php qms-create-admin.php
  * Kullanıcı adı, ad soyad ve şifre sorulur; kullanıcı BIOLAB şirketine bağlanır ve
- * QMS_ADMIN, QMS_QUALITY, QMS_USER rolleri verilir. Diğer kullanıcılar uygulamadan tanımlanır.
+ * QMS_ADMIN, QMS_QUALITY, QMS_USER, QMS_SYSTEM (rol ve yetki yönetimi) rolleri verilir. Diğer kullanıcılar uygulamadan tanımlanır.
  */
 
 use QMS\MNG\AppUser;
@@ -53,7 +53,7 @@ $em->wrapInTransaction(static function () use ($em, $username, $fullName, $passw
     $em->persist($user);
     $em->persist(new UserCompany($user, $company, true));
 
-    foreach (['QMS_ADMIN', 'QMS_QUALITY', 'QMS_USER'] as $code) {
+    foreach (['QMS_ADMIN', 'QMS_QUALITY', 'QMS_USER', 'QMS_SYSTEM'] as $code) {
         $role = $em->getRepository(Role::class)->findOneBy(['roleCode' => $code]);
         if ($role === null) {
             throw new \RuntimeException("Rol bulunamadı: {$code}");
@@ -62,4 +62,4 @@ $em->wrapInTransaction(static function () use ($em, $username, $fullName, $passw
     }
 });
 
-echo "Yönetici oluşturuldu: {$username} (QMS_ADMIN, QMS_QUALITY, QMS_USER)\n";
+echo "Yönetici oluşturuldu: {$username} (QMS_ADMIN, QMS_QUALITY, QMS_USER, QMS_SYSTEM)\n";

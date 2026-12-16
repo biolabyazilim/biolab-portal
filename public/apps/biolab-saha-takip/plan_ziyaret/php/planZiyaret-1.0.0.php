@@ -16,6 +16,9 @@
  * Üretim: core/Sht/PlanBuilder · kayıt: core/Sht/PlanService · docs/planlama.md §3, A5
  */
 
+// Ölümcül PHP hatası boş 500 yerine ekranda hata metni olarak görünsün
+require_once __DIR__ . '/../../common/sht-fatal.php';
+
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi onu görmez
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
@@ -79,7 +82,7 @@ switch ($query) {
             );
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -101,7 +104,7 @@ switch ($query) {
             $resObject = array("planId" => $plan->getPlanId());
             $resCode = 0;
             $resMsg = $lang["INF_GENERATED"] ?? "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -126,7 +129,7 @@ switch ($query) {
             $resObject = array("planId" => $plan->getPlanId());
             $resCode = 0;
             $resMsg = $lang["INF_IMPORTED"] ?? "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -145,7 +148,7 @@ switch ($query) {
             $resObject = array("planId" => $fixed->getPlanId());
             $resCode = 0;
             $resMsg = $lang["INF_FIXED"] ?? "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -166,7 +169,7 @@ switch ($query) {
             $resObject = $res;
             $resCode = 0;
             $resMsg = sprintf($lang["INF_PUBLISHED"] ?? "%s", $res["tasks"], $res["unassigned"]);
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -182,7 +185,7 @@ switch ($query) {
             if ($query === "setApprove") { $svc->approve($plan); } else { $svc->remove($plan); }
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -210,7 +213,7 @@ switch ($query) {
                                "workEnd" => $set["WORK_END"] ?? "18:00", "halfEnd" => $set["HALF_DAY_END"] ?? "13:00");
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }

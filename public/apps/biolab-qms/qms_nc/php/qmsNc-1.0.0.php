@@ -6,7 +6,7 @@
  * kullanıcıyı ve rollerini kurar, yazma işlemlerini transaction içinde çalıştırır ve yanıtı biçimlendirir.
  *
  *   getOptions     → seçiciler: kullanıcılar ve departmanlar
- *   getList        → STATUS (OPEN | OVERDUE | durum kodu | boş), MINE (Y), Q (no / başlık): satırlar + sayaçlar
+ *   getList        → STATUS (OPEN | URGENT | OVERDUE | durum kodu | boş), MINE (Y), Q (no / başlık), DATE_FROM / DATE_TO (Y-m-d), LOCATION_ID, DEPARTMENT_ID, ROOT_ID (ana başlık): satırlar + sayaçlar
  *   getDetail      → NC_ID: kayıt, faaliyetler, zaman çizelgesi, kullanıcının yapabilecekleri (can)
  *   setNc          → yeni bildirim (TITLE, DESCRIPTION, SOURCE, SEVERITY, DEPARTMENT_ID, DETECTED_DATE, CORRECTION + risk ve etki alanları)
  *   setAssessment  → NC_ID + risk ve etki alanları: RISK_HARM, RISK_RECURRENCE, RISK_IMPACT, PROCESSES, MEASURES, STOP_ANALYSIS (Y/N),
@@ -19,6 +19,10 @@
  *   setEvaluate    → NC_ID, ACCEPT (Y/N), SEVERITY (kritiklik A/B/C = MINOR/MAJOR/CRITICAL; kabulde zorunlu), OWNER_ID, DUE_DATE, REASON (kalite)
  *   setOwner       → NC_ID, OWNER_ID, DUE_DATE (isteğe bağlı), REASON (kalite): kaydın sorumlusunu değiştirir
  *   setReopen      → NC_ID, REASON (kalite): geçersiz sayılan bildirimi yeniden değerlendirmeye açar
+ *   getFr20Pdf     → NC_ID: kaydın FR20 formu (PDF, base64)
+ *   setReturn      → NC_ID, REASON (kalite): Bildirildi durumundaki kaydı gerekçeyle bildirene iade eder (durum İade edildi)
+ *   setResubmit    → NC_ID, DESCRIPTION, CORRECTION, NOTE (bildiren): iade edilen kaydı düzeltip yeniden gönderir (durum Bildirildi)
+ *   setCloseNoCapa → NC_ID, NOTE (kalite): kararı "Düzeltme yeterli" olan kaydı DÖF açmadan kapatır
  *   setAnalysis    → NC_ID, ROOT_CAUSE, CORRECTION (kayıt sorumlusu / kalite)
  *   setAction      → NC_ID, ACTION_ID (boşsa yeni), ACTION_TYPE, DESCRIPTION, RESPONSIBLE_ID, DUE_DATE, RESOURCE_NEED
  *   deleteAction   → ACTION_ID
@@ -34,6 +38,7 @@ global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resOb
 use Biolab\Core\Mlyt\XlsxWriter;
 use Biolab\Core\Qms\Auth\QmsFormAccess;
 use Biolab\Core\Qms\Nonconformities;
+use Biolab\Core\Qms\NcForms;
 
 $db = $dbm->getDB();
 $resourceFile = "qms_nc/qmsNc-1.0.0.json";
@@ -113,6 +118,9 @@ switch ($query) {
                 "detectedTime" => $_POST["DETECTED_TIME"] ?? "",
                 "correction"   => $_POST["CORRECTION"] ?? null,
                 "affectedRef"  => $_POST["AFFECTED_REF"] ?? null,
+                "relatedTypes" => $_POST["RELATED_TYPES"] ?? "",
+                "staffMode"    => in_array($_POST["RELATED_NONE"] ?? "", array("UNKNOWN", "NA"), true) ? $_POST["RELATED_NONE"] : (($_POST["RELATED_TYPES"] ?? "") !== "" ? "NAMED" : null),
+                "staffName"    => $_POST["RELATED_NAME"] ?? null,
                 "actions"      => $_POST["ACTIONS"] ?? "",
                 "urgent"       => ($_POST["URGENT"] ?? "N") === "Y" ? "Y" : "N",
             ));
@@ -310,6 +318,36 @@ switch ($query) {
         }, $lang["REOPENED"]);
         break;
 
+    case "setReturn":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->returnToReporter($actor, (int) ($_POST["NC_ID"] ?? 0), (string) ($_POST["REASON"] ?? ""));
+            return null;
+        }, $lang["RETURNED"]);
+        break;
+
+    case "setResubmit":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $ncId = (int) ($_POST["NC_ID"] ?? 0);
+            $nc->resubmit($actor, $ncId, array(
+                "description" => $_POST["DESCRIPTION"] ?? "",
+                "correction"  => $_POST["CORRECTION"] ?? "",
+                "note"        => $_POST["NOTE"] ?? "",
+            ));
+            $nc->addAttachments($actor, $ncId, $_FILES["FILES"] ?? array());   // iadeye yanıt olarak eklenen belge / fotoğraflar
+            return null;
+        }, $lang["RESUBMITTED"]);
+        break;
+
+    case "setCloseNoCapa":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->closeWithoutCapa($actor, (int) ($_POST["NC_ID"] ?? 0), (string) ($_POST["NOTE"] ?? ""));
+            return null;
+        }, $lang["CLOSED_NO_CAPA"]);
+        break;
+
     case "setAnalysis":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
@@ -365,24 +403,68 @@ switch ($query) {
         break;
 
     // Excel: ekrandaki süzgeçle liste (görünürlük kuralı aynı)
+    case "getFr20Pdf":
+        $execType = ET_DEFAULT;
+        try{
+            $d = $nc->get($actor, (int) ($_POST["NC_ID"] ?? 0));
+            if ($d === null) {
+                $resCode = 1;
+                $resMsg = $lang["ERR_NOT_FOUND"];
+            } else {
+                $resObject = array("fileName" => "FR20-" . $d["ncNo"] . ".pdf", "base64" => base64_encode(NcForms::fr20($d)));
+                $resCode = 0;
+                $resMsg = "Ok";
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     case "getExcel":
+        // Süzülmüş liste Excel'i. Üstte kontrollü doküman anteti (FR73 "Olay Bildirim ve İzlem Çizelgesi": logo, başlık, doküman bilgisi kutusu);
+        // sütunlar ve satırlar listeyle aynıdır. Kullanıcı yalnızca görebildiği kayıtları alır.
         $execType = ET_DEFAULT;
         try{
             $list = $nc->list($actor, qmsNcFilter($_POST));
             $w = new XlsxWriter();
-            $s = $w->sheet($lang["XL_SHEET"], array(16, 46, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22));
-            $s->row(array($lang["XL_NO"], $lang["XL_TITLE"], $lang["XL_SOURCE"], $lang["XL_SEVERITY"], $lang["XL_STATUS"], $lang["XL_DEPARTMENT"],
-                          $lang["XL_OWNER"], $lang["XL_DETECTED"], $lang["XL_DUE"], $lang["XL_ACTIONS"], $lang["XL_ROUND"], $lang["XL_SERVICE"]), XlsxWriter::HEADER);
-            $s->freeze(1);
+            $s = $w->sheet($lang["XL_SHEET"], array(16, 14, 40, 26, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22, 34));
+            $B = XlsxWriter::BOX_VALUE; $L = XlsxWriter::BOX_LABEL; $T = XlsxWriter::BOX_TITLE;
+            $cell = fn (?string $v, int $st): array => array("v" => $v, "s" => $st);
+            $box = array(array("DOKÜMAN NO", "FR 73"), array("YAYIN TARİHİ", "01.07.2025"), array("REVİZYON NO", "01"), array("REVİZYON TARİHİ", "09.11.2026"));
+            foreach ($box as $k => $b) {   // 1-4. satır: logo kutusu (A:B), başlık (C:K), doküman bilgisi (etiket L:M, değer N)
+                $row = array($cell(null, $B), $cell(null, $B));
+                for ($c = 3; $c <= 11; $c++) {
+                    $row[] = $cell($k === 0 && $c === 3 ? "Olay Bildirim ve İzlem Çizelgesi" : null, $T);
+                }
+                $row[] = $cell($b[0], $L);
+                $row[] = $cell(null, $L);
+                $row[] = $cell($b[1], $B);
+                $s->row($row, null, 24);
+                $s->merge("L" . ($k + 1) . ":M" . ($k + 1));
+            }
+            $s->merge("A1:B4")->merge("C1:K4");
+            $logo = dirname(__DIR__, 5) . "/public/lib/app/images/brand/biolab-logo.png";
+            if (is_file($logo)) {
+                $s->image((string) file_get_contents($logo), 1, 1, 200, 58, 6, 34);
+            }
+            $s->row(array());
+            $refs = $nc->refSummary(array_map(fn (array $r): int => (int) $r["ncId"], $list["rows"]),
+                array("PENDING" => $lang["REF_PENDING"], "FOLLOWED" => $lang["REF_FOLLOWED"], "NOT_FOLLOWED" => $lang["REF_NOT_FOLLOWED"], "INADEQUATE" => $lang["REF_INADEQUATE"]));
+            $hr = $s->row(array($lang["XL_NO"], $lang["XL_LOCATION"], $lang["XL_TITLE"], $lang["XL_ROOT"], $lang["XL_SOURCE"], $lang["XL_SEVERITY"], $lang["XL_STATUS"], $lang["XL_DEPARTMENT"],
+                          $lang["XL_OWNER"], $lang["XL_DETECTED"], $lang["XL_DUE"], $lang["XL_ACTIONS"], $lang["XL_ROUND"], $lang["XL_SERVICE"], $lang["XL_REFS"]), XlsxWriter::HEADER);
+            $s->freeze($hr);
             $date = fn (?string $iso) => $iso ? date("d.m.Y", strtotime($iso)) : "";
             foreach ($list["rows"] as $r) {
-                $s->row(array($r["ncNo"], $r["title"], $lang["SRC_" . $r["source"]] ?? $r["source"], in_array($r["status"], array("REPORTED", "REJECTED"), true) ? "" : ($lang["SEV_" . $r["severity"]] ?? $r["severity"]),
-                              ($lang["ST_" . $r["status"]] ?? $r["status"]) . ($r["overdue"] && in_array($r["status"], array("ANALYSIS", "ACTION"), true) ? " · " . $lang["OVERDUE"] : ""),
+                $s->row(array($r["ncNo"], $r["locationName"] ?? "", $r["title"], $r["rootName"] ?? "", $lang["SRC_" . $r["source"]] ?? $r["source"], in_array($r["status"], array("REPORTED", "REJECTED"), true) ? "" : ($lang["SEV_" . $r["severity"]] ?? $r["severity"]),
+                              ($lang["ST_" . $r["status"]] ?? $r["status"]) . ($r["urgent"] ? " · " . $lang["URGENT"] : "") . ($r["overdue"] && in_array($r["status"], array("ANALYSIS", "ACTION"), true) ? " · " . $lang["OVERDUE"] : ""),
                               $r["departmentName"], $r["ownerName"] ?? "", $date($r["detectedDate"]), $date($r["dueDate"]),
-                              $r["actions"] ? $r["actionsDone"] . " / " . $r["actions"] : "", $r["round"], $r["stopped"] ? $lang["XL_STOPPED"] : ""),
-                    ($r["overdue"] || $r["stopped"]) ? XlsxWriter::WARN : XlsxWriter::TEXT);
+                              $r["actions"] ? $r["actionsDone"] . " / " . $r["actions"] : "", $r["round"], $r["stopped"] ? $lang["XL_STOPPED"] : "",
+                              implode("\n", $refs[(int) $r["ncId"]] ?? array())),
+                    ($r["overdue"] || $r["stopped"]) ? XlsxWriter::WARN : XlsxWriter::WRAP);
             }
-            $s->autoFilter(1, 12);
+            $s->autoFilter($hr, 15);
+            $s->printSetup(true, $hr);
             $resObject = array("fileName" => "uygunsuzluk-doff-" . date("Y-m-d-His") . ".xlsx", "base64" => base64_encode($w->bytes()), "count" => count($list["rows"]));
             $resCode = 0;
             $resMsg = "Ok";
@@ -418,6 +500,11 @@ function qmsNcFilter(array $post): array
         "status" => $post["STATUS"] ?? null,
         "mine"   => ($post["MINE"] ?? "") === "Y",
         "q"      => $post["Q"] ?? null,
+        "dateFrom"     => $post["DATE_FROM"] ?? null,
+        "dateTo"       => $post["DATE_TO"] ?? null,
+        "locationId"   => (int) ($post["LOCATION_ID"] ?? 0),
+        "departmentId" => (int) ($post["DEPARTMENT_ID"] ?? 0),
+        "rootId"       => (int) ($post["ROOT_ID"] ?? 0),
     );
 }
 

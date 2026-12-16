@@ -12,6 +12,9 @@
  * docs/planlama.md §3 "Özel kurallar"
  */
 
+// Ölümcül PHP hatası boş 500 yerine ekranda hata metni olarak görünsün
+require_once __DIR__ . '/../../common/sht-fatal.php';
+
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi onu görmez
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
@@ -120,7 +123,7 @@ switch ($query) {
             unset($r);
             $resCode = count($dtResponse) > 0 ? 0 : 21;
             $resMsg = $resCode === 0 ? "Ok" : $lang["NO_RECORDS_FOUND"];
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -141,7 +144,7 @@ switch ($query) {
             unset($r);
             $resCode = count($dtResponse) > 0 ? 0 : 21;
             $resMsg = $resCode === 0 ? "Ok" : $lang["NO_RECORDS_FOUND"];
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -219,7 +222,7 @@ switch ($query) {
             }
             $resCode = count($dtResponse) > 0 ? 0 : 21;
             $resMsg = $resCode === 0 ? "Ok" : $lang["NO_RECORDS_FOUND"];
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -250,7 +253,7 @@ switch ($query) {
             $dtResponse = array($r);
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -322,7 +325,7 @@ switch ($query) {
             $db->flush();
             $resObject = array("RULE_ID" => $rule->getRuleId());
             $resCode = 0;
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -341,7 +344,7 @@ switch ($query) {
                 $resCode = 0;
                 $resMsg = $lang["RECORD_IS_DELETED"];
             }
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }

@@ -49,5 +49,6 @@ class Role
     public function getRoleName(): string        { return $this->roleName; }
     public function setRoleName(string $v): self { $this->roleName = $v; return $this; }
     public function getRoleNameEn(): ?string     { return $this->roleNameEn; }
+    public function setRoleNameEn(?string $v): self { $this->roleNameEn = $v; return $this; }
     public function getAppCode(): ?string        { return $this->appCode; }
 }

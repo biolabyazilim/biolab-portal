@@ -34,6 +34,16 @@ final class PushService
     /** @param array{client_email:string, private_key:string, project_id:string, token_uri?:string} $account */
     private function __construct(private EntityManagerInterface $em, private array $account, private string $cacheFile) {}
 
+    /**
+     * Bildirim olaylarını storage/sht-push.log dosyasına yazar. Yazılamazsa sessizce geçer: PHP'nin
+     * error_log'u yazamayınca stderr'e düşmesi IIS'te (FastCGI) isteği boş 500'e çevirir; bildirim sorunu
+     * görev yayınlamayı hiçbir zaman bozmamalı.
+     */
+    private static function note(string $msg): void
+    {
+        @error_log(date('d.m.Y H:i:s') . ' [Saha bildirim] ' . $msg . PHP_EOL, 3, dirname(__DIR__, 2) . '/storage/sht-push.log');
+    }
+
     /** Hizmet hesabı dosyası varsa servis, yoksa null */
     public static function fromConfig(EntityManagerInterface $em): ?self
     {
@@ -46,12 +56,12 @@ final class PushService
             $file = $root . '/storage/secrets/firebase-service-account.json';
         }
         if (!is_file($file)) {
-            error_log('[Saha bildirim] Firebase hizmet hesabı dosyası yok, bildirim gönderilmedi: ' . $file);
+            self::note('Firebase hizmet hesabı dosyası yok, bildirim gönderilmedi: ' . $file);
             return null;
         }
         $account = json_decode((string) file_get_contents($file), true);
         if (!is_array($account) || empty($account['client_email']) || empty($account['private_key']) || empty($account['project_id'])) {
-            error_log('[Saha bildirim] Firebase hizmet hesabı dosyası okunamadı: ' . $file);
+            self::note('Firebase hizmet hesabı dosyası okunamadı: ' . $file);
             return null;
         }
         return new self($em, $account, $root . '/storage/secrets/fcm-access-token.json');
@@ -132,7 +142,7 @@ final class PushService
             }
             return $sent;
         } catch (\Throwable $e) {
-            error_log('[Saha bildirim] ' . $e->getMessage());
+            self::note($e->getMessage());
             return 0;
         }
     }
@@ -146,7 +156,7 @@ final class PushService
         try {
             return $this->send($address, $title, $body, $data, $tag);
         } catch (\Throwable $e) {
-            error_log('[Saha bildirim] ' . $e->getMessage());
+            self::note($e->getMessage());
             return false;
         }
     }
@@ -186,7 +196,7 @@ final class PushService
         if ($status === 401) {
             @unlink($this->cacheFile);   // erişim anahtarı reddedildi: bir dahakine yenisi alınsın
         }
-        error_log('[Saha bildirim] FCM HTTP ' . $status . ' ' . mb_substr((string) $resp, 0, 300));
+        self::note('FCM HTTP ' . $status . ' ' . mb_substr((string) $resp, 0, 300));
         return false;
     }
 

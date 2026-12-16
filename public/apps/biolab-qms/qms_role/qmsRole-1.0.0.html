@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Yetki yönetimi</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <style>
+        .rl-wrap{ padding-bottom: 24px; }
+        .rl-head{ display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .rl-head-icon{ width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+                       background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; font-size: 18px; box-shadow: 0 4px 10px rgba(29,78,216,.3); }
+        .rl-head h1{ margin: 0; font-size: 18px; font-weight: 700; color: #0f2a43; }
+        .rl-head p{ margin: 2px 0 0; font-size: 12.5px; color: #667085; }
+        .rl-head .rl-tools{ margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+        .rl-card.card{ border: 1px solid #e4e7ec; border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.06); overflow: hidden; }
+        .rl-card .card-body{ padding: 14px; }
+        .rl-list{ max-height: 72vh; overflow: auto; padding-right: 2px; }
+        .rl-item{ border: 1px solid #e4e7ec; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; cursor: pointer; transition: all .15s; }
+        .rl-item:hover{ border-color: #bfdbfe; background: #f8fbff; }
+        .rl-item.is-current{ border-color: #93c5fd; background: #eef6ff; box-shadow: inset 3px 0 0 #2e90fa; }
+        .rl-item.is-off{ opacity: .6; }
+        .rl-item .nm{ font-weight: 700; color: #0f2a43; font-size: 13.5px; }
+        .rl-item .cd{ font-size: 11.5px; color: #667085; font-family: Consolas, monospace; }
+        .rl-item .meta{ font-size: 11.5px; color: #667085; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+        .rl-badge{ display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .rl-badge.sys{ background: #ede9fe; color: #5b21b6; } .rl-badge.off{ background: #f1f5f9; color: #475569; }
+        .rl-empty{ text-align: center; color: #667085; padding: 60px 10px; font-size: 13px; }
+        .rl-empty i{ display: block; margin: 0 auto 10px; width: 56px; height: 56px; line-height: 56px; border-radius: 50%; background: #e0ecff; color: #1d4ed8; font-size: 24px; }
+        .rl-sec{ margin-bottom: 18px; }
+        .rl-sec h6{ font-size: 12px; font-weight: 700; color: #344054; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: .3px; }
+        .rl-hint{ font-size: 11.5px; color: #667085; margin-top: 3px; }
+        .rl-grp{ border: 1px solid #eef0f3; border-radius: 10px; margin-bottom: 8px; background: #fbfcfe; }
+        .rl-grp .gh{ display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid #eef0f3; font-size: 12.5px; font-weight: 700; color: #0f2a43; }
+        .rl-grp .gh a{ font-size: 11.5px; font-weight: 400; cursor: pointer; }
+        .rl-grp .gb{ padding: 8px 10px 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 14px; }
+        .rl-grp .gb .cd{ font-size: 10.5px; color: #98a2b3; font-family: Consolas, monospace; margin-left: 4px; }
+        .rl-mem{ display: flex; flex-wrap: wrap; gap: 6px; }
+        .rl-mem .m{ border: 1px solid #e4e7ec; border-radius: 999px; padding: 3px 12px; font-size: 12.5px; background: #fff; color: #1f2d3d; }
+        .rl-mem .m small{ color: #98a2b3; margin-left: 4px; font-family: Consolas, monospace; }
+        .rl-mem .m.off{ opacity: .55; text-decoration: line-through; }
+        .rl-tag{ font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 0 7px; margin-left: 6px; }
+        .rl-tag.role{ background: #e0f2fe; color: #075985; } .rl-tag.add{ background: #dcfce7; color: #166534; } .rl-tag.del{ background: #fee2e2; color: #991b1b; }
+        .rl-item .ov{ color: #b54708; font-weight: 700; }
+        .rl-bar{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .rl-bar .cnt{ font-size: 12px; color: #667085; }
+        .rl-bar .dirty{ font-size: 12px; color: #b54708; font-weight: 700; }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3 rl-wrap">
+
+        <div class="rl-head">
+            <span class="rl-head-icon"><i class="fas fa-user-shield"></i></span>
+            <div>
+                <h1 data-tr="PAGE_TITLE">Yetki yönetimi</h1>
+                <p data-tr="HEAD_LEAD"></p>
+            </div>
+            <div class="rl-tools">
+                <button type="button" class="btn btn-sm btn-primary" id="btnNewRole" hidden><i class="fas fa-plus"></i> <span data-tr="BTN_NEW_ROLE">Yeni rol</span></button>
+                <button type="button" class="btn btn-sm btn-default" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH">Yenile</span></button>
+            </div>
+        </div>
+
+        <ul class="nav nav-tabs mb-3" id="rlTabs">
+            <li class="nav-item"><a class="nav-link active" href="#" data-pane="User"><i class="fas fa-user-lock"></i> <span data-tr="TAB_USER">Kullanıcıya göre</span></a></li>
+            <li class="nav-item"><a class="nav-link" href="#" data-pane="Role"><i class="fas fa-user-shield"></i> <span data-tr="TAB_ROLE">Role göre</span></a></li>
+        </ul>
+
+        <!-- Kullanıcıya göre -->
+        <div class="row" id="paneUser">
+            <div class="col-lg-4 mb-3">
+                <div class="card rl-card">
+                    <div class="card-body">
+                        <input type="text" id="U_SEARCH" class="form-control form-control-sm mb-2" autocomplete="off" data-trph="SEARCH_USER" placeholder="Kullanıcı ara"/>
+                        <div class="rl-list" id="userList"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8" id="userCol">
+                <div class="card rl-card">
+                    <div class="card-body">
+                        <div class="rl-empty" id="uEmpty"><i class="fas fa-user-lock"></i><div data-tr="USER_EMPTY"></div></div>
+                        <div id="uDetail" hidden>
+                            <div class="rl-sec">
+                                <h6><i class="fas fa-id-badge"></i> <span id="uTitle"></span></h6>
+                                <div id="uRoles" class="rl-mem"></div>
+                                <div class="rl-hint mt-1" data-tr="USER_ROLES_HINT"></div>
+                            </div>
+                            <div class="rl-sec">
+                                <h6><i class="fas fa-th-list"></i> <span data-tr="SEC_USER_FORMS">Göreceği ekranlar</span></h6>
+                                <div class="rl-hint mb-2" data-tr="USER_FORMS_HINT"></div>
+                                <div id="uforms"></div>
+                                <div class="rl-bar mt-2">
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnSaveUser"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_FORMS">Yetkileri kaydet</span></button>
+                                    <button type="button" class="btn btn-sm btn-default" id="btnResetUser"><i class="fas fa-undo"></i> <span data-tr="BTN_RESET">Rolün verdiğine dön</span></button>
+                                    <span class="cnt" id="uCount"></span>
+                                    <span class="dirty" id="uDirty" hidden data-tr="FORMS_DIRTY"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" id="paneRole" hidden>
+            <!-- Sol: roller -->
+            <div class="col-lg-4 mb-3">
+                <div class="card rl-card">
+                    <div class="card-body">
+                        <div class="rl-list" id="roleList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ: seçili rol -->
+            <div class="col-lg-8" id="detailCol">
+                <div class="card rl-card">
+                    <div class="card-body">
+                        <div class="rl-empty" id="detailEmpty"><i class="fas fa-user-shield"></i><div data-tr="DETAIL_EMPTY"></div></div>
+                        <div id="detail" hidden>
+                            <div class="rl-sec">
+                                <h6><i class="fas fa-id-badge"></i> <span data-tr="SEC_ROLE">Rol bilgisi</span></h6>
+                                <div class="row">
+                                    <div class="col-md-6 form-group"><!--R_NAME-->
+                                        <label for="R_NAME" class="col-form-label-sm" data-tr="F_NAME">Ad</label>
+                                        <input type="text" id="R_NAME" class="form-control form-control-sm" maxlength="150" autocomplete="off"/>
+                                    </div>
+                                    <div class="col-md-6 form-group"><!--R_NAME_EN-->
+                                        <label for="R_NAME_EN" class="col-form-label-sm" data-tr="F_NAME_EN">Ad (İngilizce)</label>
+                                        <input type="text" id="R_NAME_EN" class="form-control form-control-sm" maxlength="150" autocomplete="off"/>
+                                    </div>
+                                    <div class="col-md-6 form-group">
+                                        <label class="col-form-label-sm" data-tr="F_CODE">Kod</label>
+                                        <input type="text" id="R_CODE" class="form-control form-control-sm" readonly/>
+                                        <div class="rl-hint" data-tr="F_CODE_HINT"></div>
+                                    </div>
+                                    <div class="col-md-6 form-group d-flex align-items-end">
+                                        <div class="custom-control custom-checkbox mb-2">
+                                            <input type="checkbox" class="custom-control-input" id="R_ACTIVE">
+                                            <label class="custom-control-label" for="R_ACTIVE" data-tr="F_ACTIVE">Etkin</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="rl-bar">
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnSaveRole"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_ROLE">Rol bilgisini kaydet</span></button>
+                                    <span class="rl-hint" id="roleHint"></span>
+                                </div>
+                            </div>
+
+                            <div class="rl-sec">
+                                <h6><i class="fas fa-users"></i> <span data-tr="SEC_MEMBERS">Bu role sahip kullanıcılar</span></h6>
+                                <div id="members"></div>
+                                <div class="rl-hint mt-1" data-tr="MEMBERS_HINT"></div>
+                            </div>
+
+                            <div class="rl-sec">
+                                <h6><i class="fas fa-th-list"></i> <span data-tr="SEC_FORMS">Görebildiği ekranlar</span></h6>
+                                <div class="rl-hint mb-2" data-tr="FORMS_HINT"></div>
+                                <div id="forms"></div>
+                                <div class="rl-bar mt-2">
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnSaveForms"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_FORMS">Yetkileri kaydet</span></button>
+                                    <span class="cnt" id="formCount"></span>
+                                    <span class="dirty" id="formDirty" hidden data-tr="FORMS_DIRTY"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Yeni rol -->
+<div class="modal fade" id="modalNewRole" tabindex="-1" role="dialog" aria-labelledby="modalNewRoleLabel" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalNewRoleLabel" data-tr="NEW_TITLE">Yeni rol</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><!--N_CODE-->
+                    <label for="N_CODE" class="col-form-label-sm" data-tr="F_CODE">Kod</label>
+                    <input type="text" id="N_CODE" class="form-control form-control-sm" maxlength="45" autocomplete="off" placeholder="QMS_"/>
+                    <div class="rl-hint" data-tr="NEW_CODE_HINT"></div>
+                </div>
+                <div class="form-group"><!--N_NAME-->
+                    <label for="N_NAME" class="col-form-label-sm" data-tr="F_NAME">Ad</label>
+                    <input type="text" id="N_NAME" class="form-control form-control-sm" maxlength="150" autocomplete="off"/>
+                </div>
+                <div class="form-group"><!--N_NAME_EN-->
+                    <label for="N_NAME_EN" class="col-form-label-sm" data-tr="F_NAME_EN">Ad (İngilizce)</label>
+                    <input type="text" id="N_NAME_EN" class="form-control form-control-sm" maxlength="150" autocomplete="off"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnNewSave"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="js/qmsRole-1.0.0.js?v=20261215d"></script>
+</body>
+</html>

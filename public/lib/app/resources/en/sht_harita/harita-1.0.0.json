@@ -121,6 +121,8 @@
     "VIEW_TODAY_TIP":"Bugünün ve gecikmiş görevleri olan firmalar + personelin şu an bulunduğu firmalar",
     "VIEW_OPEN_TIP":"Tarihi ne olursa olsun bitmemiş görevi olan firmalar",
     "VIEW_ALL_TIP":"Bütün firmalar; yakın olanlar sayılı yuvarlakta toplanır, tıklayınca açılır",
+    "ACC_ONLY":"Staff with accounts",
+    "ACC_ONLY_TIP":"When on, only firms with tasks of staff who have an app account are shown (unassigned tasks of staff without accounts are hidden). Click a person to see only their firms.",
     "PH_FIRM_SEARCH":"Firma ara (ad, semt, SGK no)",
     "FIRM_SEARCH_EMPTY":"Firma bulunamadı.",
     "FIRM_SEARCH_NO_LOC":"konumu yok",
