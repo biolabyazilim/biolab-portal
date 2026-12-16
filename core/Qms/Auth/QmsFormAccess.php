@@ -74,22 +74,12 @@ final class QmsFormAccess
 
     public function canAccess(int $userId, int $companyId, string $formPath): bool
     {
-        $count = $this->em->createQuery("
-            SELECT COUNT(rf.roleFormId)
-              FROM QMS\MNG\RoleForm rf
-              JOIN rf.form f
-              JOIN rf.role r, QMS\MNG\UserRole ur
-             WHERE ur.role = r
-               AND IDENTITY(ur.user) = :USER_ID AND IDENTITY(ur.company) = :COMPANY_ID
-               AND f.formPath = :FORM_PATH
-               AND ur.activeFl = 'Y' AND ur.recordFl > 0
-               AND rf.activeFl = 'Y' AND rf.recordFl > 0
-               AND r.activeFl = 'Y'  AND r.recordFl > 0
-               AND f.activeFl = 'Y'  AND f.recordFl > 0
-        ")->setParameters(['USER_ID' => $userId, 'COMPANY_ID' => $companyId, 'FORM_PATH' => $formPath])
-          ->getSingleScalarResult();
+        $formId = $this->em->createQuery("
+            SELECT f.formId FROM QMS\MNG\Form f
+             WHERE f.formPath = :FORM_PATH AND f.activeFl = 'Y' AND f.recordFl > 0
+        ")->setParameter('FORM_PATH', $formPath)->getOneOrNullResult();
 
-        return (int) $count > 0;
+        return $formId !== null && in_array((int) $formId['formId'], $this->allowedFormIds($userId, $companyId), true);
     }
 
     /** Kullanıcının bu şirketteki rol kodları (ör. ['MLYT_EXPERT']) */
@@ -163,8 +153,12 @@ final class QmsFormAccess
         return $build($root);
     }
 
-    /** @return list<int> */
-    private function allowedFormIds(int $userId, int $companyId): array
+    /**
+     * Kullanıcının rollerinin verdiği ekranlar (kullanıcıya özel ek / çıkarım hariç).
+     *
+     * @return list<int>
+     */
+    public function roleFormIds(int $userId, int $companyId): array
     {
         return array_map('intval', $this->em->createQuery("
             SELECT DISTINCT IDENTITY(rf.form)
@@ -177,5 +171,36 @@ final class QmsFormAccess
                AND r.activeFl = 'Y'  AND r.recordFl > 0
         ")->setParameters(['USER_ID' => $userId, 'COMPANY_ID' => $companyId])
           ->getSingleColumnResult());
+    }
+
+    /**
+     * Kullanıcıya özel ekran farkları: ['grant' => ekler, 'deny' => rolden çıkarılanlar] (ekran kimlikleri).
+     *
+     * @return array{grant: list<int>, deny: list<int>}
+     */
+    public function userFormOverrides(int $userId, int $companyId): array
+    {
+        $out = ['grant' => [], 'deny' => []];
+        foreach ($this->em->createQuery("
+            SELECT IDENTITY(uf.form) formId, uf.allowedFl allowed
+              FROM QMS\MNG\UserForm uf
+             WHERE IDENTITY(uf.user) = :USER_ID AND IDENTITY(uf.company) = :COMPANY_ID
+               AND uf.activeFl = 'Y' AND uf.recordFl > 0
+        ")->setParameters(['USER_ID' => $userId, 'COMPANY_ID' => $companyId])->getArrayResult() as $r) {
+            $out[$r['allowed'] === 'Y' ? 'grant' : 'deny'][] = (int) $r['formId'];
+        }
+        return $out;
+    }
+
+    /**
+     * Etkin ekranlar = rollerin ekranları + kullanıcıya özel ekler − kullanıcıya özel çıkarımlar.
+     *
+     * @return list<int>
+     */
+    public function allowedFormIds(int $userId, int $companyId): array
+    {
+        $o = $this->userFormOverrides($userId, $companyId);
+        $ids = array_merge($this->roleFormIds($userId, $companyId), $o['grant']);
+        return array_values(array_diff(array_unique($ids), $o['deny']));
     }
 }

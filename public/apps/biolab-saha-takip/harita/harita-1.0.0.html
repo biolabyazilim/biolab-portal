@@ -250,6 +250,11 @@
         .tb-toggle { height: 34px; padding: 0 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
         .mp-firms-toggle { border: 1px solid #ddd6fe !important; color: #6d28d9 !important; background: #faf5ff !important; }
         .mp-firms-toggle[aria-pressed="true"] { background: #7c3aed !important; border-color: #7c3aed !important; color: #fff !important; }
+        /* Hesabı açık personel: kapalıyken açık yeşil çerçeve, açıkken dolu yeşil + onay işareti */
+        #btnAccOnly { border: 1px solid #a7f3d0; color: #047857; background: #ecfdf5; }
+        #btnAccOnly[aria-pressed="true"] { background: #059669; border-color: #059669; color: #fff; }
+        #btnAccOnly[aria-pressed="true"] i::before { content: "\f058"; }
+        #btnAccOnly:hover { filter: brightness(.95); }
         .fm-search input { height: 34px !important; border-radius: 9px !important; width: 230px; }
         .tb-route { display: inline-flex; align-items: center; gap: 6px; }
         .tb-route[hidden] { display: none; }
@@ -523,6 +528,9 @@
                     <button type="button" class="btn" data-view="open" data-trti="VIEW_OPEN_TIP"><span data-tr="VIEW_OPEN">Açık görevler</span></button>
                     <button type="button" class="btn" data-view="all" data-trti="VIEW_ALL_TIP"><span data-tr="VIEW_ALL">Tümü</span></button>
                 </span>
+                <button type="button" class="tb-toggle" id="btnAccOnly" aria-pressed="true" data-trti="ACC_ONLY_TIP">
+                    <i class="fas fa-user-check"></i> <span data-tr="ACC_ONLY">Hesabı açık personel</span>
+                </button>
                 <span class="fm-search">
                     <i class="fas fa-search"></i>
                     <input type="search" id="firmSearch" class="form-control form-control-sm" autocomplete="off" data-trph="PH_FIRM_SEARCH">
@@ -643,6 +651,6 @@
 <!-- Rota çizgisindeki yön okları -->
 <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
 <script src="../common/sht-colors.js?v=1.1.0"></script>
-<script src="js/harita-1.0.0.js?v=1.23.1"></script>
+<script src="js/harita-1.0.0.js?v=1.24.1"></script>
 </body>
 </html>

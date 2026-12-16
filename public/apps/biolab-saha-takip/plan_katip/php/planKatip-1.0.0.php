@@ -27,6 +27,9 @@
  * Okuma / karşılaştırma / uygulama: core/Sht/KatipImport · docs/planlama.md §2, A2
  */
 
+// Ölümcül PHP hatası boş 500 yerine ekranda hata metni olarak görünsün
+require_once __DIR__ . '/../../common/sht-fatal.php';
+
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi onu görmez
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
@@ -137,7 +140,7 @@ switch ($query) {
             );
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -190,7 +193,7 @@ switch ($query) {
             $resObject = array("file" => shtKatipFileInfo($file), "report" => shtKatipView($report));
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -205,7 +208,7 @@ switch ($query) {
             $resObject = array("file" => shtKatipFileInfo($file), "report" => shtKatipView($report));
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -233,7 +236,7 @@ switch ($query) {
             $resObject = $s;
             $resCode = 0;
             $resMsg = sprintf($lang["INF_SUGGESTED"], $s["counts"]["PLAN"], $s["counts"]["FULL_TIME"], $s["counts"]["OUT"]);
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -263,7 +266,7 @@ switch ($query) {
             $resCode = 0;
             $set = array_sum($res["locations"]["set"]);
             $resMsg = $apply ? sprintf($lang["INF_PLAN_EXCEL"], $set, count($res["rules"]["added"])) : "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -293,7 +296,7 @@ switch ($query) {
             $resObject = array("file" => shtKatipFileInfo($file), "report" => shtKatipView($report));
             $resCode = 0;
             $resMsg = sprintf($lang["INF_APPLIED"], $file->getFileDate()->format("d.m.Y"), $c["added"], $c["removed"], $c["renewed"], $c["minutes"]);
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -309,7 +312,7 @@ switch ($query) {
             }
             $resCode = 0;
             $resMsg = $lang["INF_CANCELLED"];
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -323,7 +326,7 @@ switch ($query) {
             $resObject = array("file" => shtKatipFileInfo($file), "report" => shtKatipView($file->getSummary()));
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -357,7 +360,7 @@ switch ($query) {
             $resObject = array("staff" => $rows);
             $resCode = 0;
             $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -389,7 +392,7 @@ switch ($query) {
             $resObject = array("accounts" => $out);
             $resCode = 0;
             $resMsg = sprintf($lang["INF_ACCOUNTS"], count($out));
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -410,7 +413,7 @@ switch ($query) {
             $resObject = array("accounts" => array($acc));
             $resCode = 0;
             $resMsg = $lang["INF_PW_RESET"];
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -429,7 +432,7 @@ switch ($query) {
             $db->flush();
             $resCode = 0;
             $resMsg = sprintf($lang["INF_STATUS"], $s->getFullName(), $lang["ST_" . $status]);
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -442,7 +445,7 @@ switch ($query) {
             $tr = new Transfer($db, $companyId);
             $resObject = array("staff" => $tr->staffList(), "history" => $tr->history(200));
             $resCode = 0; $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -453,7 +456,7 @@ switch ($query) {
         try{
             $resObject = array("firms" => (new Transfer($db, $companyId))->firms((int) ($_POST["STAFF_ID"] ?? 0)));
             $resCode = 0; $resMsg = "Ok";
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -478,7 +481,7 @@ switch ($query) {
                 $resCode = 20; $resMsg = $e->getMessage(); break;
             }
             $resCode = 0;
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -494,7 +497,7 @@ switch ($query) {
                 $resCode = 20; $resMsg = $e->getMessage(); break;
             }
             $resCode = 0; $resMsg = $lang["INF_TRANSFER_PREV"];
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
@@ -509,7 +512,7 @@ switch ($query) {
                 $resCode = 20; $resMsg = $e->getMessage(); break;
             }
             $resCode = 0; $resMsg = sprintf($lang["INF_TRANSFER_CANCEL"], $r["tasks"]);
-        }catch(Exception $exMain){
+        }catch(\Throwable $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }

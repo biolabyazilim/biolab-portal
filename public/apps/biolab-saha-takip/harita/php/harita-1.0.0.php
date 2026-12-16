@@ -226,7 +226,7 @@ switch ($query) {
 
             $tasks = array();
             foreach ($db->createQuery("
-                SELECT IDENTITY(t.customer) customerId, t.taskId, t.title, t.status, t.plannedAt, t.plannedEndAt, t.arrivedAt,
+                SELECT IDENTITY(t.customer) customerId, IDENTITY(t.personel) personelId, t.taskId, t.title, t.status, t.plannedAt, t.plannedEndAt, t.arrivedAt,
                        p.personelCode, u.fullName
                   FROM BIO\SHT\Task t LEFT JOIN t.personel p LEFT JOIN p.user u
                  WHERE IDENTITY(t.company) = :COMPANY_ID AND t.recordFl > 0
@@ -235,6 +235,7 @@ switch ($query) {
             ")->setParameter("COMPANY_ID", $companyId)->getArrayResult() as $t) {
                 $tasks[(int) $t["customerId"]][] = array(
                     "taskId"    => $t["taskId"],
+                    "personelId" => $t["personelId"] !== null ? (int) $t["personelId"] : null,   // atanmamışsa null
                     "title"     => $t["title"],
                     "status"    => $t["status"],
                     "plannedAt" => $t["plannedAt"]?->format("Y-m-d H:i"),

@@ -38,8 +38,9 @@ class Nonconformity
     public const ST_VERIFY   = 'VERIFY';
     public const ST_CLOSED   = 'CLOSED';
     public const ST_REJECTED = 'REJECTED';
-    public const STATUSES    = [self::ST_REPORTED, self::ST_ANALYSIS, self::ST_ACTION, self::ST_VERIFY, self::ST_CLOSED, self::ST_REJECTED];
-    public const OPEN_STATUSES = [self::ST_REPORTED, self::ST_ANALYSIS, self::ST_ACTION, self::ST_VERIFY];
+    public const ST_RETURNED = 'RETURNED';   // kalite eksik / hatalı bilgi nedeniyle bildirene iade etti (gerekçe REJECT_REASON'da)
+    public const STATUSES    = [self::ST_REPORTED, self::ST_ANALYSIS, self::ST_ACTION, self::ST_VERIFY, self::ST_CLOSED, self::ST_REJECTED, self::ST_RETURNED];
+    public const OPEN_STATUSES = [self::ST_REPORTED, self::ST_ANALYSIS, self::ST_ACTION, self::ST_VERIFY, self::ST_RETURNED];
 
     // Kaynak: uygunsuzluk nereden çıktı
     // Kaynak = FR20 "Tespit süreci"
@@ -51,6 +52,7 @@ class Nonconformity
     public const CATEGORY_CODES = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'];
     // FR20 ilişkili personel: NAMED (ad yazılır), UNKNOWN (belirlenemedi), NA (uygulanamaz)
     public const STAFF_MODES    = ['NAMED', 'UNKNOWN', 'NA'];
+    public const RELATED_TYPES  = ['STAFF', 'DEVICE', 'REAGENT', 'SYSTEM', 'OTHER'];   // ilişkili unsur türleri: personel, cihaz/ekipman, reaktif/sarf, bilgi sistemi, diğer
     // FR73 anlık aksiyonlar (AA01-AA09)
     public const ACTION_CODES   = ['AA01', 'AA02', 'AA03', 'AA04', 'AA05', 'AA06', 'AA07', 'AA08', 'AA09'];
     public const SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL'];
@@ -153,6 +155,9 @@ class Nonconformity
 
     #[ORM\Column(length: 7, nullable: true)]
     private ?string $staffMode = null;             // STAFF_MODE (NAMED / UNKNOWN / NA)
+
+    #[ORM\Column(length: 60, nullable: true)]
+    private ?string $relatedTypes = null;          // RELATED_TYPES (virgüllü: STAFF,DEVICE,REAGENT,SYSTEM,OTHER; STAFF_MODE=NAMED iken)
 
     #[ORM\Column(length: 150, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $staffName = null;             // STAFF_NAME (ilişkili personel; kusur kanıtı değildir)
@@ -348,7 +353,7 @@ class Nonconformity
      * Bildirimi yapanın doldurduğu FR20 / FR73 alanları: şube, süreç, kategori, ilişkili personel, etkilenen kayıt, fark edilme saati,
      * FR73 no, anlık önlem kodları ve acil işareti. Risk ve etki bu alanlara dahil değildir (kalite değerlendirir).
      *
-     * @param array<string,mixed> $d locationId (Location|null), processCode, categoryCode, staffMode, staffName, affectedRef, detectedTime (HH:MM), fr73Ref, actions (virgüllü AA kodları), urgent (Y/N)
+     * @param array<string,mixed> $d locationId (Location|null), processCode, categoryCode, staffMode, staffName, relatedTypes, affectedRef, detectedTime (HH:MM), fr73Ref, actions (virgüllü AA kodları), urgent (Y/N)
      */
     public function setReport(array $d, ?Location $location): self
     {
@@ -360,8 +365,16 @@ class Nonconformity
         if ($mode === 'NAMED' && $name === null) {
             throw new \InvalidArgumentException('STAFF_REQUIRED');
         }
+        $types = array_values(array_filter(array_map('trim', explode(',', (string) ($d['relatedTypes'] ?? '')))));
+        if (array_diff($types, self::RELATED_TYPES)) {
+            throw new \InvalidArgumentException('RELATED_TYPES');
+        }
+        if ($mode === 'NAMED' && !$types) {
+            $types = ['STAFF'];   // eski kayıtlar: yalnızca personel
+        }
         $this->staffMode = $mode;
         $this->staffName = $mode === 'NAMED' ? $name : null;
+        $this->relatedTypes = $mode === 'NAMED' ? implode(',', array_unique($types)) : null;
         $this->eventPlace  = self::optional($d['eventPlace'] ?? null, 200, 'EVENT_PLACE');
         $this->affectedRef = self::optional($d['affectedRef'] ?? null, 500, 'AFFECTED_REF');
         $this->fr73Ref     = self::optional($d['fr73Ref'] ?? null, 60, 'FR73_REF');
@@ -425,6 +438,7 @@ class Nonconformity
     public function getCategoryCode(): ?string      { return $this->categoryCode; }
     public function getStaffMode(): ?string         { return $this->staffMode; }
     public function getStaffName(): ?string         { return $this->staffName; }
+    public function getRelatedTypes(): ?string      { return $this->relatedTypes; }
     public function getAffectedRef(): ?string       { return $this->affectedRef; }
     public function getDetectedTime(): ?\DateTimeImmutable { return $this->detectedTime; }
     public function getFr73Ref(): ?string           { return $this->fr73Ref; }

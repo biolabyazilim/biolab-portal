@@ -121,6 +121,8 @@
     "VIEW_TODAY_TIP":"Bugünün ve gecikmiş görevleri olan firmalar + personelin şu an bulunduğu firmalar",
     "VIEW_OPEN_TIP":"Tarihi ne olursa olsun bitmemiş görevi olan firmalar",
     "VIEW_ALL_TIP":"Bütün firmalar; yakın olanlar sayılı yuvarlakta toplanır, tıklayınca açılır",
+    "ACC_ONLY":"Hesabı açık personel",
+    "ACC_ONLY_TIP":"Açıkken yalnız uygulama hesabı olan personelin görevli firmaları görünür (hesabı olmayanların atanmamış görevleri gizlenir). Bir personele tıklarsanız yalnız onun firmaları kalır.",
     "PH_FIRM_SEARCH":"Firma ara (ad, semt, SGK no)",
     "FIRM_SEARCH_EMPTY":"Firma bulunamadı.",
     "FIRM_SEARCH_NO_LOC":"konumu yok",

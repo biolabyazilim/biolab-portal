@@ -27,6 +27,7 @@ const ARROW_COLOR = '#ea7a0c';         // "Yolda" rengi (görev listesindeki "Yo
 // Kişi renkleri: common/sht-colors.js (ShtColors) — iğne, rota, varış çipi, liste ve Bugün ekranı aynı rengi kullanır
 const NAME_ZOOM = 12;                   // bu zumdan uzakta iğnenin altındaki ad gizli (seçili kişi hariç): kalabalıkta okunur kalsın
 const OFFROUTE_M = 300;                // rotaya bundan uzaksa "rotadan çıktı" (sunucu da bu sınırda yeniden hesaplar)
+const ACC_ONLY_KEY = 'sht.harita.accOnly';   // "Hesabı açık personel" süzgeci (test sürecinde varsayılan açık)
 const FIRM_VIEW_KEY = 'sht.harita.firmView';   // firma görünümü (bugün / açık / tümü); tarayıcıda hatırlanır
 const CLUSTER_OFF_ZOOM = 17;           // Tümü: bu zumdan itibaren gruplama kalkar, firmalar tek tek görünür
 const LABEL_ZOOM = 16;                 // bundan uzak zumda görevsiz firmaların adı gizli
@@ -58,6 +59,7 @@ $.DLNFrame = {
         customers:[],       // Firmalar: getCustomers kayıtları
         firmMarkers:{},     // customerId → firma işareti
         firmView:'today',   // 'today' | 'open' | 'all'
+        accOnly:true,       // yalnız uygulama hesabı olan (atanmış) personelin görevleri; tarayıcıda hatırlanır
         firmLayer:null,     // gruplanmayan firmalar (görevli / seçili; Bugün ve Açık görevlerde hepsi)
         firmCluster:null,   // Tümü'nde görevsiz firmalar (sayılı gruplar)
         selectedFirmId:null,
@@ -80,6 +82,7 @@ $.DLNFrame = {
         $('#routeDate').val(moment().format('YYYY-MM-DD')).attr('max', moment().format('YYYY-MM-DD'));
 
         try { $t.data.firmsOn = localStorage.getItem(FIRMS_KEY) !== '0'; } catch (e) { /* gizli pencere: varsayılan açık */ }
+        try { $t.data.accOnly = localStorage.getItem(ACC_ONLY_KEY) !== '0'; } catch (e) { /* varsayılan açık */ }
         try { const v = localStorage.getItem(FIRM_VIEW_KEY); if (['today', 'open', 'all'].indexOf(v) >= 0) { $t.data.firmView = v; } } catch (e) { /* yoksay */ }
 
         $('body').off('langLoaded.lang').on('langLoaded.lang', function () {
@@ -108,6 +111,7 @@ $.DLNFrame = {
         $('#btnModeLive').click(function () { $t.setLive(); });
         $('#btnModeRoute').click(function () { $t.setRouteMode(); });
         $('#btnFirms').click(function () { $t.setFirms(!$t.data.firmsOn); });
+        $('#btnAccOnly').attr('aria-pressed', $t.data.accOnly ? 'true' : 'false').click(function () { $t.setAccOnly(!$t.data.accOnly); });
         $('#btnClosePanel').click(function () { $t.selectFirm(null); });
         $('#btnAssign').click(function () { $t.assign(); });
         $('#asTitle').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $t.assign(); } });
@@ -447,16 +451,44 @@ $.DLNFrame = {
     firmPlace: function (c) {
         const $d = $.DLNFrame.data;
         if (c.customerId === $d.selectedFirmId) { return 'layer'; }
-        const tasks = c.tasks || [];
-        if ($d.firmView === 'all') { return tasks.length ? 'layer' : 'cluster'; }
+        const tasks = $.DLNFrame.visTasks(c);
+        const scoped = $.DLNFrame.isScoped();   // kişi seçili ya da "hesabı açık personel" açık: görevsiz firma gösterilmez
+        if ($d.firmView === 'all') { return tasks.length ? 'layer' : (scoped ? null : 'cluster'); }
         if ($d.firmView === 'open') { return tasks.length ? 'layer' : null; }
-        return c.state === 'ON_SITE' || $.DLNFrame.dueTasks(c).length ? 'layer' : null;
+        return (c.state === 'ON_SITE' && (!scoped || tasks.length)) || $.DLNFrame.dueTasks(c).length ? 'layer' : null;
+    },
+
+    /** Firma görünümü süzgeci var mı: haritada kişi seçili (yalnız onun firmaları) ya da hesabı açık personel anahtarı açık */
+    isScoped: function () {
+        const $d = $.DLNFrame.data;
+        return ($d.mode === 'live' && $d.selectedId != null) || $d.accOnly;
+    },
+
+    /**
+     * Süzgece giren görevler: kişi seçiliyse yalnız onun görevleri; değilse anahtar açıkken yalnız atanmış
+     * (uygulama hesabı olan personelin) görevler. Atanmamış görev = hesabı olmayan personel (telefonu yok).
+     */
+    visTasks: function (c) {
+        const $d = $.DLNFrame.data;
+        const all = c.tasks || [];
+        if ($d.mode === 'live' && $d.selectedId != null) { return all.filter(function (k) { return k.personelId === $d.selectedId; }); }
+        return $d.accOnly ? all.filter(function (k) { return k.personelId != null; }) : all;
+    },
+
+    /** "Hesabı açık personel" anahtarı */
+    setAccOnly: function (on) {
+        const $t = $.DLNFrame;
+        $t.data.accOnly = on;
+        try { localStorage.setItem(ACC_ONLY_KEY, on ? '1' : '0'); } catch (e) { /* yoksay */ }
+        $('#btnAccOnly').attr('aria-pressed', on ? 'true' : 'false');
+        $t.renderFirms();
+        $t.planSummary();
     },
 
     /** Bugünün işi: yürütülen (Yolda / Firmada), bugünkü, gecikmiş ya da günü olmayan açık görevler */
     dueTasks: function (c) {
         const today = moment().format('YYYY-MM-DD');
-        return (c.tasks || []).filter(function (k) {
+        return $.DLNFrame.visTasks(c).filter(function (k) {
             return k.status === 'ON_THE_WAY' || k.status === 'ON_SITE' || !k.plannedAt || k.plannedAt.substr(0, 10) <= today;
         });
     },
@@ -492,8 +524,8 @@ $.DLNFrame = {
         if (due.length) {
             h += '<div class="fm-tip-cap">' + esc(L_['TIP_TODAY']) + '</div>' + due.slice(0, 6).map($t.taskRowHtml).join('');
             if (due.length > 6) { h += '<div class="fm-tip-more">' + esc(L_['TIP_MORE'].replace('%d', due.length - 6)) + '</div>'; }
-        } else if ((c.tasks || []).length) {
-            h += '<div class="fm-tip-cap">' + esc(L_['TIP_NEXT']) + '</div>' + $t.taskRowHtml(c.tasks[0]);
+        } else if ($t.visTasks(c).length) {
+            h += '<div class="fm-tip-cap">' + esc(L_['TIP_NEXT']) + '</div>' + $t.taskRowHtml($t.visTasks(c)[0]);
         } else {
             h += '<div class="fm-tip-more">' + esc(L_['NO_OPEN_TASKS']) + '</div>';
         }
@@ -506,7 +538,7 @@ $.DLNFrame = {
 
     /** Firma rozetindeki sayı: Bugün görünümünde bugünün işi, diğerlerinde bütün açık görevler (ay boyu yayınlanan plan dahil) */
     firmCount: function (c) {
-        return $.DLNFrame.data.firmView === 'today' ? $.DLNFrame.dueTasks(c).length : (c.tasks || []).length;
+        return $.DLNFrame.data.firmView === 'today' ? $.DLNFrame.dueTasks(c).length : $.DLNFrame.visTasks(c).length;
     },
 
     /** İşareti istenen katmana taşır (yalnız değiştiyse) */
@@ -663,7 +695,7 @@ $.DLNFrame = {
         const el = $('<div>');
         el.append($('<div class="fp-name">').text(c.customerName));
         // Bugün kaç görev + toplam açık (yayınlanan plan ay boyu görev açar: "9 açık görev" bugün 9 kişi demek değil)
-        const n = (c.tasks || []).length;
+        const n = $t.visTasks(c).length;
         const due = $t.dueTasks(c).length;
         const since = c.state === 'ON_SITE' && c.onSiteSince ? moment().diff(moment(c.onSiteSince, 'YYYY-MM-DD HH:mm:ss'), 'minutes') : null;
         const metaText = n === 0 ? L_['NO_OPEN_TASKS']
@@ -679,7 +711,7 @@ $.DLNFrame = {
             el.append($('<div class="fp-tasks">').html(dueList.map($t.taskRowHtml).join('')));
         }
         // İleri tarihli açık görevler ayrı, kapalı liste
-        const later = (c.tasks || []).filter(function (k) { return dueList.indexOf(k) < 0; });
+        const later = $t.visTasks(c).filter(function (k) { return dueList.indexOf(k) < 0; });
         if (later.length) {
             const $det = $('<details class="fp-later">').append($('<summary>').text(L_['POP_LATER'].replace('%d', later.length)));
             $det.append($('<div class="fp-tasks">').html(later.slice(0, 30).map($t.taskRowHtml).join('')
@@ -1483,9 +1515,11 @@ $.DLNFrame = {
         // Haritada seçili kişiye (iğne / rota / çip) tekrar tıklamak seçimi kaldırır
         if (fromMarker && $d.mode === 'live' && $d.selectedId === personelId) { personelId = null; }
         $d.selectedId = personelId;
-        if (personelId === null) { $t.clearDay(); $t.renderList(); $t.renderMarkers(); return; }
+        if (personelId === null) { $t.clearDay(); $t.renderList(); $t.renderMarkers(); $t.renderFirms(); $t.planSummary(); return; }
         $t.renderList();
         $t.renderMarkers();
+        $t.renderFirms();   // seçili kişinin firmaları kalır
+        $t.planSummary();
         if ($d.mode === 'route') { $t.loadRoute(); return; }
         // Canlı: kişinin bugünü (duraklar + alt şerit); harita onun gününe sığar
         $t.loadPersonDay(personelId, true);

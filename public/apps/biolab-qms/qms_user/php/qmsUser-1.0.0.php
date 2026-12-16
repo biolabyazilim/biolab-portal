@@ -21,6 +21,7 @@
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $totalRecords, $resourceFile;
 
 use Biolab\Core\Qms\AuditLogger;
+use Biolab\Core\Qms\Auth\QmsFormAccess;
 use QMS\MNG\AppUser;
 use QMS\MNG\Company;
 use QMS\MNG\Role;
@@ -152,7 +153,7 @@ switch ($query) {
                 "DEPARTMENT" => $db->createQuery("SELECT d.departmentId id, d.departmentName name, d.activeFl activeFl FROM QMS\ORG\Department d WHERE IDENTITY(d.company) = :COMPANY_ID AND d.recordFl > 0 ORDER BY d.departmentName")->setParameters($p)->getArrayResult(),
                 "POSITION"   => $db->createQuery("SELECT p.positionId id, p.positionName name, IDENTITY(p.department) departmentId, p.activeFl activeFl FROM QMS\ORG\Position p WHERE IDENTITY(p.company) = :COMPANY_ID AND p.recordFl > 0 ORDER BY p.positionName")->setParameters($p)->getArrayResult(),
                 "LOCATION"   => $db->createQuery("SELECT l.locationId id, l.locationName name, l.activeFl activeFl FROM QMS\ORG\Location l WHERE IDENTITY(l.company) = :COMPANY_ID AND l.recordFl > 0 ORDER BY l.locationName")->setParameters($p)->getArrayResult(),
-                "ROLE"       => $db->createQuery("SELECT r.roleCode code, r.roleName name FROM QMS\MNG\Role r WHERE r.appCode = 'biolab-qms' AND r.activeFl = 'Y' AND r.recordFl > 0 ORDER BY r.roleId")->getArrayResult(),
+                "ROLE"       => qmsUserVisibleRoles($db, $sessionUserId, $companyId, $db->createQuery("SELECT r.roleCode code, r.roleName name FROM QMS\MNG\Role r WHERE r.appCode = 'biolab-qms' AND r.activeFl = 'Y' AND r.recordFl > 0 ORDER BY r.roleId")->getArrayResult()),
             );
             $resCode = 0;
             $resMsg = "Ok";
@@ -185,6 +186,15 @@ switch ($query) {
             $assignDate = DateTimeImmutable::createFromFormat("!Y-m-d", (string) ($_POST["ASSIGN_DATE"] ?? "")) ?: null;
             $reason     = trim((string) ($_POST["ASSIGN_REASON"] ?? ""));
             $roleCodes  = array_values(array_unique(array_map("strval", (array) ($_POST["ROLES"] ?? array()))));
+            // QMS_SYSTEM (sistem tanımları: rol ve yetki ekranı) yalnızca sahibi tarafından verilir ya da alınır; başkaları
+            // ne verebilir ne de kullanıcının mevcut atamasını bozabilir (ekran bu rolü onlara göstermez, sunucu da yok sayar).
+            $actorIsSystem = in_array("QMS_SYSTEM", (new QmsFormAccess($db))->roleCodes($sessionUserId, $companyId), true);
+            if (!$actorIsSystem) {
+                $roleCodes = array_values(array_diff($roleCodes, array("QMS_SYSTEM")));
+                if ($userId > 0 && in_array("QMS_SYSTEM", (new QmsFormAccess($db))->roleCodes($userId, $companyId), true)) {
+                    $roleCodes[] = "QMS_SYSTEM";
+                }
+            }
 
             $user = $userId > 0 ? qmsUserFind($db, $userId, $companyId) : null;
             $dept = $deptId > 0 ? $db->getRepository(Department::class)->findOneBy(array("departmentId" => $deptId, "company" => $companyId)) : null;
@@ -229,7 +239,8 @@ switch ($query) {
                 $error = sprintf($lang["ERR_ASSIGN_DATE_BEFORE"], $current->getValidFrom()->format("d.m.Y"));
             } elseif (count($roles) !== count($roleCodes) || count(array_filter($roles, fn (Role $r) => $r->getAppCode() !== "biolab-qms")) > 0) {
                 $error = "Geçersiz rol.";
-            } elseif ($user !== null && $user->getUserId() === $sessionUserId && ($activeFl === "N" || !in_array("QMS_ADMIN", $roleCodes, true))) {
+            } elseif ($user !== null && $user->getUserId() === $sessionUserId && ($activeFl === "N" || !in_array("QMS_ADMIN", $roleCodes, true)
+                    || ($actorIsSystem && !in_array("QMS_SYSTEM", $roleCodes, true)))) {
                 $error = $lang["ERR_SELF"];
             } elseif ($user !== null && $activeFl === "N" && $user->isActive() && ($pending = qmsUserPendingSteps($db, $user)) > 0) {
                 $error = sprintf($lang["ERR_PENDING_STEPS"], $pending);
@@ -376,4 +387,13 @@ function qmsUserData($db, AppUser $user, int $companyId, bool $withHistory): arr
             ->setParameters(array("USER" => $user, "COMPANY_ID" => $companyId))->getArrayResult());
     }
     return $data;
+}
+
+/** Rol listesi: QMS_SYSTEM yalnızca sahibine görünür (başkasına verilemez). */
+function qmsUserVisibleRoles($db, int $sessionUserId, int $companyId, array $roles): array
+{
+    if (in_array("QMS_SYSTEM", (new QmsFormAccess($db))->roleCodes($sessionUserId, $companyId), true)) {
+        return $roles;
+    }
+    return array_values(array_filter($roles, fn (array $r): bool => $r["code"] !== "QMS_SYSTEM"));
 }
