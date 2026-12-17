@@ -138,6 +138,24 @@ $.DLNFrame = {
             }
             $t.openLinks(parseInt(id, 10));
         });
+
+        $('#btnAccOnly').click(function (){
+           const data= $('#LINK_DOCUMENT').val();
+           if(!data){
+               $.fn.ntyi({ type: 'warning', layout: 'topRight', text: $d.lang['ERR_LIST']});
+
+               return;
+           }
+           $t.openLinks((parseInt(data,10)));
+
+        });
+
+        $('#divs').on('click', '.qm-links', function (){
+            $.openLinks($d.rows[$(this).closest('tr').data('i')].documentId);
+        });
+
+
+
         $('#rows').on('click', '.qm-links', function () {
             $t.openLinks($d.rows[$(this).closest('tr').data('i')].documentId);
         });

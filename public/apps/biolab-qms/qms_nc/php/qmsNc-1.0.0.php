@@ -111,7 +111,8 @@ switch ($query) {
                 "description"  => $_POST["DESCRIPTION"] ?? "",
                 "topicId"      => (int) ($_POST["TOPIC_ID"] ?? 0),
                 "topicNote"    => $_POST["TOPIC_NOTE"] ?? null,
-                "eventPlace"   => $_POST["EVENT_PLACE"] ?? null,
+                "eventLocationId"   => (int) ($_POST["EVENT_LOCATION_ID"] ?? 0),
+                "eventDepartmentId" => (int) ($_POST["EVENT_DEPARTMENT_ID"] ?? 0),
                 "departmentId" => (int) ($_POST["DEPARTMENT_ID"] ?? 0),
                 "locationId"   => (int) ($_POST["LOCATION_ID"] ?? 0),
                 "detectedDate" => $_POST["DETECTED_DATE"] ?? "",
@@ -123,6 +124,7 @@ switch ($query) {
                 "staffName"    => $_POST["RELATED_NAME"] ?? null,
                 "actions"      => $_POST["ACTIONS"] ?? "",
                 "urgent"       => ($_POST["URGENT"] ?? "N") === "Y" ? "Y" : "N",
+                "lateReason"   => $_POST["LATE_REASON"] ?? null,
             ));
             $nc->addAttachments($actor, $ncId, $_FILES["FILES"] ?? array());   // bildirimle birlikte seçilen belge / fotoğraflar (hata olursa kayıt da geri alınır)
             return array("NC_ID" => $ncId);
@@ -151,6 +153,7 @@ switch ($query) {
                 "scopeNote"    => $_POST["SCOPE_NOTE"] ?? null,
                 "decision"     => $_POST["DECISION"] ?? null,
                 "decisionNote" => $_POST["DECISION_NOTE"] ?? null,
+                "changeReason" => $_POST["CHANGE_REASON"] ?? null,
             ));
             return null;
         }, $lang["EVALUATION_SAVED"]);
@@ -318,6 +321,14 @@ switch ($query) {
         }, $lang["REOPENED"]);
         break;
 
+    case "setReopenClosed":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->reopenClosed($actor, (int) ($_POST["NC_ID"] ?? 0), (string) ($_POST["REASON"] ?? ""), (string) ($_POST["TARGET"] ?? ""));
+            return null;
+        }, $lang["REOPENED_CLOSED"]);
+        break;
+
     case "setReturn":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
@@ -389,7 +400,7 @@ switch ($query) {
     case "setComplete":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->completeAction($actor, (int) ($_POST["ACTION_ID"] ?? 0), (string) ($_POST["NOTE"] ?? ""));
+            $nc->completeAction($actor, (int) ($_POST["ACTION_ID"] ?? 0), (string) ($_POST["NOTE"] ?? ""), $_FILES["FILES"] ?? array(), ($_POST["NO_EVIDENCE"] ?? "") === "Y");
             return null;
         }, $lang["ACTION_COMPLETED"]);
         break;
@@ -397,7 +408,7 @@ switch ($query) {
     case "setVerify":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->verify($actor, (int) ($_POST["NC_ID"] ?? 0), ($_POST["EFFECTIVE"] ?? "") === "Y", $_POST["NOTE"] ?? null, $_POST["RECURRED"] ?? null);
+            $nc->verify($actor, (int) ($_POST["NC_ID"] ?? 0), ($_POST["EFFECTIVE"] ?? "") === "Y", $_POST["NOTE"] ?? null, $_POST["RECURRED"] ?? null, $_POST["EARLY_REASON"] ?? null);
             return null;
         }, $lang["VERIFIED"]);
         break;
@@ -490,6 +501,7 @@ function qmsNcAssessment(array $post): array
         "patientInformed" => $post["PATIENT_INFORMED"] ?? null,
         "patientInformer" => $post["PATIENT_INFORMER"] ?? null,
         "severity"        => $post["SEVERITY"] ?? null,
+        "changeReason"    => $post["CHANGE_REASON"] ?? null,
     );
 }
 
@@ -542,6 +554,8 @@ function qmsNcReporterInfo($db, Nonconformities $nc, array $actor): array
         "title"         => $a["positionName"] ?? ($user ? $user->getTitle() : null),
         "department"    => $a["departmentName"] ?? null,
         "location"      => $a["locationName"] ?? null,
+        "departmentId"  => $a["departmentId"] ?? null,
+        "locationId"    => $a["locationId"] ?? null,
         "hasDepartment" => $a !== null,
         "hasLocation"   => $a !== null && $a["locationId"] !== null,
     );

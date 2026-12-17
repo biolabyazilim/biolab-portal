@@ -50,13 +50,18 @@ final class NcForms
                 break;
             }
         }
+        // Olayın gerçekleştiği şube / birim; bildirenin şubesi / birimi farklıysa parantez içinde belirtilir
+        $org = fn (?string $l, ?string $dp): string => trim(($l ?? '') . ' / ' . ($dp ?? ''), ' /');
+        $reporterOrg = $org($d['locationName'] ?? null, $d['departmentName'] ?? null);
+        $place = (($d['eventLocationName'] ?? null) || ($d['eventDepartmentName'] ?? null)) ? $org($d['eventLocationName'] ?? null, $d['eventDepartmentName'] ?? null) : $reporterOrg;
+        $placeNote = $place !== $reporterOrg && $reporterOrg !== '' ? 'Bildiren: ' . $reporterOrg : '';
         $closed = ($d['status'] ?? '') === 'CLOSED';
         $evalLine = ($d['evaluatedBy'] ?? null) ? self::h($d['evaluatedBy']) . ' · ' . self::h((string) $d['evaluatedAt']) : '';
         $informed = ($d['patientInformed'] ?? null) === 'Y' ? 'Bilgilendirildi' . (($d['patientInformer'] ?? '') !== '' ? ' · ' . $d['patientInformer'] : '') : (($d['patientInformed'] ?? null) === 'N' ? 'Bilgilendirilmedi' : '');
 
         $p1 = '<table class="g">'
             . '<tr><td class="k">Uygunsuzluk No</td><td>' . self::h($d['ncNo']) . '</td><td class="k">Tarih</td><td>' . $date($d['detectedDate']) . (($d['detectedTime'] ?? null) ? ' ' . self::h($d['detectedTime']) : '') . '</td></tr>'
-            . '<tr><td class="k">Şube/birim:</td><td colspan="3">' . self::h(trim(($d['locationName'] ?? '') . ' / ' . ($d['departmentName'] ?? ''), ' /')) . '</td></tr>'
+            . '<tr><td class="k">Şube/birim:</td><td colspan="3">' . self::h($place) . ($placeNote !== '' ? ' <i>(' . self::h($placeNote) . ')</i>' : '') . '</td></tr>'
             . '<tr><td class="k">Bildiren:</td><td>' . self::h($d['reporterName']) . (($d['reporterTitle'] ?? '') !== '' ? ' (' . self::h($d['reporterTitle']) . ')' : '') . '</td><td class="k">Tespit süreci:</td><td>'
             . self::h(($d['processCode'] ?? '') !== '' ? ($d['processCode'] . ' — ' . (self::PROCESS[$d['processCode']] ?? '')) : '') . '</td></tr>'
             . '<tr><td class="k">İlişkili personel / cihaz:</td><td colspan="3">'

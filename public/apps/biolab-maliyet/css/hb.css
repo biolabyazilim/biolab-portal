@@ -133,3 +133,143 @@ body {
 /* Çerçeve içinde açılan ekranlar */
 .hb-frame-page { min-height: 100%; padding: 24px 32px; background: var(--hb-bg); }
 @media (max-width: 575px) { .hb-frame-page { padding: 16px; } }
+
+/* Üst bar: açık ekranda seçili maliyet çalışması (app.js). Kullanıcı hangi çalışmada olduğunu unutmasın diye
+   nokta hafifçe nabız atar; durum rengi: taslak amber, incelemede mavi, onaylı yeşil, arşiv gri. */
+.hb-study {
+    --st: #f5b942; --st-bg: rgba(245, 185, 66, .16);
+    margin-left: auto; display: inline-flex; align-items: center; gap: 8px; max-width: 46vw;
+    padding: 6px 8px 6px 12px;
+    border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px;
+    background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-size: 13px; line-height: 1.2;
+    cursor: pointer; white-space: nowrap;
+    animation: hb-study-glow 2.4s ease-in-out infinite;
+}
+.hb-study[hidden] { display: none; }
+.hb-study:hover { background: rgba(255, 255, 255, .16); }
+.hb-study:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hb-study:not([hidden]) + .hb-user { margin-left: 16px; }
+.hb-study-dot {
+    flex: none; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--st); box-shadow: 0 0 0 0 var(--st);
+    animation: hb-study-pulse 1.6s ease-out infinite;
+}
+.hb-study-label { color: var(--hb-link); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.hb-study-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hb-study-status {
+    flex: none; padding: 2px 8px; border-radius: 999px;
+    background: var(--st-bg); color: var(--st); font-size: 11px; font-weight: 700;
+}
+.hb-study-status:empty { display: none; }
+.hb-study.is-review   { --st: #7cc4ff; --st-bg: rgba(124, 196, 255, .16); }
+.hb-study.is-approved { --st: #5fd39a; --st-bg: rgba(95, 211, 154, .16); }
+.hb-study.is-archived { --st: #c3cad5; --st-bg: rgba(195, 202, 213, .16); }
+/* Açık ekranda çalışma seçimi yoksa: son seçilen, sönük ve durgun */
+.hb-study.is-stale { opacity: .6; animation: none; }
+.hb-study.is-stale .hb-study-dot { animation: none; }
+@keyframes hb-study-pulse {
+    0%   { box-shadow: 0 0 0 0 var(--st); opacity: 1; }
+    70%  { box-shadow: 0 0 0 7px transparent; opacity: .55; }
+    100% { box-shadow: 0 0 0 0 transparent; opacity: 1; }
+}
+@keyframes hb-study-glow {
+    0%, 100% { border-color: rgba(255, 255, 255, .28); }
+    50%      { border-color: var(--st); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hb-study, .hb-study-dot { animation: none; }
+}
+@media (max-width: 767px) {
+    .hb-study-label { display: none; }
+    .hb-study { max-width: 40vw; }
+}
+@media (max-width: 575px) {
+    .hb-study-status { display: none; }
+}
+/* Rozetle birlikte üst bar dar ekranda taşmasın: yazılar tek satır, orta genişlikte alt başlık gizli */
+.hb-brand, .hb-brand-sub, .hb-user { white-space: nowrap; }
+@media (max-width: 991px) {
+    .hb-header .hb-brand-sub { display: none; }
+}
+
+/* Kutlama: çalışma %100 tamamlandı (app.js hbCelebrate). Balonlar yükselir, kalpler süzülür, konfeti yağar. */
+.hb-celebrate {
+    position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: radial-gradient(ellipse at center, rgba(20, 38, 74, .45), rgba(20, 38, 74, .7));
+    animation: hb-cel-in .45s ease-out both; overflow: hidden;
+}
+.hb-celebrate.is-leaving { animation: hb-cel-out .45s ease-in both; }
+.hb-celebrate-sky { position: absolute; inset: 0; pointer-events: none; }
+.hb-celebrate.is-calm .hb-celebrate-sky { opacity: 0; transition: opacity 2s; }
+
+.hb-balloon {
+    position: absolute; bottom: -160px; width: 58px; height: 70px; transform: scale(var(--s, 1));
+    border-radius: 50% 50% 48% 48% / 56% 56% 44% 44%;
+    /* parlak yansıma + yumuşak gölgeli pastel gövde */
+    background:
+        radial-gradient(ellipse 22% 16% at 34% 26%, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 100%),
+        radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .45), rgba(255, 255, 255, 0) 55%),
+        var(--c);
+    box-shadow: inset -7px -10px 14px rgba(120, 60, 120, .14), 0 8px 18px rgba(255, 140, 190, .25);
+    animation-name: hb-balloon-rise, hb-balloon-sway; animation-timing-function: ease-in, ease-in-out;
+    animation-iteration-count: 1, infinite; animation-direction: normal, alternate; animation-fill-mode: forwards, none;
+}
+.hb-balloon::before {   /* düğüm */
+    content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -5px;
+    border: 5px solid transparent; border-bottom: 7px solid var(--c);
+}
+.hb-balloon::after {    /* ip */
+    content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 70px; margin-top: 6px;
+    background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .25));
+}
+.hb-heart {
+    position: absolute; bottom: -40px; line-height: 1; opacity: 0;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+    animation: hb-heart-float ease-out forwards;
+}
+.hb-confetti {
+    position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; opacity: 0;
+    animation: hb-confetti-fall linear forwards;
+}
+
+.hb-celebrate-card {
+    position: relative; width: 100%; max-width: 460px; padding: 32px 28px 26px; text-align: center;
+    background: #fff; color: var(--hb-text); border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(10, 25, 60, .35);
+    animation: hb-cel-card .7s cubic-bezier(.2, 1.4, .4, 1) .15s both;
+}
+.hb-celebrate-badge {
+    width: 92px; height: 92px; margin: -78px auto 14px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #ffb84d, #ff5d8f); color: #fff; font-size: 24px; font-weight: 800;
+    border: 5px solid #fff; box-shadow: 0 10px 24px rgba(255, 93, 143, .4);
+    animation: hb-cel-pulse 1.8s ease-in-out infinite;
+}
+.hb-celebrate-card h2 { margin: 0 0 8px; font-size: 24px; font-weight: 800; color: var(--hb-navy); }
+.hb-celebrate-lead { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.hb-celebrate-study { margin: 0 0 10px; font-size: 13px; color: var(--hb-muted); }
+.hb-celebrate-thanks { margin: 0 0 20px; font-size: 14px; color: #e04a7b; }
+.hb-celebrate-close { min-width: 150px; border-radius: 999px; }
+
+@keyframes hb-cel-in   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hb-cel-out  { to { opacity: 0; } }
+@keyframes hb-cel-card { from { opacity: 0; transform: translateY(30px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes hb-cel-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes hb-balloon-rise { to { bottom: 115%; } }
+@keyframes hb-balloon-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
+@keyframes hb-heart-float {
+    0%   { transform: translate(0, 0) scale(.6); opacity: 0; }
+    15%  { opacity: .95; }
+    100% { transform: translate(var(--dx), -105vh) scale(1.15); opacity: 0; }
+}
+@keyframes hb-confetti-fall {
+    0%   { transform: translate(0, 0) rotate(0); opacity: 1; }
+    100% { transform: translate(var(--dx), 105vh) rotate(var(--r)); opacity: .8; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hb-celebrate, .hb-celebrate-card, .hb-celebrate-badge { animation: none; }
+}
+@media (max-width: 575px) {
+    .hb-celebrate-card { padding: 28px 18px 22px; }
+    .hb-celebrate-card h2 { font-size: 20px; }
+}

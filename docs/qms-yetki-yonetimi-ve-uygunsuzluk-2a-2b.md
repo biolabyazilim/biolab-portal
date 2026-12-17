@@ -77,8 +77,62 @@ Bildirildi → (iade: İade edildi → Bildirildi) → Analiz → Faaliyet → D
 - Kod: `core/Qms/NcForms.php` (Dompdf), proxy `getFr20Pdf`; Excel anteti `getExcel` ve `core/Mlyt/XlsxWriter.php` (görsel, hücre birleştirme, yazdırma ayarı).
 - FR20 "Sonuçlar incelendi / Bildirim / Rapor düzeltme" kutuları AA kodlarından türetilir: AA07/AA08 → sonuçlar incelendi, AA05/AA06 → bildirim, AA07 → rapor düzeltme, AA04 → durduruldu. FR18 (DÖF) takip numarası sistemde tutulmadığından boş çıkar.
 
-## 4. Sunucuya aktarım
+## 4. 2B sonrası ek düzenlemeler
+- **İlişkili unsur:** bildirim formundaki "ilişkili personel" alanı genişletildi. Personel, cihaz/ekipman, reaktif/sarf, bilgi sistemi ve diğer işaretlenir (çoklu), ad/tanım yazılır; ilişkili unsur belirlenemiyorsa "Belirlenemedi". İlişkili unsur yoksa hiçbiri işaretlenmez ("Uygulanamaz" kaldırıldı). Veri: `qms_nc.RELATED_TYPES` (migration `Version20261215110000`); ad `STAFF_NAME`, belirlenemedi `STAFF_MODE = UNKNOWN`. FR20 PDF'inde satır "İlişkili personel / cihaz" olarak kutularla basılır.
+- **FR20'den "İlgili FR73 olay no" hücresi kaldırıldı** (FR73 sistemde yok); kayıt detayındaki aynı alan da kaldırıldı. `FR73_REF` sütunu kullanılmadan durur.
+- **Excel:** "İlgili prosedür / talimat" sütunu (örn. `FR01 Rev 03 (uygulandı)`, birden fazlaysa alt alta). Kod: `Nonconformities::refSummary()`.
+- **Görünürlük:** kalite, sistem yöneticisi ve denetçi tüm kayıtları görür; diğer kullanıcılar yalnızca bildirdiği, sorumlusu olduğu ya da faaliyeti atanan kayıtları görür (liste, detay, ek, Excel aynı kuraldır).
+
+## 5. Aşama 1 — Deneme sonuçları raporu, öncelik 1 (2026-12-16)
+Kaynak: uzmanın "DENEME SONUÇLARI" raporu (madde 2–7 ve 1'in kalanı).
+
+| Madde | Yapılan |
+|---|---|
+| 2 | Kritiklik ve risk üçlüsü (zarar, tekrar, etki) boş kaydedilemez; kritiklik önceden seçili gelmez (risk kayıtlıysa o değer önerilir). Kabul için risk bölümü kayıtlı olmalı (`RISK_REQUIRED`). Kalite değerlendirmesinde etki, düzeltme sonucu ve karar boş bırakılamaz (`EVAL_INCOMPLETE`). |
+| 3 | Doğrulamada "Etkili/Etkisiz" ve "Tekrar" önceden seçili gelmez, ikisi de seçilmeden kaydedilmez; not etkili kapanışta da zorunlu; "Tekrar = Evet" iken Etkili seçilemez. |
+| 4 | Faaliyeti yalnızca faaliyet sorumlusu ve kalite tamamlar (kaydın sorumlusu başkasının faaliyetini tamamlayamaz). Tamamlarken kanıt dosyası yüklenir ya da "Kanıt dosyası yok" işaretlenir (nedeni açıklamada yazılır, kayda "[Kanıt dosyası yok]" eklenir). Tarihi sistem alır. Faaliyet sorumlusu da kayda ek yükleyebilir. |
+| 5 | Tüm zorunlu gerekçe ve notlar en az 10 karakter ve tek karakter tekrarı olmayan metin (kök neden, geçersiz sayma, iade, yanıt, kapanış, doğrulama, yeniden açma, sorumlu değiştirme, etki/karar/tekrar notları). Kontrol: `Nonconformities::reasonText()` (+ entity'de etki/karar/tekrar notları). Anlam kontrolü yoktur. |
+| 6 | Kabulden sonra (Analiz ve sonrası) risk ve kalite değerlendirmesi kilitlidir; değişiklik gerekçelidir (`CHANGE_REASON`) ve zaman çizelgesine "Risk ve etki yeniden değerlendirildi" / "Kalite değerlendirmesi yeniden yapıldı" olarak, eski değerlerle yazılır. Ekranda gerekçe penceresi açılır. |
+| 7 | Kapanan kayıtta kalite için **Yeniden aç**: gerekçe ve hedef aşama (Bildirildi / Analiz: yeni tur / Doğrulama) seçilir. Geçmişe `REOPENED_CLOSED` olarak yazılır; bildirene, sorumluya ve kaliteye bildirim gider. Kod: `Nonconformities::reopenClosed()`, proxy `setReopenClosed`. |
+
+Not: kritiklik için veritabanı değişmedi (sütun hâlâ varsayılan "A" ile açılır); "boş gelme" ekran tarafında risk kaydedilmemişse yapılır. Migration gerekmez.
+
+## 6. Sunucuya aktarım
 1. Değişen dosyaları kopyalayın: yukarıdaki tablolardaki dosyalar, `core/Qms/Nonconformities.php`, `model/Entity/QMS/CAPA/Nonconformity.php`, `public/apps/biolab-qms/qms_nc/`, `public/apps/biolab-qms/js/app.js`, `core/Qms/NcForms.php` (yeni), `core/Mlyt/XlsxWriter.php`, `public/lib/app/resources/{tr,en}/qms_nc/`.
-2. `migration-qms.bat` → **4** (bekleyen tüm migration'ları çalıştırır).
+2. `migration-qms.bat` → **4** (bekleyen tüm migration'ları çalıştırır; son eklenen `Version20261215110000`).
 3. Tarayıcıda Ctrl+F5.
 4. Geçici dosyaları silin: `qms-sim.php`, `qms-check.php`, `qms-assignments-import.sql`.
+
+## 7. Olayın gerçekleştiği şube / birim (uzman talebi, 2026-12-16)
+
+- Yeni bildirimde serbest metin "Olayın gerçekleştiği yer" kaldırıldı; yerine **önce şube, sonra birim** seçilir. Varsayılan bildirenin kendi şubesi/birimidir, değiştirilebilir (ör. Kahramanlar'dan girilen Alsancak kaynaklı olay). İkisi de zorunludur.
+- Bildirenin şubesi/birimi (görev kaydından otomatik) aynen durur ve kayıt numarasında kullanılır; olay yeri ayrı tutulur: `qms_nc.EVENT_LOCATION_ID`, `EVENT_DEPARTMENT_ID`.
+- Liste, Excel, şube/birim süzgeçleri ve FR20 PDF artık **olay yerini** gösterir/süzer; eski kayıtlarda (olay yeri yok) bildirenin şubesi/birimi kullanılır. FR20'de farklıysa "(Bildiren: …)" notu düşer. Detayda her ikisi ayrı alan olarak görünür.
+- Eski kayıtların serbest metin yeri (`EVENT_PLACE`) detayda ayrıca görünmeye devam eder; yeni kayıtta doldurulmaz.
+- Migration: `Version20261216103822`. Aktarılacak: Nonconformity.php (model), Nonconformities.php, NcForms.php, qms_nc html/js/php, tr/en dil JSON.
+- Not: birimler şirket genelinde tek liste olduğu için birim listesi seçilen şubeye göre daralmaz (madde 33 açık).
+
+## 8. Aşama 2A — süreç kuralları (2026-12-16)
+
+Rapor maddeleri 14, 17, 18 ve "doğrulama süresi kritikliğe göre":
+
+| Konu | Davranış |
+|---|---|
+| Tespit zamanı (14) | Tespit tarihi/saati bildirim anından sonra seçilemez (`DETECTED_DATE`, `DETECTED_TIME_FUTURE`). Tarih alanı bugünden ileriye kapalı. |
+| Geç bildirim (14) | Tespitten 24 saat (Acil işaretliyse 3 saat) sonra yapılan bildirim "Geç bildirim" sayılır: formda uyarı ve **isteğe bağlı** sebep alanı çıkar, kaydı engellemez. `LATE_FL`, `LATE_REASON`; kayıtta "Geç bildirim" rozeti ve sebep görünür. Süreler `Nonconformities::LATE_HOURS` / `LATE_HOURS_URGENT`. |
+| Acil rozeti (17) | Kayıt açık olduğu sürece görünür (kabulden sonra da); kritiklik rozetiyle birlikte. Acil çipinin sayacı ve süzgeci de açık Acil kayıtları sayar. |
+| Kritiklik tek yerden (18) | Yalnızca risk ve etki bölümünde sorulur. Kabul penceresinde salt okunur gösterilir; sunucu kayıtlı kritikliği kullanır (eski çağrıdaki değer yok sayılır). |
+| Termin önerisi (18) | Kabulde: Acil 7 gün; değilse C 15, B 30, A 45 gün. Kalite değiştirebilir (`DUE_DAYS`). |
+| Doğrulama süresi | Son faaliyet bitince hedef: A 30, B 60, C 90 gün (`VERIFY_DAYS`). Süre dolmadan "Etkili: kapat" için ≥10 karakter gerekçe zorunlu (`EARLY_REASON`); gerekçe doğrulama notuna eklenir. |
+
+Migration: `Version20261216134128` (LATE_FL, LATE_REASON). Aktarılacak: Nonconformity.php (model), Nonconformities.php, qms_nc html/js/php, tr/en dil JSON.
+
+Sonraki alt adımlar: **2B** plan onayı (B/C, ayarlı), faaliyet termin kontrolü, plan sonrası gerekçeli değişiklik, analiz durdurma düzeltmeleri (madde 15–16); **2C** 2. tur kök neden/karar (10), DÖF açıldı işareti, durum çubuğuna iade/iptal (9).
+
+## 9. Sesli not (dikte) — 2026-12-16
+
+- Uygunsuzluk ekranındaki tüm metin alanlarının (açıklama, düzeltme, gerekçeler, kök neden, faaliyet/doğrulama notları; JS ile sonradan oluşturulanlar dahil) sağ üst köşesine mikrofon düğmesi gelir. Tıklayınca dinler (kırmızı, nabız atar), tekrar tıklayınca durur; konuşulan Türkçe metin imlecin olduğu yere yazılır, `maxlength` aşılmaz.
+- Motor: tarayıcı konuşma tanıma (Web Speech, `tr-TR`). Chrome / Edge'de çalışır; desteklenmeyen tarayıcıda düğme hiç eklenmez. Mikrofon açılamazsa yardım penceresi, gerçek nedene göre üç şekilde açılır (tıklamada önce mikrofon erişimi denenir): (1) HTTP — mikrofon API'si yok: `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (kutuya site adresi, Enabled, Relaunch); (2) site için izin kapalı: bu sitenin izin sayfası `chrome://settings/content/siteDetails?site=<adres>` (Mikrofon → İzin ver, Ctrl+F5); (3) izin var ama konuşma tanıma hizmeti açılmadı: Ctrl+F5, Windows mikrofon gizlilik ayarı bağlantısı (`ms-settings:privacy-microphone`), ağ/VPN notu ve tarayıcının bildirdiği hata kodu. Tarayıcı adresleri sayfadan açılamadığı için kopyalatılır. `index.html` içindeki ekran çerçevesine `allow="microphone"` eklendi. Ses, tarayıcı üreticisinin sunucusunda çevrilir (düğme ipucunda "hasta kimliği söylemeyin" uyarısı var).
+- Sesli komutlar: "nokta", "virgül", "soru işareti", "ünlem", "iki nokta", "yeni satır" (çok satırlı alanda). Cümle başları otomatik büyük harf olur.
+- Dosyalar: `public/apps/biolab-qms/js/qmsDictation.js` (ortak bileşen; motor `Engine` içinde, ileride Azure/Whisper'a geçmek yalnız burayı etkiler), qms_nc html (script satırı), tr/en `DICT_*` metinleri. Alanı dışarıda bırakmak için `data-nodictate`.
+- Başka ekrana yaymak için o ekranın html'ine yalnızca script satırını eklemek yeter.

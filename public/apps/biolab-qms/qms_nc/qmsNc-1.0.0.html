@@ -65,10 +65,11 @@
         .nc-title{ font-size: 16px; font-weight: 700; color: #0f2a43; }
         .nc-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; margin: 10px 0; }
         .nc-field label{ display: block; margin: 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #667085; }
-        .nc-field div{ font-size: 13px; color: #1f2d3d; }
-        .nc-block{ margin-top: 12px; }
-        .nc-block h6{ font-size: 12px; font-weight: 700; color: #344054; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
-        .nc-text{ white-space: pre-wrap; font-size: 13px; color: #1f2d3d; background: #f8fafc; border: 1px solid #eef0f3; border-radius: 10px; padding: 8px 10px; }
+        .nc-field div{ font-size: 13px; font-weight: 500; color: #1f2d3d; }
+        .nc-block{ margin-top: 16px; }
+        .nc-block h6{ font-size: 13px; font-weight: 700; color: #175cd3; margin: 0 0 6px; padding-bottom: 3px; border-bottom: 2px solid #d1e0ff; display: flex; align-items: center; gap: 6px; }
+        .nc-block h6 i{ color: #528bff; }
+        .nc-text{ white-space: pre-wrap; font-size: 13px; font-weight: 400; color: #344054; background: #f8fafc; border: 1px solid #eef0f3; border-radius: 10px; padding: 8px 10px; }
         .nc-text.muted{ color: #98a2b3; font-style: italic; }
         .nc-actions{ width: 100%; font-size: 12.5px; border-collapse: separate; border-spacing: 0; }
         .nc-actions th{ font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; color: #667085; padding: 5px 8px; border-bottom: 1px solid #e4e7ec; background: #f8fafc; }
@@ -230,11 +231,18 @@
                         <label for="NC_TIME" data-tr="F_EVENT_TIME" class="col-form-label-sm">§§F_EVENT_TIME</label>
                         <input type="time" id="NC_TIME" class="form-control form-control-sm px-1"/>
                     </div>
-                    <div class="col-md-6 form-group"><!--NC_PLACE-->
-                        <label for="NC_PLACE" data-tr="F_EVENT_PLACE" class="col-form-label-sm">§§F_EVENT_PLACE</label>
-                        <input type="text" id="NC_PLACE" class="form-control form-control-sm" maxlength="200" autocomplete="off"/>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-6 form-group"><!--NC_EVENT_LOCATION-->
+                        <label for="NC_EVENT_LOCATION" data-tr="F_EVENT_LOCATION" class="col-form-label-sm">§§F_EVENT_LOCATION</label>
+                        <select id="NC_EVENT_LOCATION" class="form-control form-control-sm"></select>
+                    </div>
+                    <div class="col-md-6 form-group"><!--NC_EVENT_DEPARTMENT-->
+                        <label for="NC_EVENT_DEPARTMENT" data-tr="F_EVENT_DEPARTMENT" class="col-form-label-sm">§§F_EVENT_DEPARTMENT</label>
+                        <select id="NC_EVENT_DEPARTMENT" class="form-control form-control-sm"></select>
                     </div>
                 </div>
+<div class="small text-muted mb-2" data-tr="EVENT_PLACE_HINT">Olayın gerçekleştiği yeri seçin; kendi şubenizden farklı olabilir.</div>
 
                 <h6 class="nc-sec"><i class="fas fa-sitemap"></i> <span data-tr="SEC_TOPIC">Uygunsuzluğun sınıflandırılması</span></h6>
                 <div class="form-row">
@@ -295,6 +303,11 @@
                 <div class="custom-control custom-checkbox nc-urgent"><!--NC_URGENT-->
                     <input type="checkbox" class="custom-control-input" id="NC_URGENT">
                     <label class="custom-control-label" for="NC_URGENT"><b data-tr="F_URGENT">Acil: derhal bildirim gerektirir</b><br><small class="nc-hint" data-tr="F_URGENT_HINT"></small></label>
+                </div>
+                <div class="nc-banner mt-2" id="wrapLate" style="background:#fffaeb;border-color:#fcd34d;color:#92400e" hidden><!--NC_LATE_REASON-->
+                    <div><i class="fas fa-exclamation-triangle mr-1"></i> <b id="lateWarn"></b></div>
+                    <label for="NC_LATE_REASON" data-tr="F_LATE_REASON" class="col-form-label-sm mt-1 mb-0">§§F_LATE_REASON</label>
+                    <input type="text" id="NC_LATE_REASON" class="form-control form-control-sm" maxlength="500" autocomplete="off"/>
                 </div>
             </div>
             <div class="modal-footer">
@@ -377,9 +390,9 @@
                 </div>
                 <div id="evalAccept">
                     <div class="form-group"><!--EV_SEVERITY-->
-                        <label for="EV_SEVERITY" data-tr="F_SEVERITY" class="col-form-label-sm">§§F_SEVERITY</label>
-                        <select id="EV_SEVERITY" class="form-control form-control-sm"></select>
-                        <small class="nc-hint" data-tr="F_SEVERITY_HINT"></small>
+                        <label data-tr="F_SEVERITY" class="col-form-label-sm">§§F_SEVERITY</label>
+                        <div><span class="nc-badge" id="EV_SEVERITY"></span> <span class="nc-badge nc-late" id="EV_URGENT" hidden><i class="fas fa-bolt mr-1"></i><span data-tr="URGENT">Acil</span></span></div>
+                        <small class="nc-hint" data-tr="F_SEVERITY_FROM_RISK"></small>
                     </div>
                     <div class="form-group"><!--EV_OWNER-->
                         <label for="EV_OWNER" data-tr="F_OWNER" class="col-form-label-sm">§§F_OWNER</label>
@@ -389,6 +402,7 @@
                     <div class="form-group mb-0"><!--EV_DUE-->
                         <label for="EV_DUE" data-tr="F_DUE" class="col-form-label-sm">§§F_DUE</label>
                         <input type="date" id="EV_DUE" class="form-control form-control-sm"/>
+                        <small class="nc-hint" id="EV_DUE_HINT"></small>
                     </div>
                 </div>
                 <div id="evalReject" hidden>
@@ -444,15 +458,19 @@
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="modalReopenLabel" data-tr="REOPEN_TITLE">Bildirimi yeniden aç</h5>
+                <h5 class="modal-title" id="modalReopenLabel">Bildirimi yeniden aç</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body">
                 <div class="nc-text mb-3" id="reopenPrevious"></div>
+                <div class="form-group" id="wrapReopenTarget" hidden><!--RO_TARGET-->
+                    <label for="RO_TARGET" data-tr="F_REOPEN_TARGET" class="col-form-label-sm">§§F_REOPEN_TARGET</label>
+                    <select id="RO_TARGET" class="form-control form-control-sm"></select>
+                </div>
                 <div class="form-group mb-0"><!--RO_REASON-->
-                    <label for="RO_REASON" data-tr="F_REOPEN_REASON" class="col-form-label-sm">§§F_REOPEN_REASON</label>
+                    <label for="RO_REASON" class="col-form-label-sm" id="reopenLabel"></label>
                     <textarea id="RO_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
-                    <small class="nc-hint" data-tr="REOPEN_HINT"></small>
+                    <small class="nc-hint" id="reopenHint"></small>
                 </div>
             </div>
             <div class="modal-footer">
@@ -578,6 +596,15 @@
                     <textarea id="CP_NOTE" class="form-control form-control-sm" rows="3" maxlength="1000"></textarea>
                     <small class="nc-hint" data-tr="F_DONE_NOTE_HINT"></small>
                 </div>
+                <div class="form-group mt-3 mb-0"><!--CP_FILES-->
+                    <label for="CP_FILES" data-tr="F_EVIDENCE" class="col-form-label-sm">§§F_EVIDENCE</label>
+                    <input type="file" id="CP_FILES" class="form-control-file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
+                    <div class="custom-control custom-checkbox mt-1"><!--CP_NOFILE-->
+                        <input type="checkbox" class="custom-control-input" id="CP_NOFILE">
+                        <label class="custom-control-label" for="CP_NOFILE" data-tr="F_NO_EVIDENCE">Kanıt dosyası yok</label>
+                    </div>
+                    <small class="nc-hint" data-tr="F_EVIDENCE_HINT"></small>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
@@ -660,7 +687,7 @@
             </div>
             <div class="modal-body">
                 <div class="btn-group btn-group-sm mb-3 w-100" role="group" id="verifyMode">
-                    <button type="button" class="btn btn-default active" data-mode="Y"><i class="fas fa-check"></i> <span data-tr="VERIFY_EFFECTIVE">Etkili: kapat</span></button>
+                    <button type="button" class="btn btn-default" data-mode="Y"><i class="fas fa-check"></i> <span data-tr="VERIFY_EFFECTIVE">Etkili: kapat</span></button>
                     <button type="button" class="btn btn-default" data-mode="N"><i class="fas fa-undo-alt"></i> <span data-tr="VERIFY_INEFFECTIVE">Etkisiz: yeniden analiz</span></button>
                 </div>
                 <div class="form-group"><!--VF_RECUR-->
@@ -669,6 +696,11 @@
                         <button type="button" data-value="N" class="is-ok" data-tr="NO">Hayır</button>
                         <button type="button" data-value="Y" class="is-warn" data-tr="YES">Evet</button>
                     </div>
+                </div>
+                <div class="form-group" id="wrapEarly" hidden><!--VF_EARLY-->
+                    <label for="VF_EARLY" data-tr="F_EARLY_REASON" class="col-form-label-sm">§§F_EARLY_REASON</label>
+                    <textarea id="VF_EARLY" class="form-control form-control-sm" rows="2" maxlength="500"></textarea>
+                    <small class="nc-hint" id="earlyHint"></small>
                 </div>
                 <div class="form-group mb-0"><!--VF_NOTE-->
                     <label for="VF_NOTE" data-tr="F_VERIFY_NOTE" class="col-form-label-sm">§§F_VERIFY_NOTE</label>
@@ -695,6 +727,7 @@
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <input type="file" id="ATT_ADD" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
-<script src="js/qmsNc-1.0.0.js?v=20261215e"></script>
+<script src="../js/qmsDictation.js?v=20261217c"></script>
+<script src="js/qmsNc-1.0.0.js?v=20261216d"></script>
 </body>
 </html>

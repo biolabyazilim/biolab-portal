@@ -116,6 +116,7 @@ $.DLNFrame = {
         $det.on('click', '.js-evaluate', function () { $t.openEvaluate(); });
         $det.on('click', '.js-reassign', function () { $t.openOwner(); });
         $det.on('click', '.js-reopen', function () { $t.openReopen(); });
+        $det.on('click', '.js-reopen-closed', function () { $t.openReopen(true); });
         $det.on('click', '.js-fr20', function () { $t.downloadPdf('getFr20Pdf', { NC_ID: $t.data.currentId }, $(this)); });
         $det.on('click', '.js-return', function () { $t.openReason('RETURN'); });
         $det.on('click', '.js-close-nocapa', function () { $t.openReason('CLOSE'); });
@@ -149,6 +150,7 @@ $.DLNFrame = {
 
         $('#btnNewSave').click(function () { $t.saveNew(); });
         $('#modalNew').on('change', '.js-rel, .js-rel-none', function () { $t.relatedChanged($(this)); });
+        $('#modalNew').on('change input', '#NC_DETECTED, #NC_TIME, #NC_URGENT', function () { $t.lateCheck(); });
         // Başlık listesi kademeli: ana başlık → alt başlık → uygunsuzluk türü
         $('#NC_TOPIC1').on('change', function () { $t.fillTopic(2, $(this).val()); $t.fillTopic(3, null); $t.topicOther(); });
         $('#NC_TOPIC2').on('change', function () { $t.fillTopic(3, $(this).val()); $t.topicOther(); });
@@ -300,7 +302,8 @@ $.DLNFrame = {
             $('<span class="nc-title">').text(d.ncNo),
             $('<span class="nc-badge">').addClass('st-' + d.status).text(L['ST_' + d.status]),
             d.status !== 'REPORTED' && d.status !== 'REJECTED' ? $('<span class="nc-badge">').addClass('sev-' + d.severity).text(L['SEV_' + d.severity]) : null,
-            d.urgent && d.status === 'REPORTED' ? $('<span class="nc-badge nc-late">').append($('<i class="fas fa-bolt mr-1">'), document.createTextNode(L['URGENT'])) : null,
+            d.urgent && d.status !== 'CLOSED' && d.status !== 'REJECTED' ? $('<span class="nc-badge nc-late">').append($('<i class="fas fa-bolt mr-1">'), document.createTextNode(L['URGENT'])) : null,
+            d.late ? $('<span class="nc-badge nc-late">').append($('<i class="fas fa-clock mr-1">'), document.createTextNode(L['LATE_BADGE'])) : null,
             d.overdue ? $('<span class="nc-badge nc-late">').text(L['OVERDUE']) : null,
             d.round > 1 ? $('<span class="nc-badge st-ANALYSIS">').text($t.fmt(L['ROUND'], d.round)) : null),
             $('<div class="nc-title mt-1" style="font-weight:600">').text(d.title));
@@ -328,12 +331,14 @@ $.DLNFrame = {
         // Alanlar
         const field = function (label, value) { return $('<div class="nc-field">').append($('<label>').text(label), $('<div>').text(value || '—')); };
         $c.append($('<div class="nc-grid">').append(
-            field(L['F_LOCATION'], d.locationName), field(L['F_DEPARTMENT'], d.departmentName), field(L['F_SOURCE'], L['SRC_' + d.source] || d.source),
-            field(L['F_EVENT_PLACE'], d.eventPlace),
+            field(L['F_EVENT_LOCATION'], d.eventLocationName || d.locationName), field(L['F_EVENT_DEPARTMENT'], d.eventDepartmentName || d.departmentName), field(L['F_SOURCE'], L['SRC_' + d.source] || d.source),
+            d.eventPlace ? field(L['F_EVENT_PLACE'], d.eventPlace) : null,
+            d.eventLocationName || d.eventDepartmentName ? field(L['F_REPORTER_ORG'], [d.locationName, d.departmentName].filter(Boolean).join(' / ')) : null,
             field(L['F_DETECTED'], $t.fmtDate(d.detectedDate) + (d.detectedTime ? ' ' + d.detectedTime : '')),
             field(L['F_REPORTER'], d.reporterName + (d.reporterCode ? ' (' + d.reporterCode + ')' : '')), field(L['F_REPORTER_TITLE'], d.reporterTitle),
             d.processCode ? field(L['F_PROCESS_CODE'], L['PRC_' + d.processCode]) : null, d.categoryCode ? field(L['F_CATEGORY_CODE'], L['CAT_' + d.categoryCode]) : null,
             d.staffMode ? field(L['F_RELATED'], d.staffMode === 'NAMED' ? (d.relatedTypes || []).map(function (k) { return L['REL_' + k]; }).join(', ') + (d.staffName ? ': ' + d.staffName : '') : L['REL_' + d.staffMode]) : null,
+            d.late && d.lateReason ? field(L['F_LATE_REASON_SHOWN'], d.lateReason) : null,
             field(L['F_OWNER'], d.ownerName), field(L['F_DUE'], $t.fmtDate(d.dueDate)),
             d.verifyDueDate ? field(L['F_VERIFY_DUE'], $t.fmtDate(d.verifyDueDate)) : null));
         $c.append($t.renderAttachments(d));
@@ -425,6 +430,9 @@ $.DLNFrame = {
         if (can.resubmit) {
             $bar.append($('<button type="button" class="btn btn-sm btn-primary js-resubmit">').append($('<i class="fas fa-paper-plane">'), document.createTextNode(' ' + L['BTN_RESUBMIT'])));
         }
+        if (can.reopenClosed) {
+            $bar.append($('<button type="button" class="btn btn-sm btn-primary js-reopen-closed">').append($('<i class="fas fa-undo-alt">'), document.createTextNode(' ' + L['BTN_REOPEN_CLOSED'])));
+        }
         if (can.reopen) {
             $bar.append($('<button type="button" class="btn btn-sm btn-primary js-reopen">').append($('<i class="fas fa-undo-alt">'), document.createTextNode(' ' + L['BTN_REOPEN'])));
         }
@@ -473,7 +481,7 @@ $.DLNFrame = {
                     : $('<span class="nc-badge">').addClass(a.overdue ? 'nc-late' : 'st-ANALYSIS').text(a.overdue ? L['OVERDUE'] : L['ACT_OPEN']);
                 const $btns = $('<td class="text-right text-nowrap">');
                 if (a.status === 'OPEN' && current) {
-                    if (can.complete && (a.mine || quality || owner)) {
+                    if (can.complete && (a.mine || quality)) {
                         $btns.append($('<button type="button" class="btn btn-sm btn-success js-complete">').attr('data-id', a.actionId).append($('<i class="fas fa-check">'), document.createTextNode(' ' + L['BTN_COMPLETE'])), ' ');
                     }
                     if (can.plan) {
@@ -529,9 +537,11 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const $d = $t.data;
         const L = $d.lang;
-        $('#NC_DESCRIPTION, #NC_CORRECTION, #NC_AFFECTED, #NC_PLACE, #NC_TIME, #NC_TOPIC_NOTE').val('');
+        $('#NC_DESCRIPTION, #NC_CORRECTION, #NC_AFFECTED, #NC_TIME, #NC_TOPIC_NOTE').val('');
         $('#NC_DETECTED').val($t.today());
         $('#NC_URGENT').prop('checked', false);
+        $('#NC_LATE_REASON').val('');
+        $('#NC_DETECTED').attr('max', $t.today());
         $('#NC_FILES').val('');
         const $a = $('#newActions').empty();
         $t.opt.actions.forEach(function (k) {
@@ -563,7 +573,30 @@ $.DLNFrame = {
         $('#wrapDepartment').prop('hidden', !needDep);
         $t.fillSelect($('#NC_LOCATION'), $d.o.locations || [], $('#modalNew'), null, true);
         $t.fillSelect($('#NC_DEPARTMENT'), $d.o.departments, $('#modalNew'), null, true);
+        // Olayın gerçekleştiği yer: önce şube, sonra birim seçilir (varsayılan bildirenin kendi şubesi / birimi; değiştirilebilir)
+        $t.fillSelect($('#NC_EVENT_LOCATION'), $d.o.locations || [], $('#modalNew'), me.locationId || null, true);
+        $t.fillSelect($('#NC_EVENT_DEPARTMENT'), $d.o.departments, $('#modalNew'), me.departmentId || null, true);
+        $t.lateCheck();
         $('#modalNew').modal('show');
+    },
+
+    // Tespit zamanı ile şimdi arasındaki süre 24 saati (Acil ise 3 saati) aşıyorsa uyarı ve sebep alanı açılır; kaydı engellemez
+    lateCheck: function () {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
+        const r = $t.data.o.rules || {};
+        const d = $('#NC_DETECTED').val();
+        const tm = $('#NC_TIME').val();
+        let late = false;
+        if (d) {
+            const at = new Date(d + 'T' + (tm || '23:59') + ':00');
+            const hours = (Date.now() - at.getTime()) / 3600000;
+            const limit = $('#NC_URGENT').is(':checked') ? (r.lateHoursUrgent || 3) : (r.lateHours || 24);
+            late = hours > limit;
+            $('#lateWarn').text($t.fmt(L['LATE_WARN'], limit));
+        }
+        $('#wrapLate').prop('hidden', !late);
+        if (!late) { $('#NC_LATE_REASON').val(''); }
     },
 
     // İlişkili unsur kutuları: tür seçilince ad alanı açılır; "Belirlenemedi"/"Uygulanamaz" seçilince türler temizlenir ve tersi
@@ -584,19 +617,22 @@ $.DLNFrame = {
         const L = $t.data.lang;
         const me = $t.data.o.me || {};
         const data = {
-            TOPIC_ID: $('#NC_TOPIC3').val() || '', TOPIC_NOTE: $.trim($('#NC_TOPIC_NOTE').val()), EVENT_PLACE: $.trim($('#NC_PLACE').val()),
+            TOPIC_ID: $('#NC_TOPIC3').val() || '', TOPIC_NOTE: $.trim($('#NC_TOPIC_NOTE').val()), EVENT_LOCATION_ID: $('#NC_EVENT_LOCATION').val() || '', EVENT_DEPARTMENT_ID: $('#NC_EVENT_DEPARTMENT').val() || '',
             DESCRIPTION: $.trim($('#NC_DESCRIPTION').val()), CORRECTION: $.trim($('#NC_CORRECTION').val()), AFFECTED_REF: $.trim($('#NC_AFFECTED').val()),
             RELATED_TYPES: $('.js-rel:checked').map(function () { return this.value; }).get().join(','), RELATED_NAME: $.trim($('#NC_RELATED_NAME').val()),
             RELATED_NONE: $('.js-rel-none:checked').val() || '',
             ACTIONS: $('#newActions input:checked').map(function () { return this.value; }).get().join(','),
-            DETECTED_DATE: $('#NC_DETECTED').val(), DETECTED_TIME: $('#NC_TIME').val() || '', URGENT: $('#NC_URGENT').is(':checked') ? 'Y' : 'N',
+            DETECTED_DATE: $('#NC_DETECTED').val(), DETECTED_TIME: $('#NC_TIME').val() || '', URGENT: $('#NC_URGENT').is(':checked') ? 'Y' : 'N', LATE_REASON: $.trim($('#NC_LATE_REASON').val()),
             LOCATION_ID: me.hasLocation ? '' : ($('#NC_LOCATION').val() || ''), DEPARTMENT_ID: me.hasDepartment ? '' : ($('#NC_DEPARTMENT').val() || '')
         };
         if (!data.TOPIC_ID) { $t.warn(L['ERR_TOPIC']); return; }
         if (data.RELATED_TYPES && !data.RELATED_NAME) { $t.warn(L['ERR_STAFF_REQUIRED']); return; }
         if (!$('#wrapTopicNote').prop('hidden') && !data.TOPIC_NOTE) { $t.warn(L['ERR_TOPIC_NOTE_REQUIRED']); return; }
         if (data.ACTIONS.split(',').indexOf('AA09') >= 0 && !data.CORRECTION) { $t.warn(L['ERR_ACTION_OTHER_REQUIRED']); return; }
-        if (!data.EVENT_PLACE || !data.DESCRIPTION || !data.DETECTED_DATE || !data.DETECTED_TIME) { $t.warn(L['ERR_NEW_INPUT']); return; }
+        if (data.DETECTED_DATE && data.DETECTED_TIME && new Date(data.DETECTED_DATE + 'T' + data.DETECTED_TIME + ':00').getTime() > Date.now()) { $t.warn(L['ERR_DETECTED_TIME_FUTURE']); return; }
+        if (!data.DESCRIPTION || !data.DETECTED_DATE || !data.DETECTED_TIME) { $t.warn(L['ERR_NEW_INPUT']); return; }
+        if (($t.data.o.locations || []).length > 0 && !data.EVENT_LOCATION_ID) { $t.warn(L['ERR_EVENT_LOCATION']); return; }
+        if (!data.EVENT_DEPARTMENT_ID) { $t.warn(L['ERR_EVENT_DEPARTMENT']); return; }
         if (!me.hasDepartment && !data.DEPARTMENT_ID) { $t.warn(L['ERR_NEW_INPUT']); return; }
         if (!me.hasLocation && ($t.data.o.locations || []).length > 0 && !data.LOCATION_ID) { $t.warn(L['ERR_LOCATION']); return; }
         const files = $('#NC_FILES')[0].files;
@@ -806,9 +842,15 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const $d = $t.data;
         $t.fillSelect($('#EV_OWNER'), $d.o.users, $('#modalEvaluate'), null, true);
-        $t.fillSelect($('#EV_SEVERITY'), $t.opt.severities.map(function (s) { return { id: s, text: $d.lang['SEV_' + s] }; }), $('#modalEvaluate'), null, true);
-        const due = new Date(); due.setDate(due.getDate() + 30);
+        // Kritiklik yalnızca risk bölümünde sorulur; burada salt okunur gösterilir ve termin önerisi ona (ve Acil işaretine) göre gelir
+        const sev = $d.d.severity;
+        const days = ($d.o.rules || {}).dueDays || {};
+        const n = $d.d.urgent ? days.URGENT : days[sev];
+        $('#EV_SEVERITY').attr('class', 'nc-badge sev-' + sev).text($d.d.riskHarm ? $d.lang['SEV_' + sev] : '—');
+        $('#EV_URGENT').prop('hidden', !$d.d.urgent);
+        const due = new Date(); due.setDate(due.getDate() + (n || 30));
         $('#EV_DUE').val($t.isoDate(due));
+        $('#EV_DUE_HINT').text($t.fmt($d.lang['DUE_SUGGEST'], n || 30, $d.d.urgent ? $d.lang['URGENT'] : $d.lang['SEV_' + sev]));
         $('#EV_REASON').val('');
         $t.setEvalMode('accept');
         $('#modalEvaluate').modal('show');
@@ -825,9 +867,9 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const L = $t.data.lang;
         const accept = $t.data.evalMode === 'accept';
-        const data = { NC_ID: $t.data.currentId, ACCEPT: accept ? 'Y' : 'N', SEVERITY: $('#EV_SEVERITY').val() || '', OWNER_ID: $('#EV_OWNER').val(), DUE_DATE: $('#EV_DUE').val(), REASON: $.trim($('#EV_REASON').val()) };
-        if (accept && (!data.SEVERITY || !data.OWNER_ID || !data.DUE_DATE)) { $t.warn(L['ERR_EVAL_INPUT']); return; }
-        if (!accept && !data.REASON) { $t.warn(L['ERR_REJECT_REASON']); return; }
+        const data = { NC_ID: $t.data.currentId, ACCEPT: accept ? 'Y' : 'N', OWNER_ID: $('#EV_OWNER').val(), DUE_DATE: $('#EV_DUE').val(), REASON: $.trim($('#EV_REASON').val()) };
+        if (accept && (!data.OWNER_ID || !data.DUE_DATE)) { $t.warn(L['ERR_EVAL_INPUT']); return; }
+        if (!accept && data.REASON.length < 10) { $t.warn(L['ERR_REJECT_REASON']); return; }
         $t.request('setEvaluate', data, function (result) {
             $('#modalEvaluate').modal('hide');
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
@@ -864,10 +906,26 @@ $.DLNFrame = {
     },
 
 
-    openReopen: function () {
+    // closed = true: kapanmış kaydı yeniden aç (hedef aşama seçilir); değilse geçersiz sayılanı yeniden aç
+    openReopen: function (closed) {
         const $t = $.DLNFrame;
         const $d = $t.data;
-        $('#reopenPrevious').text($d.lang['F_REJECT_REASON'] + ': ' + ($d.d.rejectReason || '—'));
+        const L = $d.lang;
+        $d.reopenClosed = !!closed;
+        $('#modalReopenLabel').text(L[closed ? 'REOPEN_CLOSED_TITLE' : 'REOPEN_TITLE']);
+        $('#reopenLabel').text(L[closed ? 'F_REOPEN_CLOSED_REASON' : 'F_REOPEN_REASON']);
+        $('#reopenHint').text(L[closed ? 'REOPEN_CLOSED_HINT' : 'REOPEN_HINT']);
+        $('#wrapReopenTarget').prop('hidden', !closed);
+        if (closed) {
+            const hasActions = ($d.d.actions || []).some(function (a) { return a.round === $d.d.round; });
+            const targets = [['REPORTED', L['RT_REPORTED']]];
+            if ($d.d.ownerId) { targets.push(['ANALYSIS', L['RT_ANALYSIS']]); }
+            if (hasActions) { targets.push(['VERIFY', L['RT_VERIFY']]); }
+            $t.fillSelect($('#RO_TARGET'), targets.map(function (x) { return { id: x[0], text: x[1] }; }), $('#modalReopen'), null, true);
+            $('#reopenPrevious').text(L['F_CLOSED_AT'] + ': ' + ($d.d.closedAt || '—'));
+        } else {
+            $('#reopenPrevious').text(L['F_REJECT_REASON'] + ': ' + ($d.d.rejectReason || '—'));
+        }
         $('#RO_REASON').val('');
         $('#modalReopen').modal('show');
     },
@@ -875,8 +933,10 @@ $.DLNFrame = {
     saveReopen: function () {
         const $t = $.DLNFrame;
         const reason = $.trim($('#RO_REASON').val());
-        if (!reason) { $t.warn($t.data.lang['ERR_CHANGE_REASON']); return; }
-        $t.request('setReopen', { NC_ID: $t.data.currentId, REASON: reason }, function (result) {
+        const closed = $t.data.reopenClosed;
+        if (reason.length < 10) { $t.warn($t.data.lang['ERR_CHANGE_REASON']); return; }
+        if (closed && !$('#RO_TARGET').val()) { $t.warn($t.data.lang['ERR_REOPEN_TARGET']); return; }
+        $t.request(closed ? 'setReopenClosed' : 'setReopen', closed ? { NC_ID: $t.data.currentId, REASON: reason, TARGET: $('#RO_TARGET').val() } : { NC_ID: $t.data.currentId, REASON: reason }, function (result) {
             $('#modalReopen').modal('hide');
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.data.filter = 'ALL';
@@ -890,10 +950,11 @@ $.DLNFrame = {
         const L = $t.data.lang;
         const d = $t.data.d;
         $t.data.reasonMode = mode;
-        $('#modalReasonLabel').text(L[mode === 'RETURN' ? 'RETURN_TITLE' : 'CLOSE_NC_TITLE']);
-        $('#reasonLabel').text(L[mode === 'RETURN' ? 'F_RETURN_REASON' : 'F_CLOSE_NOTE']);
-        $('#reasonHint').text(L[mode === 'RETURN' ? 'RETURN_HINT' : 'CLOSE_NC_HINT']);
-        $('#reasonBtn').text(L[mode === 'RETURN' ? 'BTN_RETURN_SAVE' : 'BTN_CLOSE_SAVE']);
+        const re = mode === 'REASSESS' || mode === 'REEVAL';
+        $('#modalReasonLabel').text(L[re ? 'REASSESS_TITLE' : (mode === 'RETURN' ? 'RETURN_TITLE' : 'CLOSE_NC_TITLE')]);
+        $('#reasonLabel').text(L[re ? 'F_CHANGE_REASON' : (mode === 'RETURN' ? 'F_RETURN_REASON' : 'F_CLOSE_NOTE')]);
+        $('#reasonHint').text(L[re ? 'REASSESS_HINT' : (mode === 'RETURN' ? 'RETURN_HINT' : 'CLOSE_NC_HINT')]);
+        $('#reasonBtn').text(L[re ? 'BTN_REASSESS_SAVE' : (mode === 'RETURN' ? 'BTN_RETURN_SAVE' : 'BTN_CLOSE_SAVE')]);
         const $ctx = $('#reasonContext');
         if (mode === 'CLOSE') {
             $ctx.prop('hidden', false).empty().append($('<div>').append($('<b>').text(L['F_DECISION'] + ': '), document.createTextNode(L['DEC_' + d.decision] || d.decision || '—')),
@@ -910,7 +971,16 @@ $.DLNFrame = {
         const L = $t.data.lang;
         const mode = $t.data.reasonMode;
         const text = $.trim($('#RS_REASON').val());
-        if (!text) { $t.warn(L[mode === 'RETURN' ? 'ERR_RETURN_REASON' : 'ERR_CLOSE_NOTE']); return; }
+        if (mode === 'REASSESS' || mode === 'REEVAL') {
+            if (text.length < 10) { $t.warn(L['ERR_CHANGE_REASON']); return; }
+            $t.request(mode === 'REASSESS' ? 'setAssessment' : 'setEvaluation', $.extend({}, $t.data.pendingChange, { CHANGE_REASON: text }), function (result) {
+                $('#modalReason').modal('hide');
+                $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
+                $t.reload();
+            });
+            return;
+        }
+        if (text.length < 10) { $t.warn(L[mode === 'RETURN' ? 'ERR_RETURN_REASON' : 'ERR_CLOSE_NOTE']); return; }
         const data = mode === 'RETURN' ? { NC_ID: $t.data.currentId, REASON: text } : { NC_ID: $t.data.currentId, NOTE: text };
         $t.request(mode === 'RETURN' ? 'setReturn' : 'setCloseNoCapa', data, function (result) {
             $('#modalReason').modal('hide');
@@ -937,7 +1007,7 @@ $.DLNFrame = {
         const L = $t.data.lang;
         const data = { NC_ID: $t.data.currentId, DESCRIPTION: $.trim($('#RS_DESCRIPTION').val()), CORRECTION: $.trim($('#RS_CORRECTION').val()), NOTE: $.trim($('#RS_NOTE').val()) };
         if (!data.DESCRIPTION) { $t.warn(L['ERR_DESCRIPTION']); return; }
-        if (!data.NOTE) { $t.warn(L['ERR_RESUBMIT_NOTE']); return; }
+        if (data.NOTE.length < 10) { $t.warn(L['ERR_RESUBMIT_NOTE']); return; }
         const files = $('#RS_FILES')[0].files;
         const bad = $t.checkFiles(files, ($t.data.d.attachments || []).length);
         if (bad) { $t.warn(bad); return; }
@@ -956,6 +1026,8 @@ $.DLNFrame = {
 
     saveAnalysis: function () {
         const $t = $.DLNFrame;
+        const root = $.trim($('#detail .js-root').val());
+        if (root && root.length < 10) { $t.warn($t.data.lang['ERR_ROOT_CAUSE_SHORT']); return; }
         $t.request('setAnalysis', { NC_ID: $t.data.currentId, ROOT_CAUSE: $.trim($('#detail .js-root').val()), CORRECTION: $.trim($('#detail .js-correction').val()) }, function (result) {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
@@ -1036,14 +1108,28 @@ $.DLNFrame = {
         $d.completeId = id;
         $('#completeAction').text(a ? a.description : '');
         $('#CP_NOTE').val('');
+        $('#CP_FILES').val('');
+        $('#CP_NOFILE').prop('checked', false);
         $('#modalComplete').modal('show');
     },
 
     saveComplete: function () {
         const $t = $.DLNFrame;
         const note = $.trim($('#CP_NOTE').val());
-        if (!note) { $t.warn($t.data.lang['ERR_DONE_NOTE']); return; }
-        $t.request('setComplete', { ACTION_ID: $t.data.completeId, NOTE: note }, function (result) {
+        if (note.length < 10) { $t.warn($t.data.lang['ERR_DONE_NOTE']); return; }
+        const files = $('#CP_FILES')[0].files;
+        const noFile = $('#CP_NOFILE').is(':checked');
+        if (!files.length && !noFile) { $t.warn($t.data.lang['ERR_EVIDENCE_REQUIRED']); return; }
+        if (files.length) {
+            const bad = $t.checkFiles(files, ($t.data.d.attachments || []).length);
+            if (bad) { $t.warn(bad); return; }
+        }
+        const fd = new FormData();
+        fd.append('ACTION_ID', $t.data.completeId);
+        fd.append('NOTE', note);
+        fd.append('NO_EVIDENCE', files.length ? 'N' : 'Y');
+        Array.prototype.forEach.call(files, function (f) { fd.append('FILES[]', f, f.name); });
+        $t.requestForm('setComplete', fd, function (result) {
             $('#modalComplete').modal('hide');
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
@@ -1053,8 +1139,16 @@ $.DLNFrame = {
     openVerify: function () {
         const $t = $.DLNFrame;
         $('#VF_NOTE').val('');
-        $('#VF_RECUR button').removeClass('active').filter('[data-value="N"]').addClass('active');
-        $t.setVerifyMode('Y');
+        $('#VF_RECUR button').removeClass('active');   // seçimler boş gelir: kalite bilinçli seçer
+        $t.data.verifyMode = null;
+        $('#verifyMode .btn').removeClass('active');
+        $('#verifyHint').text('');
+        // Doğrulama süresi dolmadan kapatmada gerekçe istenir
+        const vd = $t.data.d.verifyDueDate;
+        $t.data.verifyEarly = !!vd && vd > $t.isoDate(new Date());
+        $('#VF_EARLY').val('');
+        $('#earlyHint').text($t.data.verifyEarly ? $t.fmt($t.data.lang['EARLY_HINT'], $t.fmtDate(vd)) : '');
+        $('#wrapEarly').prop('hidden', !$t.data.verifyEarly);
         $('#modalVerify').modal('show');
     },
 
@@ -1069,10 +1163,14 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const $d = $t.data;
         const note = $.trim($('#VF_NOTE').val());
-        if ($d.verifyMode === 'N' && !note) { $t.warn($d.lang['ERR_VERIFY_NOTE']); return; }
-        const recur = $('#VF_RECUR button.active').data('value') || 'N';
+        if (!$d.verifyMode) { $t.warn($d.lang['ERR_VERIFY_MODE']); return; }
+        const recur = $('#VF_RECUR button.active').data('value') || '';
+        if (!recur) { $t.warn($d.lang['ERR_RECURRED']); return; }
+        if (note.length < 10) { $t.warn($d.lang['ERR_VERIFY_NOTE']); return; }
         if ($d.verifyMode === 'Y' && recur === 'Y') { $t.warn($d.lang['ERR_EFFECTIVE_RECURRED']); return; }
-        $t.request('setVerify', { NC_ID: $d.currentId, EFFECTIVE: $d.verifyMode, RECURRED: recur, NOTE: note }, function (result) {
+        const early = $.trim($('#VF_EARLY').val());
+        if ($d.verifyMode === 'Y' && $d.verifyEarly && early.length < 10) { $t.warn($d.lang['ERR_EARLY_REASON']); return; }
+        $t.request('setVerify', { NC_ID: $d.currentId, EFFECTIVE: $d.verifyMode, RECURRED: recur, NOTE: note, EARLY_REASON: $d.verifyMode === 'Y' && $d.verifyEarly ? early : '' }, function (result) {
             $('#modalVerify').modal('hide');
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
@@ -1099,7 +1197,7 @@ $.DLNFrame = {
         const field = function (label, $el, cls) { return $('<div>').addClass(cls || '').append($('<label>').text(label), $el); };
         const $f = $('<div class="nc-assess">').attr('data-restart', restart ? '1' : '');
         if ($t.data.o && $t.data.o.quality) {
-            $f.append(field(L['F_SEVERITY'], $t.seg('severity', [['MINOR', L['SEV_MINOR'], 'is-ok'], ['MAJOR', L['SEV_MAJOR'], ''], ['CRITICAL', L['SEV_CRITICAL'], 'is-warn']], v.severity)));
+            $f.append(field(L['F_SEVERITY'], $t.seg('severity', [['MINOR', L['SEV_MINOR'], 'is-ok'], ['MAJOR', L['SEV_MAJOR'], ''], ['CRITICAL', L['SEV_CRITICAL'], 'is-warn']], v.riskHarm ? v.severity : null)));   // risk bölümü kaydedilmediyse kritiklik boş gelir
         }
         $f.append(
             field(L['F_RISK_HARM'], $t.seg('harm', [lv('HIGH'), lv('LOW')], v.riskHarm)),
@@ -1165,8 +1263,11 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const L = $t.data.lang;
         const data = $.extend({ NC_ID: $t.data.currentId }, $t.readAssessment($('#detail .nc-assess')));
+        if (!data.SEVERITY) { $t.warn(L['ERR_SEVERITY_REQUIRED']); return; }
+        if (!data.RISK_HARM || !data.RISK_RECURRENCE || !data.RISK_IMPACT) { $t.warn(L['ERR_RISK_REQUIRED']); return; }
         if (data.STOP_ANALYSIS === 'Y' && !data.STOP_REASON) { $t.warn(L['ERR_STOP_REASON_REQUIRED']); return; }
         if (data.PATIENT_INFORMED === 'Y' && !data.PATIENT_INFORMER) { $t.warn(L['ERR_INFORMER_REQUIRED']); return; }
+        if ($t.data.d.status !== 'REPORTED') { $t.data.pendingChange = data; $t.openReason('REASSESS'); return; }   // kabulden sonra gerekçeli yeniden değerlendirme
         $t.request('setAssessment', data, function (result) {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
@@ -1237,10 +1338,12 @@ $.DLNFrame = {
         const data = { NC_ID: $t.data.currentId, IMPACT: seg('impact'), IMPACT_NOTE: val('impactNote'), CORRECTION_OK: seg('correctionOk'), SYSTEMIC: seg('systemic'),
             DECISION: seg('decision'), DECISION_NOTE: val('decisionNote'),
             REPEAT: seg('repeat'), REPEAT_NOTE: val('repeatNote'), SCOPE: seg('scope'), SCOPE_NOTE: val('scopeNote') };
-        if ((data.IMPACT === 'YES' || data.IMPACT === 'NO') && !data.IMPACT_NOTE) { $t.warn(L['ERR_IMPACT_NOTE_REQUIRED']); return; }
-        if (data.REPEAT === 'YES' && !data.REPEAT_NOTE) { $t.warn(L['ERR_REPEAT_NOTE_REQUIRED']); return; }
-        if (data.DECISION && !data.DECISION_NOTE) { $t.warn(L['ERR_DECISION_NOTE_REQUIRED']); return; }
+        if ((data.IMPACT === 'YES' || data.IMPACT === 'NO') && data.IMPACT_NOTE.length < 10) { $t.warn(L['ERR_IMPACT_NOTE_REQUIRED']); return; }
+        if (data.REPEAT === 'YES' && data.REPEAT_NOTE.length < 10) { $t.warn(L['ERR_REPEAT_NOTE_REQUIRED']); return; }
+        if (data.DECISION && data.DECISION_NOTE.length < 10) { $t.warn(L['ERR_DECISION_NOTE_REQUIRED']); return; }
+        if (!data.IMPACT || !data.CORRECTION_OK || !data.DECISION) { $t.warn(L['ERR_EVAL_INCOMPLETE']); return; }
         if (data.DECISION === 'ENOUGH' && data.CORRECTION_OK !== 'Y') { $t.warn(L['ERR_ENOUGH_NEEDS_VERIFIED']); return; }
+        if ($t.data.d.status !== 'REPORTED') { $t.data.pendingChange = data; $t.openReason('REEVAL'); return; }
         $t.request('setEvaluation', data, function (result) {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();

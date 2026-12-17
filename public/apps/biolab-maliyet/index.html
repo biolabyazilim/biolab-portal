@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../../lib/plugins/fontawesome-free-5.14.0-web/css/all.min.css">
 
     <link rel="stylesheet" href="../../lib/plugins/bootstrap/css/bootstrap.min.css">
-    <link rel="stylesheet" href="./css/hb.css?v=1.3.1">
+    <link rel="stylesheet" href="./css/hb.css?v=1.3.6">
 
 
     <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
@@ -29,6 +29,14 @@
     </button>
     <span class="hb-brand">Maliyet</span>
     <span class="hb-brand-sub">· Test maliyet çalışmaları</span>
+
+    <!-- Açık ekranda seçili maliyet çalışması (app.js doldurur; tıklanınca ekrandaki seçim kutusu açılır) -->
+    <button type="button" class="hb-study" id="studyBadge" hidden title="Maliyet çalışmasını değiştirmek için tıklayın">
+        <span class="hb-study-dot" aria-hidden="true"></span>
+        <span class="hb-study-label">Çalışma</span>
+        <span class="hb-study-name js-study-name"></span>
+        <span class="hb-study-status js-study-status"></span>
+    </button>
 
     <div class="hb-user">
         <i class="fas fa-user-circle"></i>
@@ -58,6 +66,6 @@
 
 <script src="../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
 <script src="../../lib/app/js/portal-menu.js?v=1.0.3"></script>
-<script src="./js/app.js?v=1.3.2"></script>
+<script src="./js/app.js?v=1.3.7"></script>
 </body>
 </html>
