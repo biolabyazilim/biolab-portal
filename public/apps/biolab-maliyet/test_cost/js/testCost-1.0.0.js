@@ -103,6 +103,7 @@ $.DLNFrame = {
         $('#ADD_QTY').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $t.addLine(); } });
         $('#btnRecipeSave').on('click', $t.saveRecipe);
         $('#btnExcelPathology').on('click', $t.exportPathology);
+        $('#btnExcel').on('click', $t.exportList);
         $('#modalCost').on('hidden.bs.modal', function () { $('#jqGrid').jqGrid('resetSelection'); });
     },
 
@@ -580,6 +581,51 @@ $.DLNFrame = {
             type: 'POST',
             dataType: 'json',
             data: { STUDY_ID: $('#STUDY_ID').val() },
+            beforeSend: function () { $btn.prop('disabled', true).find('i').attr('class', 'fas fa-circle-notch fa-spin'); },
+            success: function (result) {
+                if (result && result['resCode'] === 0 && result['resObject'] && result['resObject']['url']) {
+                    window.location.href = result['resObject']['url'];   // ek olarak gelir; sayfa değişmez
+                } else {
+                    $.fn.ntyi({ type: 'error', layout: 'topRight', text: (result && result['resMsg']) || 'Excel hazırlanamadı.' });
+                }
+            },
+            error: function () { $.fn.ntyi({ type: 'error', layout: 'topRight', text: 'Sunucuya ulaşılamadı.' }); },
+            complete: function () { $btn.prop('disabled', false).find('i').attr('class', 'fas fa-file-excel'); }
+        });
+    },
+
+    // Ekrandaki liste Excel'i (getExcel): sekme, filtreler, arama ve sıralama listeyle aynı; tüm sayfalar
+    exportList: function () {
+        const $t = $.DLNFrame;
+        const $btn = $('#btnExcel');
+        if (!$('#STUDY_ID').val()) {
+            $.fn.ntyi({ type: 'error', layout: 'topRight', text: 'Excel için bir maliyet çalışması seçin.' });
+            return;
+        }
+        const $g = $('#jqGrid');
+        // Excel'in başına yazılan filtre özeti: "Fiyatı eksik · Patoloji · arama: boya"
+        const parts = [];
+        if ($t.data.tab && $t.data.tab !== 'all') { parts.push($t.statusLabel($t.data.tab)); }
+        ['#F_LAB_UNIT', '#F_SERVICE_GROUP_ID', '#F_COST_METHOD'].forEach(function (id) {
+            if ($(id).val()) { parts.push($.trim($(id).find('option:selected').text())); }
+        });
+        const q = $.trim($('#SEARCH').val());
+        if (q) { parts.push('arama: ' + q); }
+        $.ajaxq('frame', {
+            url: proxyPath + modulePath + 'getExcel',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+                STUDY_ID: $('#STUDY_ID').val(),
+                TAB: $t.data.tab,
+                LAB_UNIT: $('#F_LAB_UNIT').val() || '',
+                SERVICE_GROUP_ID: $('#F_SERVICE_GROUP_ID').val() || '',
+                COST_METHOD: $('#F_COST_METHOD').val() || '',
+                Q: q,
+                sidx: $g.jqGrid('getGridParam', 'sortname') || '',
+                sord: $g.jqGrid('getGridParam', 'sortorder') || '',
+                FILTER_TEXT: parts.join(' · ')
+            },
             beforeSend: function () { $btn.prop('disabled', true).find('i').attr('class', 'fas fa-circle-notch fa-spin'); },
             success: function (result) {
                 if (result && result['resCode'] === 0 && result['resObject'] && result['resObject']['url']) {

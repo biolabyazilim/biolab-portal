@@ -10,6 +10,7 @@
  *                   fiyat ve kurlarıyla; filtre / sıralama / sayfalama hesaptan sonra PHP'de yapılır (maliyete göre sıralanabilsin)
  *   getSelectedId → seçilen testin reçetesi / bileşenleri, kırılımı ve eksikleri
  *   setRecipe     → reçeteyi kaydeder (malzeme + hasta başı miktar); kayıttan sonra test yeniden hesaplanır
+ *   getExcel      → ekrandaki liste (filtre + sekme + sıralama aynı, tüm sayfalar) Excel'i; indirme adresi döner (/api/pdf.php)
  *   getExcelPathology → PATOLOJİ sayfası düzeninde Excel (Biolab\Core\Mlyt\PathologyExport); indirme adresi döner (/api/pdf.php)
  *
  * Hesaplamalı (birleşik) testlerin bileşenleri burada değiştirilmez; maliyetleri bileşenlerin toplamıdır.
@@ -151,80 +152,10 @@ switch ($query) {
         $execType = ET_JQGRID;
         try{
             $study = tcFindStudy($db, (int) ($_POST["STUDY_ID"] ?? 0), $companyId);
-
-            $where = "";
-            $params = array("COMPANY_ID" => $companyId);
-            if (isset(TC_UNIT_NAMES[$_POST["LAB_UNIT"] ?? ""])) {
-                $where .= " AND t.labUnit = :LAB_UNIT";
-                $params["LAB_UNIT"] = $_POST["LAB_UNIT"];
-            }
-            if ((int) ($_POST["SERVICE_GROUP_ID"] ?? 0) > 0) {
-                $where .= " AND g.serviceGroupId = :SERVICE_GROUP_ID";
-                $params["SERVICE_GROUP_ID"] = (int) $_POST["SERVICE_GROUP_ID"];
-            }
-            if (isset(TC_METHOD_NAMES[$_POST["COST_METHOD"] ?? ""])) {
-                $where .= " AND t.costMethod = :COST_METHOD";
-                $params["COST_METHOD"] = $_POST["COST_METHOD"];
-            }
-            $q = trim((string) ($_POST["Q"] ?? ""));
-            if ($q !== "") {
-                $where .= " AND (t.testCode LIKE :Q_LIKE OR t.testName LIKE :Q_LIKE)";
-                $params["Q_LIKE"] = "%" . $q . "%";
-            }
-
-            // Pasif testler maliyet çalışmasına girmez
-            $tests = $db->createQuery("
-                SELECT t.testId, t.testCode, t.testName, g.serviceGroupName, t.labUnit, t.costMethod, t.pathologyLevel, t.sourceMaterialText
-                  FROM BIO\MLYT\Test t
-                  JOIN t.serviceGroup g
-                 WHERE IDENTITY(t.company) = :COMPANY_ID AND t.recordFl > 0 AND t.activeFl = 'Y'
-            " . $where)->setParameters($params)->getArrayResult();
-
-            $calc = new CostCalculator($db, $companyId, $study?->getStudyId(), $sessionLang);
-            $counts = array("all" => 0);
-            $rowsAll = array();
-            foreach ($tests as $t) {
-                $res = $calc->result((int) $t["testId"]);
-                $counts["all"]++;
-                $counts[$res["status"]] = ($counts[$res["status"]] ?? 0) + 1;
-                $rowsAll[] = array(
-                    "t_testId"             => (int) $t["testId"],
-                    "t_testCode"           => $t["testCode"],
-                    "t_testName"           => $t["testName"],
-                    "g_serviceGroupName"   => $t["serviceGroupName"],
-                    "t_labUnitName"        => TC_UNIT_NAMES[$t["labUnit"]][$li] ?? $t["labUnit"],
-                    "t_costMethod"         => $t["costMethod"],
-                    "t_costMethodName"     => TC_METHOD_NAMES[$t["costMethod"]][$li] ?? $t["costMethod"],
-                    "t_pathologyLevel"     => $t["pathologyLevel"],
-                    "t_sourceMaterialText" => $t["sourceMaterialText"],
-                    "cost"                 => $res["cost"],
-                    "status"               => $res["status"],
-                    "statusText"           => $calc->statusText($res["status"]),
-                    "missing"              => array_slice($res["missing"], 0, 3),
-                    "missingCount"         => count($res["missing"]),
-                    "lineCount"            => count($res["lines"]),
-                );
-            }
-
-            $tab = (string) ($_POST["TAB"] ?? "all");
-            $rows = $tab === "all" ? $rowsAll : array_values(array_filter($rowsAll, fn ($r) => $r["status"] === $tab));
+            list($rows, $counts) = tcListRows($db, $companyId, $study, $_POST, $sessionLang, $li);
+            foreach ($rows as &$r) { $r["missing"] = array_slice($r["missing"], 0, 3); }
+            unset($r);
             $totalRecords = count($rows);
-
-            // Sıralama: izin listesi; maliyet boş olanlar her zaman sonda
-            $sortMap = array("t.testCode" => "t_testCode", "t.testName" => "t_testName", "g.serviceGroupName" => "g_serviceGroupName",
-                             "t.costMethod" => "t_costMethodName", "cost" => "cost", "status" => "statusText");
-            $sortKey = $sortMap[$_POST["sidx"] ?? ""] ?? "t_testName";
-            $desc = strtoupper($_POST["sord"] ?? "") === "DESC";
-            $collator = class_exists("Collator") ? new Collator("tr_TR") : null;   // Türkçe sıra (Ç, Ğ, İ, Ö, Ş, Ü)
-            usort($rows, function ($a, $b) use ($sortKey, $desc, $collator) {
-                if ($sortKey === "cost") {
-                    if ($a["cost"] === null || $b["cost"] === null) { return ($a["cost"] === null) <=> ($b["cost"] === null); }
-                    $c = $a["cost"] <=> $b["cost"];
-                } else {
-                    $c = $collator ? $collator->compare((string) $a[$sortKey], (string) $b[$sortKey]) : strcmp((string) $a[$sortKey], (string) $b[$sortKey]);
-                }
-                return ($desc ? -$c : $c) ?: ($a["t_testId"] <=> $b["t_testId"]);
-            });
 
             $perPage = max(1, (int) ($_POST["rows"] ?? 25));
             $page = max(1, (int) ($_POST["page"] ?? 1));
@@ -447,6 +378,26 @@ switch ($query) {
         }
         break;
 
+    // Ekrandaki liste Excel'i: seçili çalışma + sekme + filtreler + arama + sıralama ekrandakiyle aynı; sayfalama yok (tüm satırlar)
+    case "getExcel":
+        $execType = ET_CUSTOM;
+        try{
+            $study = tcFindStudy($db, (int) ($_POST["STUDY_ID"] ?? 0), $companyId);
+            if ($study === null) { $resCode = 20; $resMsg = "Excel için bir maliyet çalışması seçin."; break; }
+            list($rows) = tcListRows($db, $companyId, $study, $_POST, $sessionLang, $li);
+            $bytes = tcListExcel($rows, $study, (string) ($_POST["FILTER_TEXT"] ?? ""));
+            $fileName = "Test maliyetleri - " . preg_replace('/[\\\\\/:*?"<>|]/u', " ", $study->getStudyName()) . " - " . date("d.m.Y") . ".xlsx";
+            $token = \Biolab\Core\Http\PdfHandoff::stash($bytes, $fileName,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            $resObject = array("url" => "/api/pdf.php?t=" . $token, "fileName" => $fileName, "count" => count($rows));
+            $resCode = 0;
+            $resMsg = "Excel hazır";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     default:
         $resCode = 9000;
         $resMsg = "Bilinmeyen işlem: " . $query;
@@ -466,6 +417,125 @@ function tcFindTest($db, int $testId, int $companyId): ?Test
     if ($testId <= 0) { return null; }
     $t = $db->getRepository(Test::class)->findOneBy(array("testId" => $testId, "company" => $companyId));
     return ($t !== null && !$t->isDeleted()) ? $t : null;
+}
+
+/**
+ * Liste satırları (jqGrid ve Excel ortak): filtreler (LAB_UNIT, SERVICE_GROUP_ID, COST_METHOD, Q) sorguda,
+ * sekme (TAB) ve sıralama (sidx / sord) hesaptan sonra uygulanır. Dönüş: [satırlar (eksiklerin tamamı), durum sayıları]
+ */
+function tcListRows($db, int $companyId, ?Study $study, array $post, string $sessionLang, int $li): array
+{
+    $where = "";
+    $params = array("COMPANY_ID" => $companyId);
+    if (isset(TC_UNIT_NAMES[$post["LAB_UNIT"] ?? ""])) {
+        $where .= " AND t.labUnit = :LAB_UNIT";
+        $params["LAB_UNIT"] = $post["LAB_UNIT"];
+    }
+    if ((int) ($post["SERVICE_GROUP_ID"] ?? 0) > 0) {
+        $where .= " AND g.serviceGroupId = :SERVICE_GROUP_ID";
+        $params["SERVICE_GROUP_ID"] = (int) $post["SERVICE_GROUP_ID"];
+    }
+    if (isset(TC_METHOD_NAMES[$post["COST_METHOD"] ?? ""])) {
+        $where .= " AND t.costMethod = :COST_METHOD";
+        $params["COST_METHOD"] = $post["COST_METHOD"];
+    }
+    $q = trim((string) ($post["Q"] ?? ""));
+    if ($q !== "") {
+        $where .= " AND (t.testCode LIKE :Q_LIKE OR t.testName LIKE :Q_LIKE)";
+        $params["Q_LIKE"] = "%" . $q . "%";
+    }
+
+    // Pasif testler maliyet çalışmasına girmez
+    $tests = $db->createQuery("
+        SELECT t.testId, t.testCode, t.testName, g.serviceGroupName, t.labUnit, t.costMethod, t.pathologyLevel, t.sourceMaterialText
+          FROM BIO\MLYT\Test t
+          JOIN t.serviceGroup g
+         WHERE IDENTITY(t.company) = :COMPANY_ID AND t.recordFl > 0 AND t.activeFl = 'Y'
+    " . $where)->setParameters($params)->getArrayResult();
+
+    $calc = new CostCalculator($db, $companyId, $study?->getStudyId(), $sessionLang);
+    $counts = array("all" => 0);
+    $rowsAll = array();
+    foreach ($tests as $t) {
+        $res = $calc->result((int) $t["testId"]);
+        $counts["all"]++;
+        $counts[$res["status"]] = ($counts[$res["status"]] ?? 0) + 1;
+        $rowsAll[] = array(
+            "t_testId"             => (int) $t["testId"],
+            "t_testCode"           => $t["testCode"],
+            "t_testName"           => $t["testName"],
+            "g_serviceGroupName"   => $t["serviceGroupName"],
+            "t_labUnitName"        => TC_UNIT_NAMES[$t["labUnit"]][$li] ?? $t["labUnit"],
+            "t_costMethod"         => $t["costMethod"],
+            "t_costMethodName"     => TC_METHOD_NAMES[$t["costMethod"]][$li] ?? $t["costMethod"],
+            "t_pathologyLevel"     => $t["pathologyLevel"],
+            "t_sourceMaterialText" => $t["sourceMaterialText"],
+            "cost"                 => $res["cost"],
+            "status"               => $res["status"],
+            "statusText"           => $calc->statusText($res["status"]),
+            "missing"              => $res["missing"],
+            "missingCount"         => count($res["missing"]),
+            "lineCount"            => count($res["lines"]),
+        );
+    }
+
+    $tab = (string) ($post["TAB"] ?? "all");
+    $rows = $tab === "all" ? $rowsAll : array_values(array_filter($rowsAll, fn ($r) => $r["status"] === $tab));
+
+    // Sıralama: izin listesi; maliyet boş olanlar her zaman sonda
+    $sortMap = array("t.testCode" => "t_testCode", "t.testName" => "t_testName", "g.serviceGroupName" => "g_serviceGroupName",
+                     "t.costMethod" => "t_costMethodName", "cost" => "cost", "status" => "statusText");
+    $sortKey = $sortMap[$post["sidx"] ?? ""] ?? "t_testName";
+    $desc = strtoupper($post["sord"] ?? "") === "DESC";
+    $collator = class_exists("Collator") ? new Collator("tr_TR") : null;   // Türkçe sıra (Ç, Ğ, İ, Ö, Ş, Ü)
+    usort($rows, function ($a, $b) use ($sortKey, $desc, $collator) {
+        if ($sortKey === "cost") {
+            if ($a["cost"] === null || $b["cost"] === null) { return ($a["cost"] === null) <=> ($b["cost"] === null); }
+            $c = $a["cost"] <=> $b["cost"];
+        } else {
+            $c = $collator ? $collator->compare((string) $a[$sortKey], (string) $b[$sortKey]) : strcmp((string) $a[$sortKey], (string) $b[$sortKey]);
+        }
+        return ($desc ? -$c : $c) ?: ($a["t_testId"] <=> $b["t_testId"]);
+    });
+
+    return array($rows, $counts);
+}
+
+/** Liste Excel'i: başlık (çalışma, filtre, tarih) + tablo + toplam; filtreli, donmuş başlık */
+function tcListExcel(array $rows, Study $study, string $filterText): string
+{
+    $W = \Biolab\Core\Mlyt\XlsxWriter::class;
+    $w = new \Biolab\Core\Mlyt\XlsxWriter();
+    $s = $w->sheet("Test maliyetleri", array(14, 46, 30, 11, 15, 16, 18, 70));
+    $statusText = array(Study::STATUS_DRAFT => "Taslak", Study::STATUS_REVIEW => "İncelemede",
+                        Study::STATUS_APPROVED => "Onaylandı", Study::STATUS_ARCHIVED => "Arşiv");
+
+    $s->row(array("Test maliyetleri (hasta başı malzeme maliyeti, TL)"), $W::TITLE);
+    $s->row(array("Maliyet çalışması: " . $study->getStudyName() . " · " . ($statusText[$study->getStatus()] ?? $study->getStatus())));
+    $s->row(array("Filtre: " . ($filterText !== "" ? $filterText : "Tümü") . " · Çıktı: " . date("d.m.Y H:i")));
+    $s->row(array());
+    $head = $s->row(array("Kod", "Test", "Hizmet grubu", "Birim", "Yöntem", "Maliyet (TL)", "Durum", "Eksikler"), $W::HEADER);
+
+    $total = 0.0;
+    foreach ($rows as $r) {
+        $ok = $r["status"] === CostCalculator::OK;
+        $total += (float) ($r["cost"] ?? 0);
+        $s->row(array(
+            $r["t_testCode"] ?? "",
+            $r["t_testName"],
+            $r["g_serviceGroupName"],
+            $r["t_labUnitName"],
+            $r["t_costMethodName"],
+            $r["cost"] !== null ? array("v" => round((float) $r["cost"], 2), "s" => $W::MONEY) : null,
+            $r["statusText"],
+            implode("; ", $r["missing"]),
+        ), $ok ? $W::TEXT : $W::WARN);
+    }
+    $s->freeze($head)->autoFilter($head, 8);   // toplam satırı filtre aralığına girmesin diye önce
+    // Toplam: Excel'de filtre uygulanınca görünen satırları toplar (SUBTOTAL 9)
+    $s->row(array("", "Toplam (" . count($rows) . " test)", "", "", "",
+        array("v" => round($total, 2), "f" => count($rows) ? "SUBTOTAL(9,F" . ($head + 1) . ":F" . ($head + count($rows)) . ")" : null, "s" => $W::MONEY_TOTAL), "", ""), $W::TITLE);
+    return $w->bytes();
 }
 
 /** Formu dolduran ayrıntı: test bilgisi + hesap (kırılım, eksikler) */

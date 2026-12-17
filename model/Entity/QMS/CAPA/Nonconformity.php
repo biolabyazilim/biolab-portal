@@ -190,8 +190,22 @@ class Nonconformity
     #[ORM\Column(length: 200, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $eventPlace = null;            // EVENT_PLACE (olayın gerçekleştiği yer)
 
+    #[ORM\ManyToOne(targetEntity: Location::class)]
+    #[ORM\JoinColumn(name: 'EVENT_LOCATION_ID', referencedColumnName: 'LOCATION_ID', nullable: true)]
+    private ?Location $eventLocation = null;       // EVENT_LOCATION_ID → olayın gerçekleştiği şube (bildirenin şubesinden farklı olabilir)
+
+    #[ORM\ManyToOne(targetEntity: Department::class)]
+    #[ORM\JoinColumn(name: 'EVENT_DEPARTMENT_ID', referencedColumnName: 'DEPARTMENT_ID', nullable: true)]
+    private ?Department $eventDepartment = null;   // EVENT_DEPARTMENT_ID → olayın gerçekleştiği birim
+
+    #[ORM\Column(length: 1, options: ['fixed' => true, 'default' => 'N'])]
+    private string $lateFl = 'N';                  // LATE_FL (Y: tespitten 24 saat / Acil'de 3 saat sonra bildirildi)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $lateReason = null;            // LATE_REASON (geç bildirim sebebi; isteğe bağlı)
+
     #[ORM\Column(length: 100, nullable: true)]
-    private ?string $reporterCode = null;          // REPORTER_CODE (bildirim anındaki kullanıcı kodu)
+    private ?string $reporterCode = null;        // REPORTER_CODE (bildirim anındaki kullanıcı kodu)
 
     #[ORM\Column(length: 150, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $reporterTitle = null;         // REPORTER_TITLE (bildirim anındaki görev / unvan)
@@ -355,9 +369,11 @@ class Nonconformity
      *
      * @param array<string,mixed> $d locationId (Location|null), processCode, categoryCode, staffMode, staffName, relatedTypes, affectedRef, detectedTime (HH:MM), fr73Ref, actions (virgüllü AA kodları), urgent (Y/N)
      */
-    public function setReport(array $d, ?Location $location): self
+    public function setReport(array $d, ?Location $location, ?Location $eventLocation = null, ?Department $eventDepartment = null): self
     {
         $this->location     = $location;
+        $this->eventLocation   = $eventLocation;
+        $this->eventDepartment = $eventDepartment;
         $this->processCode  = self::choice($d['processCode'] ?? null, self::PROCESS_CODES, 'PROCESS_CODE');
         $this->categoryCode = self::choice($d['categoryCode'] ?? null, self::CATEGORY_CODES, 'CATEGORY_CODE');
         $mode = self::choice($d['staffMode'] ?? null, self::STAFF_MODES, 'STAFF_MODE');   // yeni formda sorulmaz; eski kayıtlarda dolu olabilir
@@ -375,7 +391,6 @@ class Nonconformity
         $this->staffMode = $mode;
         $this->staffName = $mode === 'NAMED' ? $name : null;
         $this->relatedTypes = $mode === 'NAMED' ? implode(',', array_unique($types)) : null;
-        $this->eventPlace  = self::optional($d['eventPlace'] ?? null, 200, 'EVENT_PLACE');
         $this->affectedRef = self::optional($d['affectedRef'] ?? null, 500, 'AFFECTED_REF');
         $this->fr73Ref     = self::optional($d['fr73Ref'] ?? null, 60, 'FR73_REF');
         $time = trim((string) ($d['detectedTime'] ?? ''));
@@ -430,7 +445,12 @@ class Nonconformity
     public function getTopic(): ?NcTopic            { return $this->topic; }
     public function getTopicPath(): ?string         { return $this->topicPath; }
     public function getTopicNote(): ?string         { return $this->topicNote; }
-    public function getEventPlace(): ?string        { return $this->eventPlace; }
+    public function getEventPlace(): ?string        { return $this->eventPlace; }   // yalnızca eski kayıtlar (serbest metin); yeni kayıtlarda şube / birim seçilir
+    public function isLate(): bool                  { return $this->lateFl === 'Y'; }
+    public function getLateReason(): ?string        { return $this->lateReason; }
+    public function setLate(bool $late, ?string $reason): self { $this->lateFl = $late ? 'Y' : 'N'; $this->lateReason = $late ? $reason : null; return $this; }
+    public function getEventLocation(): ?Location   { return $this->eventLocation; }
+    public function getEventDepartment(): ?Department { return $this->eventDepartment; }
     public function getReporterCode(): ?string      { return $this->reporterCode; }
     public function getReporterTitle(): ?string     { return $this->reporterTitle; }
     public function getLocation(): ?Location        { return $this->location; }
@@ -455,21 +475,21 @@ class Nonconformity
     {
         $impact = self::choice($d['impact'] ?? null, self::YNP, 'IMPACT');
         $note = self::optional($d['impactNote'] ?? null, self::TEXT_MAX, 'IMPACT_NOTE');
-        if (in_array($impact, ['YES', 'NO'], true) && $note === null) {
+        if (in_array($impact, ['YES', 'NO'], true) && ($note === null || mb_strlen($note) < 10)) {
             throw new \InvalidArgumentException('IMPACT_NOTE_REQUIRED');
         }
         $ok = self::choice($d['correctionOk'] ?? null, ['Y', 'N'], 'CORRECTION_OK');
         $systemic = self::choice($d['systemic'] ?? null, self::YNP, 'SYSTEMIC');
         $repeat = self::choice($d['repeat'] ?? null, self::YNP, 'REPEAT');
         $repeatNote = self::optional($d['repeatNote'] ?? null, 1000, 'REPEAT_NOTE');
-        if ($repeat === 'YES' && $repeatNote === null) {
+        if ($repeat === 'YES' && ($repeatNote === null || mb_strlen($repeatNote) < 10)) {
             throw new \InvalidArgumentException('REPEAT_NOTE_REQUIRED');   // tekrarsa önceki kayıt / tarihler yazılır
         }
         $scope = self::choice($d['scope'] ?? null, self::SCOPES, 'SCOPE');
         $scopeNote = self::optional($d['scopeNote'] ?? null, 1000, 'SCOPE_NOTE');
         $decision = self::choice($d['decision'] ?? null, self::DECISIONS, 'DECISION');
         $decisionNote = self::optional($d['decisionNote'] ?? null, 1000, 'DECISION_NOTE');
-        if ($decision !== null && $decisionNote === null) {
+        if ($decision !== null && ($decisionNote === null || mb_strlen($decisionNote) < 10)) {
             throw new \InvalidArgumentException('DECISION_NOTE_REQUIRED');
         }
         if ($decision === 'ENOUGH' && $ok !== 'Y') {

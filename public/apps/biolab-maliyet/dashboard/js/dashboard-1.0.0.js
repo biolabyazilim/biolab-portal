@@ -148,6 +148,7 @@ $.DLNFrame = {
         const r = $t.data.result;
         $t.renderKpis(r);
         $t.renderStatus(r.completeness);
+        $t.celebrateIfDone(r);
         $t.renderTodo(r.todo, r.period);
         $t.renderFx(r);
         $t.renderDist(r.structure);
@@ -158,6 +159,16 @@ $.DLNFrame = {
     },
 
     /* ---------- Kartlar ---------- */
+
+    // Seçili çalışmanın bütün (aktif) testleri hesaplandıysa kabukta kutlama: birim filtresi yokken, çalışma başına bir kez
+    celebrateIfDone: function (r) {
+        const c = r && r.completeness;
+        if (!c || !c.tests || c.costed !== c.tests || $('#LAB_UNIT').val()) { return; }
+        const p = window.parent;
+        if (!p || p === window || typeof p.hbCelebrate !== 'function') { return; }
+        const studyText = $.trim($('#STUDY_ID option:selected').text());
+        p.hbCelebrate({ once: true, key: 'study.' + $('#STUDY_ID').val(), study: studyText.split(' · ')[0], tests: c.tests });
+    },
 
     renderKpis: function (r) {
         const $t = $.DLNFrame;

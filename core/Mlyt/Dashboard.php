@@ -24,7 +24,9 @@ use Doctrine\ORM\EntityManagerInterface;
 final class Dashboard
 {
     private CostCalculator $calc;
-    /** @var array<int, array{code:string, name:string, unit:string, group:string, method:string}> */
+    /** @var array<int, array{code:string, name:string, unit:string, group:string, method:string, active:bool}>
+     *  Pasif testler: veri tamlığı / yapı / yapılacaklarda sayılmaz (Test maliyetleri ekranı gibi); dönem maliyetinde
+     *  LabAsistan sayısı varsa sayılır (Aylık takip raporu gibi). */
     private array $tests = [];
     /** @var array<int, string> malzeme → para birimi */
     private array $currency = [];
@@ -37,12 +39,13 @@ final class Dashboard
     {
         $this->calc = new CostCalculator($em, $companyId, (int) $study->getStudyId());
         foreach ($em->createQuery("
-            SELECT t.testId, t.testCode, t.testName, t.labUnit, t.costMethod, g.serviceGroupName
+            SELECT t.testId, t.testCode, t.testName, t.labUnit, t.costMethod, t.activeFl, g.serviceGroupName
               FROM BIO\MLYT\Test t LEFT JOIN t.serviceGroup g
              WHERE IDENTITY(t.company) = :COMPANY AND t.recordFl > 0
         ")->setParameter('COMPANY', $companyId)->getArrayResult() as $t) {
             $this->tests[(int) $t['testId']] = ['code' => (string) $t['testCode'], 'name' => $t['testName'], 'unit' => $t['labUnit'],
-                                                'group' => $t['serviceGroupName'] ?? '(Grup yok)', 'method' => $t['costMethod']];
+                                                'group' => $t['serviceGroupName'] ?? '(Grup yok)', 'method' => $t['costMethod'],
+                                                'active' => $t['activeFl'] === 'Y'];
         }
         foreach ($em->createQuery("
             SELECT IDENTITY(p.material) AS materialId, p.currency, c.categoryCode
@@ -90,6 +93,7 @@ final class Dashboard
     {
         $byUnit = []; $ok = 0; $n = 0;
         foreach ($this->results() as $id => $r) {
+            if (!$this->tests[$id]['active']) { continue; }   // Test maliyetleri ekranı gibi: pasif test sayılmaz
             $u = $this->tests[$id]['unit'];
             $byUnit[$u][$r['status']] = ($byUnit[$u][$r['status']] ?? 0) + 1;
             $n++; $ok += $r['status'] === CostCalculator::OK ? 1 : 0;
@@ -119,7 +123,7 @@ final class Dashboard
         foreach ($this->tests as $id => $t) { $byCode[mb_strtoupper($t['code'])] = $id; }
         $rows = [];
         foreach ($this->results() as $id => $r) {
-            if ($r['status'] === CostCalculator::OK) { continue; }
+            if ($r['status'] === CostCalculator::OK || !$this->tests[$id]['active']) { continue; }
             $t = $this->tests[$id];
             $vol = $counts[mb_strtoupper($t['code'])] ?? 0;
             $rows[] = ['testId' => $id, 'code' => $t['code'], 'name' => $t['name'], 'unit' => $t['unit'], 'volume' => $vol,
@@ -135,7 +139,7 @@ final class Dashboard
     {
         $costs = []; $groups = []; $fxTot = [];
         foreach ($this->results() as $id => $r) {
-            if ($r['status'] !== CostCalculator::OK || $r['cost'] === null) { continue; }
+            if ($r['status'] !== CostCalculator::OK || $r['cost'] === null || !$this->tests[$id]['active']) { continue; }
             $t = $this->tests[$id];
             $costs[] = ['testId' => $id, 'code' => $t['code'], 'name' => $t['name'], 'unit' => $t['unit'], 'cost' => (float) $r['cost']];
             $groups[$t['group']][] = (float) $r['cost'];
