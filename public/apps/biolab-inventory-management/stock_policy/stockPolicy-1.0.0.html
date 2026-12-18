@@ -172,7 +172,7 @@
     <div class="container-fluid sp-wrap">
 
         <h1 class="sr-only" data-tr="PAGE_TITLE">Min-max ayarları</h1>
-        <p class="sp-lead">Sözleşmeli ve pahalı malzemelerde stok min-max ile izlenir: elde + yolda min'e inince max'a tamamlanır, max'ın üstündeki sipariş "fazla" sayılır.
+        <p class="sp-lead">Düzenli kullanılan malzemeler (son 90 günde en az 3 farklı günde çıkış), sözleşmeli tedarikçinin malzemeleri ve elle açılanlar min-max ile izlenir; min ve max sistemce Netsis verisinden hesaplanır, isterseniz elle düzeltin. Elde + yolda min'e inince max'a tamamlanır, max'ın üstündeki sipariş "fazla" sayılır.
             Düzenli sipariş verilen tedarikçiye periyot girilirse hedef o periyoda göre hesaplanır ve iki düzenli sipariş arasındaki siparişler "ara sipariş" olarak işaretlenir.
             Ayarlar portalda tutulur, Netsis'e yazılmaz.</p>
 
@@ -185,7 +185,7 @@
         <div id="paneMAT">
             <div class="sp-sticky js-sticky">
             <div class="sp-tiles" id="tiles" role="group" aria-label="Kurala göre süz">
-                <button type="button" class="sp-tile" data-mode="MINMAX"><span class="sp-tile-ico"><i class="fas fa-arrows-alt-v" aria-hidden="true"></i></span><span class="sp-tile-txt"><span class="sp-tile-label">Min-max</span><b>—</b><small>sözleşmeli tedarikçi ya da elle</small></span></button>
+                <button type="button" class="sp-tile" data-mode="MINMAX"><span class="sp-tile-ico"><i class="fas fa-arrows-alt-v" aria-hidden="true"></i></span><span class="sp-tile-txt"><span class="sp-tile-label">Min-max</span><b>—</b><small>düzenli kullanım, sözleşmeli ya da elle</small></span></button>
                 <button type="button" class="sp-tile" data-mode="CYCLE"><span class="sp-tile-ico"><i class="fas fa-calendar-alt" aria-hidden="true"></i></span><span class="sp-tile-txt"><span class="sp-tile-label">Periyotlu</span><b>—</b><small>tedarikçinin sipariş periyoduyla</small></span></button>
                 <button type="button" class="sp-tile" data-mode="DEFAULT"><span class="sp-tile-ico"><i class="fas fa-equals" aria-hidden="true"></i></span><span class="sp-tile-txt"><span class="sp-tile-label">Varsayılan</span><b>—</b><small>tedarik süresi + 60 gün</small></span></button>
                 <button type="button" class="sp-tile" data-mode="MANUAL"><span class="sp-tile-ico"><i class="fas fa-user-edit" aria-hidden="true"></i></span><span class="sp-tile-txt"><span class="sp-tile-label">Elle ayarlı</span><b>—</b><small>malzemeye ayar girilmiş</small></span></button>
@@ -356,6 +356,6 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
-<script src="js/stockPolicy-1.0.0.js?v=1.0.2"></script>
+<script src="js/stockPolicy-1.0.0.js?v=1.0.3"></script>
 </body>
 </html>

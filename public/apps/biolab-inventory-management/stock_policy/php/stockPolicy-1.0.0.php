@@ -101,7 +101,7 @@ switch ($query) {
             $rows = array();
             foreach ($overview["rows"] as $r) {
                 $daily = (float) $r["monthly"] / 30;
-                $p = $policy->resolve($r["stockCode"], $r["supplierCode"], $daily, (int) $r["lead"], $r["perUnit2"]);
+                $p = $policy->resolve($r["stockCode"], $r["supplierCode"], $daily, (int) $r["lead"], $r["perUnit2"], (bool) $r["sparse"]);
                 $rows[] = array(
                     "stockCode" => trim((string) $r["stockCode"]), "stockName" => $r["stockName"], "category" => $r["category"],
                     "unit1" => $r["unit1"], "unit2" => $r["unit2"], "perUnit2" => $r["perUnit2"],

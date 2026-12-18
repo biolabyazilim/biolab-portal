@@ -16,7 +16,8 @@ use Doctrine\ORM\EntityManagerInterface;
  *   bu yüzden alım tutarıyla ABC sınıflaması yanıltıcı çıkıyor. Pahalı malzemeyi satın alma ekrandan min-max'a alır.
  *
  * Kural (resolve)
- *   MINMAX : malzemede elle açık, ya da otomatik (boş) ve son tedarikçisi sözleşmeli.
+ *   MINMAX : malzemede elle açık, ya da otomatik (boş) ve son tedarikçisi sözleşmeli ya da malzeme düzenli kullanılıyor
+ *            (son 90 günde en az 3 farklı günde çıkış; seyrek ve hareketsiz malzeme varsayılan kuralla kalır).
  *            min = günlük × (tedarik süresi + emniyet günü), max = min + günlük × periyot; paket katına yukarı yuvarlanır.
  *            Elle girilen min / max öneriden önce gelir.
  *   CYCLE  : min-max değil ama tedarikçinin periyodu elle girilmiş: hedef = günlük × (tedarik + periyot + emniyet).
@@ -45,11 +46,12 @@ final class StockPolicy
     /* ---------- Kural ---------- */
 
     /**
-     * @return array mode (MINMAX / CYCLE / DEFAULT), reason (MANUAL / CONTRACT / OFF / null), contract,
+     * $sparse: malzeme seyrek kullanılıyor (MaterialCheck::summarizeUse) → otomatik min-max'a alınmaz.
+     * @return array mode (MINMAX / CYCLE / DEFAULT), reason (MANUAL / CONTRACT / REGULAR / OFF / null), contract,
      *               cycle, cycleSource (MANUAL / HISTORY / DEFAULT), safety, min, max, minSuggested, maxSuggested, minManual, maxManual,
      *               extraDays (CYCLE / DEFAULT için tedarik süresine eklenen gün)
      */
-    public function resolve(string $stockCode, ?string $supplierCode, float $daily, int $lead, ?float $perUnit2): array
+    public function resolve(string $stockCode, ?string $supplierCode, float $daily, int $lead, ?float $perUnit2, bool $sparse = true): array
     {
         $stats = $this->stats();
         $k = self::key($stockCode);
@@ -63,13 +65,15 @@ final class StockPolicy
         $safety = $mp !== null && $mp['safetyDays'] !== null ? (int) $mp['safetyDays'] : self::DEFAULT_SAFETY;
 
         $contract = $sp !== null && $sp['contract'];
-        $auto = $contract ? 'CONTRACT' : null;
+        $auto = $contract ? 'CONTRACT' : (!$sparse && $daily > 0 ? 'REGULAR' : null);
         $flag = $mp['minmaxFl'] ?? null;
         $reason = $flag === 'Y' ? 'MANUAL' : ($flag === 'N' ? 'OFF' : $auto);
         $minmax = $flag === 'Y' || ($flag === null && $auto !== null);
 
         $minS = self::roundPack($daily * ($lead + $safety), $perUnit2);
         $maxS = self::roundPack($daily * ($lead + $safety + $cycle), $perUnit2);
+        // Az tüketilen malzemede ikisi aynı pakete yuvarlanabilir: max en az bir paket (ya da 1 birim) min'in üstünde
+        if ($minS > 0 && $maxS <= $minS) { $maxS = $minS + ($perUnit2 && $perUnit2 > 0 ? $perUnit2 : 1.0); }
         $minM = $mp !== null && $mp['minQty'] !== null ? (float) $mp['minQty'] : null;
         $maxM = $mp !== null && $mp['maxQty'] !== null ? (float) $mp['maxQty'] : null;
         $min = $minM ?? $minS;
