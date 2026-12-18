@@ -37,7 +37,7 @@ $.DLNFrame = {
         storeKey: 'inv.stockPolicy.',
         unitNames: { AD: 'adet', KT: 'kit', PK: 'paket', KU: 'kutu', KL: 'koli', LT: 'lt', ML: 'ml', GR: 'gr', KG: 'kg', TK: 'takım', SE: 'set', RL: 'rulo' },
         modeBadge: { MINMAX: ['sp-badge-info', 'Min-max'], CYCLE: ['sp-badge-teal', 'Periyotlu'], DEFAULT: ['sp-badge-wait', 'Varsayılan'] },
-        reasonText: { MANUAL: 'elle', CONTRACT: 'sözleşmeli', OFF: 'kapalı' },
+        reasonText: { MANUAL: 'elle', CONTRACT: 'sözleşmeli', REGULAR: 'düzenli kullanım', OFF: 'kapalı' },
         modeTitle: { MINMAX: 'Min-max ile izlenenler', CYCLE: 'Periyotlu', DEFAULT: 'Varsayılan kural', MANUAL: 'Elle ayarlı malzemeler' },
         cycleSource: { MANUAL: 'girilen', HISTORY: 'geçmişten', DEFAULT: 'varsayılan' }
     },

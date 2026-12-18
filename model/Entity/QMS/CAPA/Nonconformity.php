@@ -271,11 +271,23 @@ class Nonconformity
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $restartAt = null; // RESTART_AT (analizlerin yeniden başlatılma tarih-saati; durduruldu ve boşsa hizmet hâlâ durmuştur)
 
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $stoppedAt = null; // STOPPED_AT (analizlerin durdurulduğu tarih-saat; boşsa kayıt anı alınır)
+
     #[ORM\Column(length: 1, nullable: true, options: ['fixed' => true])]
     private ?string $patientInformedFl = null;     // PATIENT_INFORMED_FL (Y hasta bilgilendirildi, N bilgilendirilmedi)
 
     #[ORM\Column(length: 150, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $patientInformer = null;       // PATIENT_INFORMER (bilgilendiren kişinin adı soyadı)
+
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $planApproval = null;          // PLAN_APPROVAL (faaliyet planı kalite onayı: PENDING onay bekliyor, RETURNED düzeltme istendi, APPROVED onaylandı; boş: onay gerekmedi / istenmedi)
+
+    #[ORM\Column(length: 500, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $planApprovalNote = null;      // PLAN_APPROVAL_NOTE (düzeltme isteği gerekçesi)
+
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $rejectKind = null;            // REJECT_KIND (REJECTED durumunda: INVALID geçersiz, DUPLICATE iptal / mükerrer; boş: eski geçersiz kayıt)
 
     #[ORM\Column(length: 1, nullable: true, options: ['fixed' => true])]
     private ?string $recurredFl = null;            // RECURRED_FL (etkinlik kontrolü: tekrar eden uygunsuzluk oldu mu; Y / N)
@@ -319,7 +331,7 @@ class Nonconformity
     public function getRejectReason(): ?string            { return $this->rejectReason; }
     public function getClosedAt(): ?\DateTimeImmutable    { return $this->closedAt; }
     public function getRoundNo(): int                     { return $this->roundNo; }
-    public function nextRound(): self                     { $this->roundNo++; return $this; }
+    public function nextRound(): self                     { $this->roundNo++; $this->planApproval = null; $this->planApprovalNote = null; return $this; }   // her turun planı yeniden onaylanır
     public function getOverdueAt(): ?\DateTimeImmutable   { return $this->overdueAt; }
     public function setOverdueAt(?\DateTimeImmutable $v): self { $this->overdueAt = $v; return $this; }
     public function isOpen(): bool                        { return in_array($this->status, self::OPEN_STATUSES, true); }
@@ -561,6 +573,14 @@ class Nonconformity
     public function getStopAnalysisFl(): ?string          { return $this->stopAnalysisFl; }
     public function getStopReason(): ?string              { return $this->stopReason; }
     public function getRestartAt(): ?\DateTimeImmutable   { return $this->restartAt; }
+    public function getStoppedAt(): ?\DateTimeImmutable   { return $this->stoppedAt; }
+    public function getPlanApproval(): ?string            { return $this->planApproval; }
+    public function getRejectKind(): ?string              { return $this->rejectKind; }
+    public function setRejectKind(?string $v): self       { $this->rejectKind = $v; return $this; }
+    /** Yeni tura dönen kayıtta karar yeniden "DÖF gerekli" olur (önceki karar zaman çizelgesinde kalır). */
+    public function setDecisionOnly(?string $decision, ?string $note): self { $this->decision = $decision; $this->decisionNote = $note; return $this; }
+    public function getPlanApprovalNote(): ?string        { return $this->planApprovalNote; }
+    public function setPlanApproval(?string $v, ?string $note = null): self { $this->planApproval = $v; $this->planApprovalNote = $note; return $this; }
     public function getPatientInformedFl(): ?string       { return $this->patientInformedFl; }
     public function getPatientInformer(): ?string         { return $this->patientInformer; }
     public function getRecurredFl(): ?string              { return $this->recurredFl; }
@@ -601,6 +621,7 @@ class Nonconformity
         $this->stopAnalysisFl = $stop;
         $this->stopReason     = $stop === 'Y' ? $reason : null;
         $this->restartAt      = $stop === 'Y' ? $restart : null;
+        $this->stoppedAt      = $stop === 'Y' ? ($d['stoppedAt'] ?? $this->stoppedAt) : null;
 
         $informed = self::choice($d['patientInformed'] ?? null, ['Y', 'N'], 'PATIENT_INFORMED');
         $informer = self::optional($d['patientInformer'] ?? null, 150, 'PATIENT_INFORMER');

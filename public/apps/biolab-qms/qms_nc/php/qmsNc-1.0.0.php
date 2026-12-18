@@ -16,19 +16,22 @@
  *   setDocument    → NC_ID, DOCUMENT_ID (revize edilecek mevcut doküman) ya da DOC_NAME (yeni doküman), CHANGE_NOTE; deleteDocument → NC_DOCUMENT_ID
  *   setRef         → NC_ID, DOCUMENT_ID (ilgili prosedür / talimat), COMPLIANCE (PENDING | FOLLOWED | NOT_FOLLOWED | INADEQUATE), NOTE;
  *                    updateRef → NC_REF_ID, COMPLIANCE, NOTE; deleteRef → NC_REF_ID
- *   setEvaluate    → NC_ID, ACCEPT (Y/N), SEVERITY (kritiklik A/B/C = MINOR/MAJOR/CRITICAL; kabulde zorunlu), OWNER_ID, DUE_DATE, REASON (kalite)
+ *   setEvaluate    → NC_ID, ACCEPT (Y/N), REJECT_KIND (INVALID | DUPLICATE) + DUPLICATE_NO (mükerrerde asıl kayıt no), SEVERITY (kritiklik A/B/C = MINOR/MAJOR/CRITICAL; kabulde zorunlu), OWNER_ID, DUE_DATE, REASON (kalite)
  *   setOwner       → NC_ID, OWNER_ID, DUE_DATE (isteğe bağlı), REASON (kalite): kaydın sorumlusunu değiştirir
  *   setReopen      → NC_ID, REASON (kalite): geçersiz sayılan bildirimi yeniden değerlendirmeye açar
  *   getFr20Pdf     → NC_ID: kaydın FR20 formu (PDF, base64)
  *   setReturn      → NC_ID, REASON (kalite): Bildirildi durumundaki kaydı gerekçeyle bildirene iade eder (durum İade edildi)
  *   setResubmit    → NC_ID, DESCRIPTION, CORRECTION, NOTE (bildiren): iade edilen kaydı düzeltip yeniden gönderir (durum Bildirildi)
  *   setCloseNoCapa → NC_ID, NOTE (kalite): kararı "Düzeltme yeterli" olan kaydı DÖF açmadan kapatır
- *   setAnalysis    → NC_ID, ROOT_CAUSE, CORRECTION (kayıt sorumlusu / kalite)
+ *   setAnalysis    → NC_ID, ROOT_CAUSE, CORRECTION, CHANGE_REASON (plan başladıktan sonra zorunlu) (kayıt sorumlusu / kalite)
  *   setAction      → NC_ID, ACTION_ID (boşsa yeni), ACTION_TYPE, DESCRIPTION, RESPONSIBLE_ID, DUE_DATE, RESOURCE_NEED
  *   deleteAction   → ACTION_ID
- *   setStart       → NC_ID: faaliyet planını başlatır
+ *   setStart       → NC_ID: faaliyet planını başlatır (kritiklik düzeyi plan onayı isteyen ayardaysa ve başlatan kalite değilse onaya gönderir)
+ *   setPlanDecision → NC_ID, APPROVE (Y/N), NOTE (kalite; N ise düzeltme isteği gerekçesi): onay bekleyen planı onaylar (plan başlar) ya da düzeltme ister
+ *   setSettings    → PLAN_APPROVAL (virgüllü kritiklik: MINOR,MAJOR,CRITICAL; boş: onay istenmez) (kalite)
  *   setComplete    → ACTION_ID, NOTE: faaliyeti tamamlar
- *   setVerify      → NC_ID, EFFECTIVE (Y/N), RECURRED (Y/N: tekrar eden uygunsuzluk oldu mu), NOTE (kalite)
+ *   setVerify      → NC_ID, EFFECTIVE (Y/N), RECURRED (Y/N: tekrar eden uygunsuzluk oldu mu), NOTE (kalite), EARLY_REASON, NEW_DUE_DATE (etkisizde zorunlu: yeni tur terminî)
+ *   setLink        → NC_ID, TARGET_NO (kayıt numarası), KIND (ROOT_CAUSE | DUPLICATE | RELATED), NOTE; deleteLink → LINK_ID (kalite)
  *   getExcel       → listenin (görünürlük kuralıyla, ekrandaki süzgeçle) Excel çıktısı
  * Doğrulama hataları resCode 1 ile döner (ileti: dil anahtarı ERR_<kod>); yazma işlemleri denetim kaydına ve zaman çizelgesine düşer.
  */
@@ -300,7 +303,7 @@ switch ($query) {
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
             $accept = ($_POST["ACCEPT"] ?? "") === "Y";
-            $nc->evaluate($actor, (int) ($_POST["NC_ID"] ?? 0), $accept, (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["REASON"] ?? null, $_POST["SEVERITY"] ?? null);
+            $nc->evaluate($actor, (int) ($_POST["NC_ID"] ?? 0), $accept, (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["REASON"] ?? null, $_POST["SEVERITY"] ?? null, $_POST["REJECT_KIND"] ?? null, $_POST["DUPLICATE_NO"] ?? null);
             return null;
         }, $lang["EVALUATED"]);
         break;
@@ -324,7 +327,7 @@ switch ($query) {
     case "setReopenClosed":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->reopenClosed($actor, (int) ($_POST["NC_ID"] ?? 0), (string) ($_POST["REASON"] ?? ""), (string) ($_POST["TARGET"] ?? ""));
+            $nc->reopenClosed($actor, (int) ($_POST["NC_ID"] ?? 0), (string) ($_POST["REASON"] ?? ""), (string) ($_POST["TARGET"] ?? ""), $_POST["NEW_DUE_DATE"] ?? null);
             return null;
         }, $lang["REOPENED_CLOSED"]);
         break;
@@ -362,7 +365,7 @@ switch ($query) {
     case "setAnalysis":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->saveAnalysis($actor, (int) ($_POST["NC_ID"] ?? 0), $_POST["ROOT_CAUSE"] ?? null, $_POST["CORRECTION"] ?? null);
+            $nc->saveAnalysis($actor, (int) ($_POST["NC_ID"] ?? 0), $_POST["ROOT_CAUSE"] ?? null, $_POST["CORRECTION"] ?? null, $_POST["CHANGE_REASON"] ?? null);
             return null;
         }, $lang["ANALYSIS_SAVED"]);
         break;
@@ -373,18 +376,18 @@ switch ($query) {
             $actionId = (int) ($_POST["ACTION_ID"] ?? 0);
             if ($actionId > 0) {
                 $nc->updateAction($actor, $actionId, (string) ($_POST["ACTION_TYPE"] ?? ""), (string) ($_POST["DESCRIPTION"] ?? ""),
-                    (int) ($_POST["RESPONSIBLE_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["RESOURCE_NEED"] ?? null);
+                    (int) ($_POST["RESPONSIBLE_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["RESOURCE_NEED"] ?? null, $_POST["CHANGE_REASON"] ?? null);
                 return array("ACTION_ID" => $actionId);
             }
             return array("ACTION_ID" => $nc->addAction($actor, (int) ($_POST["NC_ID"] ?? 0), (string) ($_POST["ACTION_TYPE"] ?? ""),
-                (string) ($_POST["DESCRIPTION"] ?? ""), (int) ($_POST["RESPONSIBLE_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["RESOURCE_NEED"] ?? null));
+                (string) ($_POST["DESCRIPTION"] ?? ""), (int) ($_POST["RESPONSIBLE_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["RESOURCE_NEED"] ?? null, $_POST["CHANGE_REASON"] ?? null));
         }, $lang["ACTION_SAVED"]);
         break;
 
     case "deleteAction":
         $execType = ET_DELETE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->deleteAction($actor, (int) ($_POST["ACTION_ID"] ?? 0));
+            $nc->deleteAction($actor, (int) ($_POST["ACTION_ID"] ?? 0), $_POST["CHANGE_REASON"] ?? null);
             return null;
         }, $lang["ACTION_DELETED"]);
         break;
@@ -392,9 +395,42 @@ switch ($query) {
     case "setStart":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->startActions($actor, (int) ($_POST["NC_ID"] ?? 0));
-            return null;
+            return array("SUBMITTED" => !$nc->startActions($actor, (int) ($_POST["NC_ID"] ?? 0)));
         }, $lang["PLAN_STARTED"]);
+        if ($resCode === 0 && !empty($resObject["SUBMITTED"])) {
+            $resMsg = $lang["PLAN_SUBMITTED"];
+        }
+        break;
+
+    case "setPlanDecision":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->decidePlan($actor, (int) ($_POST["NC_ID"] ?? 0), ($_POST["APPROVE"] ?? "") === "Y", $_POST["NOTE"] ?? null);
+            return null;
+        }, ($_POST["APPROVE"] ?? "") === "Y" ? $lang["PLAN_APPROVED"] : $lang["PLAN_RETURNED"]);
+        break;
+
+    case "setSettings":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->saveSettings($actor, array_filter(explode(",", (string) ($_POST["PLAN_APPROVAL"] ?? ""))));
+            return null;
+        }, $lang["SETTINGS_SAVED"]);
+        break;
+
+    case "setLink":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            return array("LINK_ID" => $nc->addLink($actor, (int) ($_POST["NC_ID"] ?? 0), $_POST["TARGET_NO"] ?? null, (string) ($_POST["KIND"] ?? ""), $_POST["NOTE"] ?? null));
+        }, $lang["LINK_SAVED"]);
+        break;
+
+    case "deleteLink":
+        $execType = ET_DELETE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->removeLink($actor, (int) ($_POST["LINK_ID"] ?? 0));
+            return null;
+        }, $lang["LINK_DELETED"]);
         break;
 
     case "setComplete":
@@ -408,7 +444,7 @@ switch ($query) {
     case "setVerify":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->verify($actor, (int) ($_POST["NC_ID"] ?? 0), ($_POST["EFFECTIVE"] ?? "") === "Y", $_POST["NOTE"] ?? null, $_POST["RECURRED"] ?? null, $_POST["EARLY_REASON"] ?? null);
+            $nc->verify($actor, (int) ($_POST["NC_ID"] ?? 0), ($_POST["EFFECTIVE"] ?? "") === "Y", $_POST["NOTE"] ?? null, $_POST["RECURRED"] ?? null, $_POST["EARLY_REASON"] ?? null, $_POST["NEW_DUE_DATE"] ?? null);
             return null;
         }, $lang["VERIFIED"]);
         break;
@@ -439,7 +475,7 @@ switch ($query) {
         try{
             $list = $nc->list($actor, qmsNcFilter($_POST));
             $w = new XlsxWriter();
-            $s = $w->sheet($lang["XL_SHEET"], array(16, 14, 40, 26, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22, 34));
+            $s = $w->sheet($lang["XL_SHEET"], array(16, 14, 40, 26, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22, 34, 12));
             $B = XlsxWriter::BOX_VALUE; $L = XlsxWriter::BOX_LABEL; $T = XlsxWriter::BOX_TITLE;
             $cell = fn (?string $v, int $st): array => array("v" => $v, "s" => $st);
             $box = array(array("DOKÜMAN NO", "FR 73"), array("YAYIN TARİHİ", "01.07.2025"), array("REVİZYON NO", "01"), array("REVİZYON TARİHİ", "09.11.2026"));
@@ -463,7 +499,7 @@ switch ($query) {
             $refs = $nc->refSummary(array_map(fn (array $r): int => (int) $r["ncId"], $list["rows"]),
                 array("PENDING" => $lang["REF_PENDING"], "FOLLOWED" => $lang["REF_FOLLOWED"], "NOT_FOLLOWED" => $lang["REF_NOT_FOLLOWED"], "INADEQUATE" => $lang["REF_INADEQUATE"]));
             $hr = $s->row(array($lang["XL_NO"], $lang["XL_LOCATION"], $lang["XL_TITLE"], $lang["XL_ROOT"], $lang["XL_SOURCE"], $lang["XL_SEVERITY"], $lang["XL_STATUS"], $lang["XL_DEPARTMENT"],
-                          $lang["XL_OWNER"], $lang["XL_DETECTED"], $lang["XL_DUE"], $lang["XL_ACTIONS"], $lang["XL_ROUND"], $lang["XL_SERVICE"], $lang["XL_REFS"]), XlsxWriter::HEADER);
+                          $lang["XL_OWNER"], $lang["XL_DETECTED"], $lang["XL_DUE"], $lang["XL_ACTIONS"], $lang["XL_ROUND"], $lang["XL_SERVICE"], $lang["XL_REFS"], $lang["XL_CAPA"]), XlsxWriter::HEADER);
             $s->freeze($hr);
             $date = fn (?string $iso) => $iso ? date("d.m.Y", strtotime($iso)) : "";
             foreach ($list["rows"] as $r) {
@@ -471,10 +507,10 @@ switch ($query) {
                               ($lang["ST_" . $r["status"]] ?? $r["status"]) . ($r["urgent"] ? " · " . $lang["URGENT"] : "") . ($r["overdue"] && in_array($r["status"], array("ANALYSIS", "ACTION"), true) ? " · " . $lang["OVERDUE"] : ""),
                               $r["departmentName"], $r["ownerName"] ?? "", $date($r["detectedDate"]), $date($r["dueDate"]),
                               $r["actions"] ? $r["actionsDone"] . " / " . $r["actions"] : "", $r["round"], $r["stopped"] ? $lang["XL_STOPPED"] : "",
-                              implode("\n", $refs[(int) $r["ncId"]] ?? array())),
+                              implode("\n", $refs[(int) $r["ncId"]] ?? array()), $r["capa"] ? $lang["YES"] : $lang["NO"]),
                     ($r["overdue"] || $r["stopped"]) ? XlsxWriter::WARN : XlsxWriter::WRAP);
             }
-            $s->autoFilter($hr, 15);
+            $s->autoFilter($hr, 16);
             $s->printSetup(true, $hr);
             $resObject = array("fileName" => "uygunsuzluk-doff-" . date("Y-m-d-His") . ".xlsx", "base64" => base64_encode($w->bytes()), "count" => count($list["rows"]));
             $resCode = 0;
@@ -498,6 +534,7 @@ function qmsNcAssessment(array $post): array
         "stop"            => $post["STOP_ANALYSIS"] ?? null,
         "stopReason"      => $post["STOP_REASON"] ?? null,
         "restartAt"       => $post["RESTART_AT"] ?? null,
+        "stoppedAt"       => $post["STOPPED_AT"] ?? null,
         "patientInformed" => $post["PATIENT_INFORMED"] ?? null,
         "patientInformer" => $post["PATIENT_INFORMER"] ?? null,
         "severity"        => $post["SEVERITY"] ?? null,

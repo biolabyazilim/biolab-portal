@@ -575,7 +575,7 @@ $.DLNFrame = {
         const p = c.policy;
         if (!p) { return ''; }
         const src = { MANUAL: 'girilen', HISTORY: 'geçmişten', DEFAULT: 'varsayılan' }[p.cycleSource] || '';
-        const why = { MANUAL: 'elle açıldı', CONTRACT: 'sözleşmeli tedarikçi' }[p.reason];
+        const why = { MANUAL: 'elle açıldı', CONTRACT: 'sözleşmeli tedarikçi', REGULAR: 'düzenli kullanılıyor, sistem hesapladı' }[p.reason];
         let txt;
         if (p.mode === 'MINMAX') {
             txt = 'Min-max' + (why ? ' (' + why + ')' : '') + ': min ' + $t.qtyMain(p.min, c.card, true) + (p.minManual === null ? ' (öneri)' : '')

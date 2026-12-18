@@ -393,6 +393,30 @@ $.DLNFrame = {
         };
     },
 
+    divPost: function (){
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+
+        if (!open.length) {
+            $t.render();
+            return;
+        }
+
+        if (--left === 0) {
+            $t.markDuplicates(open);
+            $t.render();
+            if (onDone) {
+                onDone();
+            } else {
+                $t.notifyProblems();
+            }
+        }
+        console.log(data, 'burda');
+
+    },
+
+
+
     // Düzeltilen (yüklenmemiş) satırlar yeniden kontrol edilir. max_input_vars için parça parça gider;
     // sunucunun döndürdüğü alanlar satırın üzerine yazılır (dosya bilgileri ekranda kalır).
     checkRows: function (onDone) {

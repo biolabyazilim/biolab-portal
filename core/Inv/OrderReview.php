@@ -187,7 +187,7 @@ final class OrderReview
         $available = $onHand + $onWay;
         $supplier = strtoupper(trim((string) $line['supplierCode']));
         // Bugünkü ayara göre: min-max'ta sipariş noktası min ve üst sınır max; diğerlerinde hedef = günlük × (tedarik + ek gün)
-        $policy = $this->policy?->resolve((string) $card['stockCode'], $supplier, $daily, $lead, $perUnit2);
+        $policy = $this->policy?->resolve((string) $card['stockCode'], $supplier, $daily, $lead, $perUnit2, $use['sparse']);
         $minmax = ($policy['mode'] ?? '') === 'MINMAX';
         $target = $minmax ? (float) $policy['min'] : $daily * ($lead + (int) ($policy['extraDays'] ?? MaterialCheck::TARGET_DAYS));
         $coverBefore = $daily > 0 ? $available / $daily : null;

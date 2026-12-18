@@ -101,7 +101,7 @@ final class MaterialCheck
         // Kural son çalışılan tedarikçiye göre (sözleşmeli mi, periyodu)
         $last = null;
         foreach ($suppliers as $sp) { if ($last === null || $sp['last'] > $last['last']) { $last = $sp; } }
-        $policy = $this->policy?->resolve($code, $last['code'] ?? null, $use['daily'], $lead ?? self::DEFAULT_LEAD, $card['perUnit2']);
+        $policy = $this->policy?->resolve($code, $last['code'] ?? null, $use['daily'], $lead ?? self::DEFAULT_LEAD, $card['perUnit2'], $use['sparse']);
         if ($policy !== null) {
             $policy['supplierCode'] = $last['code'] ?? null;
             $policy['supplierName'] = $last['name'] ?? null;
@@ -411,7 +411,9 @@ final class MaterialCheck
             $need = $available <= $min ? max(0.0, $max - $available) : 0.0;
             $rule = 'min-max';
             $below = 'Elde ve yolda olan min seviyesinde ya da altında; max\'a tamamlayın.';
-            if ($need <= 0 && $max > 0 && $available > $max * StockPolicy::MINMAX_EXCESS) {
+            // Otomatik (düzenli kullanım) min-max'ta max kısa kalır (≈ 2 ay): "fazla" için ayrıca en az EXCESS_MIN_DAYS gün yetmeli
+            $excessDays = ($policy['reason'] ?? null) === 'REGULAR' ? self::EXCESS_MIN_DAYS : 0;
+            if ($need <= 0 && $max > 0 && $available > $max * StockPolicy::MINMAX_EXCESS && $coverDays >= $excessDays) {
                 return array('level' => 'EXCESS', 'title' => 'Sipariş gerekmiyor · max aşıldı', 'suggest' => 0.0, 'coverDays' => $coverDays, 'stockDays' => $stockDays,
                              'text' => 'Elde ve yolda olan, max\'ın ' . str_replace('.', ',', (string) StockPolicy::MINMAX_EXCESS) . ' katından fazla. Yeni sipariş vermeyin.');
             }

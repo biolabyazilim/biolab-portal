@@ -8,7 +8,10 @@ use QMS\CAPA\NcAction;
 use QMS\CAPA\NcAttachment;
 use QMS\CAPA\NcDocument;
 use QMS\CAPA\NcLog;
+use QMS\CAPA\NcLink;
 use QMS\CAPA\NcRef;
+use QMS\CAPA\NcRound;
+use QMS\CAPA\NcSetting;
 use QMS\CAPA\NcTopic;
 use QMS\CAPA\Nonconformity;
 use QMS\MNG\AppUser;
@@ -46,6 +49,7 @@ final class Nonconformities
     public const LATE_HOURS_URGENT = 3;     // Acil işaretli kayıtlarda aynı süre
     public const REMIND_DAYS_BEFORE = 2;    // faaliyet terminine kaç gün kala hatırlatılır
     public const REF_STATUSES = [Nonconformity::ST_REPORTED, Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY];
+    public const PLAN_APPROVAL_DEFAULT = ['MAJOR', 'CRITICAL'];   // ayar kaydı yoksa plan onayı istenen kritiklik düzeyleri (B ve C)
     public const LIST_LIMIT = 300;          // listede en fazla satır
 
     public const EV_REPORTED        = 'NC_REPORTED';
@@ -63,6 +67,8 @@ final class Nonconformities
     public const EV_RESTORED        = 'NC_RESTORED';
     public const EV_RETURNED        = 'NC_RETURNED';
     public const EV_RESUBMITTED     = 'NC_RESUBMITTED';
+    public const EV_PLAN_SUBMITTED  = 'NC_PLAN_SUBMITTED';
+    public const EV_PLAN_RETURNED   = 'NC_PLAN_RETURNED';
 
     private const IN_CHUNK = 1000;
 
@@ -85,6 +91,12 @@ final class Nonconformities
     {
         $v = trim((string) $v);
         return $v === '' ? null : mb_substr($v, 0, 500);
+    }
+
+    /** "DÖF açıldı": karar "DÖF gerekli" ve kayıt kabul edilmiş (Analiz ve sonrası). */
+    public static function capaOpened(?string $decision, string $status): bool
+    {
+        return $decision === 'CAPA' && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY, Nonconformity::ST_CLOSED], true);
     }
 
     public function __construct(private EntityManagerInterface $em, ?\DateTimeImmutable $now = null)
@@ -127,6 +139,7 @@ final class Nonconformities
                 SELECT l.locationId, l.locationName FROM QMS\ORG\Location l
                  WHERE IDENTITY(l.company) = :C AND l.activeFl = 'Y' AND l.recordFl > 0 ORDER BY l.locationName")
                 ->setParameter('C', $companyId)->getArrayResult()),
+            'settings' => ['planApprovalSeverities' => $this->planApprovalSeverities($companyId)],
             'rules' => ['dueDays' => self::DUE_DAYS, 'verifyDays' => self::VERIFY_DAYS, 'lateHours' => self::LATE_HOURS, 'lateHoursUrgent' => self::LATE_HOURS_URGENT],
         ];
     }
@@ -217,7 +230,7 @@ final class Nonconformities
             }
         }
         $rows = $this->em->createQuery("
-            SELECT n.ncId, n.ncNo, n.title, n.source, n.severity, n.status, n.detectedDate, n.dueDate, n.roundNo, n.overdueAt, n.stopAnalysisFl, n.restartAt, n.urgentFl,
+            SELECT n.ncId, n.ncNo, n.title, n.source, n.severity, n.status, n.detectedDate, n.dueDate, n.roundNo, n.overdueAt, n.stopAnalysisFl, n.restartAt, n.urgentFl, n.decision, n.rejectKind,
                    IDENTITY(n.department) departmentId, dp.departmentName, rp.userId reporterId, rp.fullName reporterName,
                    ow.userId ownerId, ow.fullName ownerName, lc.locationName, t1.topicName rootName, elc.locationName eventLocationName, edp.departmentName eventDepartmentName
               FROM QMS\CAPA\Nonconformity n JOIN n.department dp JOIN n.reporter rp LEFT JOIN n.owner ow LEFT JOIN n.location lc
@@ -238,7 +251,7 @@ final class Nonconformities
             }
         }
 
-        $counts = ['ALL' => 0, 'OPEN' => 0, 'URGENT' => 0, 'OVERDUE' => 0, 'STOPPED' => 0] + array_fill_keys(Nonconformity::STATUSES, 0);
+        $counts = ['ALL' => 0, 'OPEN' => 0, 'URGENT' => 0, 'OVERDUE' => 0, 'STOPPED' => 0, 'CAPA' => 0] + array_fill_keys(Nonconformity::STATUSES, 0);
         $out = [];
         $q = isset($filter['q']) ? mb_strtolower(trim((string) $filter['q'])) : '';
         $refHit = [];   // arama metni bağlı dokümanın kodu / adıyla da eşleşir ("SOP-03'e bağlı uygunsuzluklar")
@@ -271,6 +284,8 @@ final class Nonconformities
                 'overdue' => $late || $lateActions > 0,
                 'urgent' => $open && $r['urgentFl'] === 'Y',   // Acil rozeti kayıt açık olduğu sürece durur (kritiklik rozetiyle birlikte)
                 'stopped' => $open && $r['stopAnalysisFl'] === 'Y' && $r['restartAt'] === null,   // analiz hizmetleri durdurulmuş, yeniden başlatılmamış
+                'capa' => self::capaOpened($r['decision'], $r['status']),   // "DÖF açıldı": kalite kararı "DÖF gerekli" olan ve kabul edilmiş kayıt
+                'rejectKind' => $r['rejectKind'],
             ];
             // Sayaçlar süzgeçten bağımsız (çipler üzerinde); satır listesi süzgeçli
             $counts['ALL']++;
@@ -279,8 +294,9 @@ final class Nonconformities
             $counts['URGENT'] += $row['urgent'] ? 1 : 0;
             $counts['OVERDUE'] += $row['overdue'] && $open ? 1 : 0;
             $counts['STOPPED'] += $row['stopped'] ? 1 : 0;
+            $counts['CAPA'] += $row['capa'] ? 1 : 0;
             $f = $filter['status'] ?? null;
-            if ($f === 'OPEN' ? !$open : ($f !== null && $f !== '' && $f !== 'ALL' && $f !== 'URGENT' && $f !== 'OVERDUE' && $f !== 'STOPPED' && $r['status'] !== $f)) {
+            if ($f === 'OPEN' ? !$open : ($f !== null && $f !== '' && $f !== 'ALL' && $f !== 'URGENT' && $f !== 'OVERDUE' && $f !== 'STOPPED' && $f !== 'CAPA' && $r['status'] !== $f)) {
                 continue;
             }
             if ($f === 'URGENT' && !$row['urgent']) {
@@ -290,6 +306,9 @@ final class Nonconformities
                 continue;
             }
             if ($f === 'STOPPED' && !$row['stopped']) {
+                continue;
+            }
+            if ($f === 'CAPA' && !$row['capa']) {
                 continue;
             }
             if (!empty($filter['overdue']) && !($row['overdue'] && $open)) {
@@ -381,6 +400,10 @@ final class Nonconformities
             'processes' => $nc->getAffectedProcesses(), 'measures' => $nc->getMeasures(),
             'stop' => $nc->getStopAnalysisFl(), 'stopReason' => $nc->getStopReason(),
             'restartAt' => $nc->getRestartAt()?->format('Y-m-d\TH:i'), 'restartText' => $nc->getRestartAt()?->format('d.m.Y H:i'),
+            'stoppedAt' => $nc->getStoppedAt()?->format('Y-m-d\TH:i'), 'stoppedText' => $nc->getStoppedAt()?->format('d.m.Y H:i'),
+            'stopMinutes' => $nc->getStopAnalysisFl() === 'Y' && $nc->getStoppedAt() !== null
+                ? max(0, intdiv((($nc->getRestartAt() ?? new \DateTimeImmutable())->getTimestamp() - $nc->getStoppedAt()->getTimestamp()), 60)) : null,
+            'planApproval' => $nc->getPlanApproval(), 'planApprovalNote' => $nc->getPlanApprovalNote(), 'planNeedsApproval' => $this->needsPlanApproval($nc),
             'serviceStopped' => $open && $nc->isServiceStopped(),
             'patientInformed' => $nc->getPatientInformedFl(), 'patientInformer' => $nc->getPatientInformer(), 'recurred' => $nc->getRecurredFl(),
             'locationName' => $nc->getLocation()?->getLocationName(), 'eventLocationName' => $nc->getEventLocation()?->getLocationName(),
@@ -400,6 +423,8 @@ final class Nonconformities
             'refs' => $refs,
             'overdue' => $open && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true)
                 && $nc->getDueDate() !== null && $nc->getDueDate() < $this->today,
+            'capaOpened' => self::capaOpened($nc->getDecision(), $status), 'rejectKind' => $nc->getRejectKind(),
+            'rounds' => $this->roundsOf($nc), 'links' => $this->linksOf($actor, $nc),
             'actions' => $actions, 'log' => $log,
             'can' => [
                 'evaluate' => $quality && $status === Nonconformity::ST_REPORTED,
@@ -409,16 +434,19 @@ final class Nonconformities
                 'resubmit' => $reporter && $status === Nonconformity::ST_RETURNED,                                  // bildiren düzeltip yeniden gönderir
                 'reopenClosed' => $quality && $status === Nonconformity::ST_CLOSED,
                 'closeNoCapa' => $quality && $status === Nonconformity::ST_REPORTED && $nc->getDecision() === 'ENOUGH', // DÖF gerektirmeyen kaydı kapat
-                'analyze'  => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true),
+                'analyze'  => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true) && !($status === Nonconformity::ST_ANALYSIS && $nc->getPlanApproval() === 'PENDING' && !$quality),
                 'assess'   => $open && $quality,   // risk ve etki değerlendirmesini yalnızca kalite yönetim yapar (bildiren ve kayıt sorumlusu yapamaz)
                 'evaluation' => $quality && in_array($status, self::REF_STATUSES, true),   // kalite değerlendirmesi (etki, karar)
                 'refs'     => $manage && in_array($status, [Nonconformity::ST_REPORTED, Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY], true),
                 'documents' => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION, Nonconformity::ST_VERIFY], true),
                 'attach'   => $open && (self::isQuality($actor) || $manage || (int) $nc->getReporter()->getUserId() === $actor['id']),
-                'plan'     => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true),
-                'start'    => $manage && $status === Nonconformity::ST_ANALYSIS && $openActions > 0 && trim((string) $nc->getRootCause()) !== '',
+                'plan'     => $manage && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true) && !($status === Nonconformity::ST_ANALYSIS && $nc->getPlanApproval() === 'PENDING' && !$quality),
+                'start'    => $manage && $status === Nonconformity::ST_ANALYSIS && $openActions > 0 && trim((string) $nc->getRootCause()) !== '' && $nc->getPlanApproval() !== 'PENDING',
+                'approvePlan' => $quality && $status === Nonconformity::ST_ANALYSIS && $nc->getPlanApproval() === 'PENDING',
+                'planLocked' => !$quality && $status === Nonconformity::ST_ANALYSIS && $nc->getPlanApproval() === 'PENDING',
                 'verify'   => $quality && $status === Nonconformity::ST_VERIFY,
                 'complete' => $open && $status === Nonconformity::ST_ACTION,
+                'link'     => $status !== Nonconformity::ST_REJECTED && ($quality || ($owner && $open)),
             ],
         ];
     }
@@ -564,7 +592,7 @@ final class Nonconformities
         $nc = $this->forWrite($actor, $ncId, quality: true, statuses: [Nonconformity::ST_REJECTED]);
         $reason = self::reasonText($reason, 'CHANGE_REASON');
         $before = $nc->getRejectReason();
-        $nc->setStatus(Nonconformity::ST_REPORTED)->setRejectReason(null)->setClosedAt(null);
+        $nc->setStatus(Nonconformity::ST_REPORTED)->setRejectReason(null)->setRejectKind(null)->setClosedAt(null);
         $this->em->flush();
         $logId = $this->record($nc, 'RESTORED', $reason, ['reason' => $reason, 'previousRejectReason' => $before], 'UPDATE');
         $this->notifyUsers($nc, [(int) $nc->getReporter()->getUserId()], self::EV_RESTORED, 'Bildiriminiz yeniden değerlendirmeye alındı: ' . $nc->getNcNo(),
@@ -577,7 +605,7 @@ final class Nonconformities
      * Kapanmış kaydı yeniden açar: yalnızca kalite; gerekçe zorunlu; hedef aşama REPORTED (yeniden değerlendirme), ANALYSIS (yeni tur: kök neden ve
      * faaliyet planı) ya da VERIFY (doğrulamayı yeniden yap; geçerli turda faaliyet olmalı). Geçmişe yazılır, ilgililere bildirim gider.
      */
-    public function reopenClosed(array $actor, int $ncId, string $reason, string $target): void
+    public function reopenClosed(array $actor, int $ncId, string $reason, string $target, ?string $newDueDate = null): void
     {
         $nc = $this->forWrite($actor, $ncId, quality: true, statuses: [Nonconformity::ST_CLOSED]);
         $reason = self::reasonText($reason, 'CHANGE_REASON');
@@ -588,7 +616,11 @@ final class Nonconformities
         }
         $from = ['effective' => $nc->getEffectiveFl(), 'closedAt' => $nc->getClosedAt()?->format('Y-m-d H:i')];
         if ($target === Nonconformity::ST_ANALYSIS) {
-            $nc->nextRound()->setVerifyDueDate(null);
+            $newDue = $this->newDue($newDueDate);   // yeni tur: termin yeniden verilir (gerekçe: yeniden açma gerekçesi)
+            $this->archiveRound($nc, $reason);
+            $nc->nextRound()->setVerifyDueDate(null)->setDueDate($newDue)->setOverdueAt(null);
+            $prev = $this->renewDecision($nc);
+            $from += ['newDueDate' => $newDue->format('Y-m-d'), 'previousDecision' => $prev];
         }
         $nc->setVerification(null, null)->setRecurredFl(null);
         $nc->setStatus($target)->setClosedAt(null);
@@ -600,7 +632,7 @@ final class Nonconformities
     }
 
     /** Bildirimi kabul eder (sorumlu + termin) ya da gerekçeyle geçersiz sayar. */
-    public function evaluate(array $actor, int $ncId, bool $accept, ?int $ownerId, ?string $dueDate, ?string $reason, ?string $severity = null): void
+    public function evaluate(array $actor, int $ncId, bool $accept, ?int $ownerId, ?string $dueDate, ?string $reason, ?string $severity = null, ?string $rejectKind = null, ?string $duplicateNo = null): void
     {
         $nc = $this->forWrite($actor, $ncId, quality: true, statuses: [Nonconformity::ST_REPORTED]);
         if ($accept) {
@@ -624,11 +656,22 @@ final class Nonconformities
             return;
         }
         $reason = self::reasonText($reason, 'REJECT_REASON');
-        $nc->setRejectReason($reason)->setStatus(Nonconformity::ST_REJECTED)->setClosedAt(new \DateTimeImmutable());
+        $duplicate = $rejectKind === 'DUPLICATE';
+        $original = null;
+        if ($duplicate) {
+            $original = $this->linkTarget($actor, $duplicateNo);   // mükerrerde asıl kaydın numarası zorunlu
+            if ((int) $original->getNcId() === (int) $nc->getNcId()) {
+                throw new \InvalidArgumentException('LINK_SELF');
+            }
+        }
+        $nc->setRejectReason($reason)->setStatus(Nonconformity::ST_REJECTED)->setClosedAt(new \DateTimeImmutable())->setRejectKind($duplicate ? 'DUPLICATE' : 'INVALID');
         $this->em->flush();
-        $this->record($nc, 'REJECTED', $reason, ['reason' => $reason], 'UPDATE');
-        $this->notifyUsers($nc, [(int) $nc->getReporter()->getUserId()], self::EV_REJECTED, 'Bildiriminiz geçersiz sayıldı: ' . $nc->getNcNo(),
-            $nc->getTitle() . ' · Gerekçe: ' . $reason, \QMS\LOG\Notification::SEV_WARNING);
+        $this->record($nc, 'REJECTED', $reason . ($duplicate ? ' · Asıl kayıt: ' . $original->getNcNo() : ''), ['reason' => $reason, 'kind' => $nc->getRejectKind()], 'UPDATE');
+        if ($original !== null) {
+            $this->createLink($nc, $original, NcLink::DUPLICATE, 'İptal / mükerrer: ' . $reason);
+        }
+        $this->notifyUsers($nc, [(int) $nc->getReporter()->getUserId()], self::EV_REJECTED, $duplicate ? 'Bildiriminiz iptal edildi (mükerrer): ' . $nc->getNcNo() : 'Bildiriminiz geçersiz sayıldı: ' . $nc->getNcNo(),
+            $nc->getTitle() . ($duplicate ? ' · Asıl kayıt: ' . $original->getNcNo() : '') . ' · Gerekçe: ' . $reason, \QMS\LOG\Notification::SEV_WARNING);
     }
 
     /**
@@ -717,15 +760,63 @@ final class Nonconformities
     // ── Analiz ve plan (sorumlu) ─────────────────────────────────────────────────────────────────────────────
 
     /** Kök nedeni (ve hemen yapılan düzeltmeyi) kaydeder. */
-    public function saveAnalysis(array $actor, int $ncId, ?string $rootCause, ?string $correction): void
+    // ── Ayarlar (kalite) ─────────────────────────────────────────────────────────────────────────────────────
+
+    /** @return list<string> faaliyet planı başlamadan kalite onayı istenen kritiklik düzeyleri (kayıt yoksa B ve C) */
+    public function planApprovalSeverities(int $companyId): array
+    {
+        $v = $this->em->createQuery("
+            SELECT s.settingValue FROM QMS\CAPA\NcSetting s WHERE IDENTITY(s.company) = :C AND s.code = :K AND s.recordFl > 0")
+            ->setParameters(['C' => $companyId, 'K' => NcSetting::PLAN_APPROVAL_SEVERITIES])->getOneOrNullResult();
+        if ($v === null) {
+            return self::PLAN_APPROVAL_DEFAULT;
+        }
+        return array_values(array_filter(explode(',', (string) $v['settingValue']), fn (string $x): bool => in_array($x, Nonconformity::SEVERITIES, true)));
+    }
+
+    /** @param list<string> $severities plan onayı istenecek düzeyler (boş liste: hiçbirinde onay istenmez) */
+    public function saveSettings(array $actor, array $severities): void
+    {
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        $clean = array_values(array_intersect(Nonconformity::SEVERITIES, $severities));
+        $row = $this->em->createQuery("
+            SELECT s FROM QMS\CAPA\NcSetting s WHERE IDENTITY(s.company) = :C AND s.code = :K AND s.recordFl > 0")
+            ->setParameters(['C' => $actor['company'], 'K' => NcSetting::PLAN_APPROVAL_SEVERITIES])->getOneOrNullResult();
+        $before = $row !== null ? $row->getValue() : implode(',', self::PLAN_APPROVAL_DEFAULT);
+        if ($row === null) {
+            $row = new NcSetting($this->em->getReference(Company::class, $actor['company']), NcSetting::PLAN_APPROVAL_SEVERITIES, null);
+            $this->em->persist($row);
+        }
+        $row->setValue(implode(',', $clean));
+        $this->em->flush();
+        AuditLogger::log($this->em, 'qms_nc_setting', (int) $row->getSettingId(), 'UPDATE', ['code' => NcSetting::PLAN_APPROVAL_SEVERITIES, 'before' => $before, 'after' => implode(',', $clean)]);
+    }
+
+    private function needsPlanApproval(Nonconformity $nc): bool
+    {
+        return in_array($nc->getSeverity(), $this->planApprovalSeverities((int) $nc->getCompany()->getCompanyId()), true);
+    }
+
+    public function saveAnalysis(array $actor, int $ncId, ?string $rootCause, ?string $correction, ?string $changeReason = null): void
     {
         $nc = $this->forWrite($actor, $ncId, quality: false, statuses: [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION]);
+        $this->assertPlanOpen($actor, $nc);
         if ($rootCause !== null && trim($rootCause) !== '') {
             self::reasonText($rootCause, 'ROOT_CAUSE_SHORT', 4000);   // yazılıyorsa anlamlı uzunlukta olmalı
         }
+        $reason = null;
+        if ($nc->getStatus() === Nonconformity::ST_ACTION) {
+            // Plan başladıktan sonra kök neden / düzeltme değişirse gerekçe zorunlu; değişmediyse kayıt eklenmez
+            if (trim((string) $rootCause) === trim((string) $nc->getRootCause()) && trim((string) $correction) === trim((string) $nc->getCorrection())) {
+                return;
+            }
+            $reason = self::reasonText($changeReason, 'CHANGE_REASON');
+        }
         $nc->setRootCause($rootCause)->setCorrection($correction);
         $this->em->flush();
-        $this->record($nc, 'ANALYSIS', null, ['rootCause' => $nc->getRootCause()], 'UPDATE');
+        $this->record($nc, 'ANALYSIS', $reason !== null ? 'Değişiklik gerekçesi: ' . $reason : null, ['rootCause' => $nc->getRootCause()] + ($reason !== null ? ['reason' => $reason] : []), 'UPDATE');
     }
 
     /**
@@ -1271,20 +1362,23 @@ final class Nonconformities
     }
 
     /** Faaliyet ekler. Plan aşamasında (ANALYSIS) bildirim gitmez; faaliyet aşamasında (ACTION) sorumluya hemen gider. */
-    public function addAction(array $actor, int $ncId, string $type, string $description, int $responsibleId, ?string $dueDate, ?string $resourceNeed = null): int
+    public function addAction(array $actor, int $ncId, string $type, string $description, int $responsibleId, ?string $dueDate, ?string $resourceNeed = null, ?string $changeReason = null): int
     {
         $nc = $this->forWrite($actor, $ncId, quality: false, statuses: [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION]);
+        $this->assertPlanOpen($actor, $nc);
+        $reason = $this->planChangeReason($nc, $changeReason);
         $responsible = $this->companyUser($actor['company'], $responsibleId, 'RESPONSIBLE');
         $due = $this->date($dueDate, 'ACTION_DUE');
         if ($due < $this->today) {
             throw new \InvalidArgumentException('DUE_DATE_PAST');
         }
+        $this->assertWithinRecordDue($nc, $due);
         $action = new NcAction($nc, $type, $description, $responsible, $due);
         $action->setResourceNeed($resourceNeed);
         $this->em->persist($action);
         $this->em->flush();
-        $this->record($nc, 'ACTION_ADDED', $action->getDescription(), ['actionId' => $action->getActionId(), 'type' => $type, 'responsibleId' => $responsibleId,
-            'dueDate' => $due->format('Y-m-d')], 'CREATE', 'qms_nc_action', (int) $action->getActionId());
+        $this->record($nc, 'ACTION_ADDED', $this->withReason($action->getDescription(), $reason), ['actionId' => $action->getActionId(), 'type' => $type, 'responsibleId' => $responsibleId,
+            'dueDate' => $due->format('Y-m-d')] + ($reason !== null ? ['reason' => $reason] : []), 'CREATE', 'qms_nc_action', (int) $action->getActionId());
         if ($nc->getStatus() === Nonconformity::ST_ACTION) {
             $this->notifyAction($nc, $action);
         }
@@ -1292,37 +1386,42 @@ final class Nonconformities
     }
 
     /** Açık faaliyeti günceller (açıklama, sorumlu, termin, tip). */
-    public function updateAction(array $actor, int $actionId, string $type, string $description, int $responsibleId, ?string $dueDate, ?string $resourceNeed = null): void
+    public function updateAction(array $actor, int $actionId, string $type, string $description, int $responsibleId, ?string $dueDate, ?string $resourceNeed = null, ?string $changeReason = null): void
     {
         $action = $this->action($actor['company'], $actionId);
         $nc = $this->forWrite($actor, (int) $action->getNc()->getNcId(), quality: false, statuses: [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION]);
+        $this->assertPlanOpen($actor, $nc);
         if ($action->isDone()) {
             throw new \InvalidArgumentException('ACTION_DONE');
         }
+        $reason = $this->planChangeReason($nc, $changeReason);
         $responsible = $this->companyUser($actor['company'], $responsibleId, 'RESPONSIBLE');
         $due = $this->date($dueDate, 'ACTION_DUE');
+        $this->assertWithinRecordDue($nc, $due);
         $changedPerson = (int) $action->getResponsible()->getUserId() !== $responsibleId;
         $action->setActionType($type)->setDescription($description)->setResponsible($responsible)->setDueDate($due)->setResourceNeed($resourceNeed);
         $this->em->flush();
-        $this->record($nc, 'ACTION_UPDATED', $action->getDescription(), ['actionId' => $actionId, 'responsibleId' => $responsibleId, 'dueDate' => $due->format('Y-m-d')],
-            'UPDATE', 'qms_nc_action', $actionId);
+        $this->record($nc, 'ACTION_UPDATED', $this->withReason($action->getDescription(), $reason), ['actionId' => $actionId, 'responsibleId' => $responsibleId, 'dueDate' => $due->format('Y-m-d')]
+            + ($reason !== null ? ['reason' => $reason] : []), 'UPDATE', 'qms_nc_action', $actionId);
         if ($changedPerson && $nc->getStatus() === Nonconformity::ST_ACTION) {
             $this->notifyAction($nc, $action);
         }
     }
 
     /** Açık faaliyeti kaldırır (yumuşak silme). */
-    public function deleteAction(array $actor, int $actionId): void
+    public function deleteAction(array $actor, int $actionId, ?string $changeReason = null): void
     {
         $action = $this->action($actor['company'], $actionId);
         $nc = $this->forWrite($actor, (int) $action->getNc()->getNcId(), quality: false, statuses: [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION]);
+        $this->assertPlanOpen($actor, $nc);
         if ($action->isDone()) {
             throw new \InvalidArgumentException('ACTION_DONE');
         }
+        $reason = $this->planChangeReason($nc, $changeReason);
         $action->softDelete();
         $action->setActive(false);
         $this->em->flush();
-        $this->record($nc, 'ACTION_REMOVED', $action->getDescription(), ['actionId' => $actionId], 'DELETE', 'qms_nc_action', $actionId);
+        $this->record($nc, 'ACTION_REMOVED', $this->withReason($action->getDescription(), $reason), ['actionId' => $actionId] + ($reason !== null ? ['reason' => $reason] : []), 'DELETE', 'qms_nc_action', $actionId);
         // Faaliyet aşamasında son açık faaliyet silinirse doğrulamaya geçilmez (en az bir faaliyet kalmalı)
         if ($nc->getStatus() === Nonconformity::ST_ACTION && !$this->roundActions($nc)) {
             $nc->setStatus(Nonconformity::ST_ANALYSIS);
@@ -1332,20 +1431,103 @@ final class Nonconformities
         }
     }
 
-    /** Planı başlatır: kök neden yazılı ve en az bir faaliyet olmalı; sorumlulara bildirim gider. */
-    public function startActions(array $actor, int $ncId): void
+    /**
+     * Planı başlatır: kök neden yazılı ve en az bir faaliyet olmalı. Kritiklik düzeyi ayarda "plan onayı" istenenlerdendir ve başlatan kalite değilse
+     * plan başlamaz, kalite onayına gönderilir (PENDING; kalite onaylayınca başlar). Kalite başlatırsa onay kendiliğinden sayılır.
+     *
+     * @return bool true: plan başladı, false: onaya gönderildi
+     */
+    public function startActions(array $actor, int $ncId): bool
     {
         $nc = $this->forWrite($actor, $ncId, quality: false, statuses: [Nonconformity::ST_ANALYSIS]);
+        if ($nc->getPlanApproval() === 'PENDING') {
+            throw new \InvalidArgumentException('PLAN_PENDING');
+        }
         self::reasonText($nc->getRootCause(), 'ROOT_CAUSE_REQUIRED', 4000);
         $actions = $this->roundActions($nc);
         if (!$actions) {
             throw new \InvalidArgumentException('NO_ACTION');
         }
+        if ($this->needsPlanApproval($nc) && !self::isQuality($actor)) {
+            $nc->setPlanApproval('PENDING');
+            $this->em->flush();
+            $count = (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM qms_nc_log WHERE NC_ID = ? AND EVENT = 'PLAN_SUBMITTED'", [$nc->getNcId()]) + 1;
+            $this->record($nc, 'PLAN_SUBMITTED', (string) count($actions), ['actions' => count($actions)], 'UPDATE');
+            $this->notifyUsers($nc, $this->quality((int) $nc->getCompany()->getCompanyId()), self::EV_PLAN_SUBMITTED, 'Faaliyet planı onayınızı bekliyor: ' . $nc->getNcNo(),
+                $nc->getTitle() . ' · ' . count($actions) . ' faaliyet · Sorumlu: ' . $nc->getOwner()?->getFullName(), \QMS\LOG\Notification::SEV_ACTION, null, (int) $nc->getNcId() * 100 + min(99, $count));
+            return false;
+        }
+        if ($this->needsPlanApproval($nc)) {
+            $nc->setPlanApproval('APPROVED');   // kalite kendisi başlattı: onay kendiliğinden
+        }
+        $this->beginPlan($nc, $actions);
+        return true;
+    }
+
+    /**
+     * Kalite, onaya gönderilen planı onaylar (plan başlar) ya da gerekçeyle düzeltme ister (kayıt sorumlusu planı düzeltip yeniden gönderir).
+     */
+    public function decidePlan(array $actor, int $ncId, bool $approve, ?string $note = null): void
+    {
+        $nc = $this->forWrite($actor, $ncId, quality: true, statuses: [Nonconformity::ST_ANALYSIS]);
+        if ($nc->getPlanApproval() !== 'PENDING') {
+            throw new \InvalidArgumentException('PLAN_NOT_PENDING');
+        }
+        if ($approve) {
+            $actions = $this->roundActions($nc);
+            if (!$actions) {
+                throw new \InvalidArgumentException('NO_ACTION');
+            }
+            $nc->setPlanApproval('APPROVED');
+            $this->record($nc, 'PLAN_APPROVED', null, [], 'UPDATE');
+            $this->beginPlan($nc, $actions);
+            return;
+        }
+        $note = self::reasonText($note, 'PLAN_RETURN_NOTE');
+        $nc->setPlanApproval('RETURNED', $note);
+        $this->em->flush();
+        $this->record($nc, 'PLAN_RETURNED', $note, ['reason' => $note], 'UPDATE');
+        if ($nc->getOwner() !== null) {
+            $this->notifyUsers($nc, [(int) $nc->getOwner()->getUserId()], self::EV_PLAN_RETURNED, 'Faaliyet planı için düzeltme istendi: ' . $nc->getNcNo(),
+                $nc->getTitle() . ' · ' . $note, \QMS\LOG\Notification::SEV_ACTION, null, (int) $nc->getNcId() * 100 + min(99, $nc->getRoundNo()));
+        }
+    }
+
+    /** @param list<NcAction> $actions */
+    private function beginPlan(Nonconformity $nc, array $actions): void
+    {
         $nc->setStatus(Nonconformity::ST_ACTION);
         $this->em->flush();
         $this->record($nc, 'PLAN_STARTED', (string) count($actions), ['actions' => count($actions)], 'UPDATE');
         foreach ($actions as $a) {
             $this->notifyAction($nc, $a);
+        }
+    }
+
+    /** Onay bekleyen planda kalite dışındaki kullanıcı değişiklik yapamaz. */
+    private function assertPlanOpen(array $actor, Nonconformity $nc): void
+    {
+        if ($nc->getStatus() === Nonconformity::ST_ANALYSIS && $nc->getPlanApproval() === 'PENDING' && !self::isQuality($actor)) {
+            throw new \InvalidArgumentException('PLAN_PENDING');
+        }
+    }
+
+    /** Plan başladıktan sonraki (Faaliyet aşaması) değişikliklerde gerekçe zorunlu; öncesinde gerekmez. */
+    private function planChangeReason(Nonconformity $nc, ?string $reason): ?string
+    {
+        return $nc->getStatus() === Nonconformity::ST_ACTION ? self::reasonText($reason, 'CHANGE_REASON') : null;
+    }
+
+    private function withReason(string $text, ?string $reason): string
+    {
+        return $reason !== null ? $text . ' · Değişiklik gerekçesi: ' . $reason : $text;
+    }
+
+    /** Faaliyet termini kaydın terminini aşamaz. */
+    private function assertWithinRecordDue(Nonconformity $nc, \DateTimeImmutable $due): void
+    {
+        if ($nc->getDueDate() !== null && $due > $nc->getDueDate()) {
+            throw new \InvalidArgumentException('ACTION_DUE_AFTER_RECORD');
         }
     }
 
@@ -1381,7 +1563,7 @@ final class Nonconformities
     // ── Etkinlik doğrulama (kalite) ──────────────────────────────────────────────────────────────────────────
 
     /** Etkili: kayıt kapanır. Etkisiz: yeni turla analize döner (açıklama zorunlu). */
-    public function verify(array $actor, int $ncId, bool $effective, ?string $note, ?string $recurred = null, ?string $earlyReason = null): void
+    public function verify(array $actor, int $ncId, bool $effective, ?string $note, ?string $recurred = null, ?string $earlyReason = null, ?string $newDueDate = null): void
     {
         $nc = $this->forWrite($actor, $ncId, quality: true, statuses: [Nonconformity::ST_VERIFY]);
         $note = trim((string) $note);
@@ -1398,6 +1580,7 @@ final class Nonconformities
             throw new \InvalidArgumentException('EVAL_REQUIRED');   // PR05: etki değerlendirmesi sonuçlanmadan (ve karar verilmeden) kapatılamaz
         }
         $note = self::reasonText($note, 'VERIFY_NOTE', 1000);   // doğrulama notu etkili de etkisiz de zorunludur
+        $newDue = $effective ? null : $this->newDue($newDueDate);   // etkisiz: yeni tur için yeni termin zorunlu (uzatma gerekçesi: doğrulama notu)
         if ($effective && $nc->getVerifyDueDate() !== null && $this->today < $nc->getVerifyDueDate()) {
             // Doğrulama süresi dolmadan kapatma: gerekçe zorunlu (etki ancak bir süre izlenince anlaşılır)
             $early = self::reasonText($earlyReason, 'EARLY_REASON');
@@ -1418,11 +1601,141 @@ final class Nonconformities
             $this->notifyUsers($nc, $recipients, self::EV_CLOSED, 'Uygunsuzluk kapandı: ' . $nc->getNcNo(), $nc->getTitle() . ' · Faaliyetler etkili bulundu', \QMS\LOG\Notification::SEV_INFO);
             return;
         }
-        $nc->nextRound()->setStatus(Nonconformity::ST_ANALYSIS)->setVerifyDueDate(null);
+        $oldDue = $nc->getDueDate();
+        $this->archiveRound($nc, $note);
+        $nc->nextRound()->setStatus(Nonconformity::ST_ANALYSIS)->setVerifyDueDate(null)->setDueDate($newDue)->setOverdueAt(null);
+        $prevDecision = $this->renewDecision($nc);   // 2. turda karar yeniden "DÖF gerekli"
         $this->em->flush();
-        $this->record($nc, 'REOPENED', $note, ['effective' => 'N', 'note' => $note, 'round' => $nc->getRoundNo()], 'UPDATE');
+        $this->record($nc, 'REOPENED', $note . ' · Yeni termin: ' . $newDue->format('d.m.Y') . ($oldDue !== null ? ' (önceki: ' . $oldDue->format('d.m.Y') . ')' : ''),
+            ['effective' => 'N', 'note' => $note, 'round' => $nc->getRoundNo(), 'oldDueDate' => $oldDue?->format('Y-m-d'), 'newDueDate' => $newDue->format('Y-m-d'), 'previousDecision' => $prevDecision], 'UPDATE');
         $this->notifyUsers($nc, $recipients, self::EV_REOPENED, 'Faaliyetler etkisiz bulundu: ' . $nc->getNcNo(),
             $nc->getTitle() . ' · Yeni kök neden analizi ve faaliyet planı gerekli · ' . $note, \QMS\LOG\Notification::SEV_WARNING);
+    }
+
+    /** Yeni tur terminî: geçerli tarih ve bugünden sonra olmalı. */
+    private function newDue(?string $v): \DateTimeImmutable
+    {
+        $d = $this->date($v, 'NEW_DUE');
+        if ($d <= $this->today) {
+            throw new \InvalidArgumentException('NEW_DUE_PAST');
+        }
+        return $d;
+    }
+
+    /** Biten turun kök nedenini ve düzeltmesini arşivler; kayıttaki kök neden boşalır (yeni tur için yeni kök neden zorunlu). */
+    private function archiveRound(Nonconformity $nc, ?string $outcome): void
+    {
+        $actorId = isset($_SESSION['USER_ID']) ? (int) $_SESSION['USER_ID'] : 0;
+        $this->em->persist(new NcRound($nc, $nc->getRoundNo(), $nc->getRootCause(), $nc->getCorrection(), $outcome,
+            $actorId > 0 ? $this->em->getReference(AppUser::class, $actorId) : null, new \DateTimeImmutable()));
+        $nc->setRootCause(null);
+    }
+
+    /** Yeni turda karar "DÖF gerekli" olur; önceki karar döner (değişmediyse null). */
+    private function renewDecision(Nonconformity $nc): ?string
+    {
+        $prev = $nc->getDecision();
+        if ($prev === 'CAPA') {
+            return null;
+        }
+        $nc->setDecisionOnly('CAPA', 'Tur ' . $nc->getRoundNo() . ': faaliyetler etkisiz bulundu, DÖF gerekli (önceki karar: ' . ($prev ?? 'yok') . ')');
+        return $prev ?? 'NONE';
+    }
+
+    /** @return list<array<string,mixed>> önceki turlar (en yeni üstte) */
+    private function roundsOf(Nonconformity $nc): array
+    {
+        return array_map(fn (NcRound $r): array => [
+            'round' => $r->getRoundNo(), 'rootCause' => $r->getRootCause(), 'correction' => $r->getCorrection(), 'outcome' => $r->getOutcomeNote(),
+            'archivedAt' => $r->getArchivedAt()->format('d.m.Y H:i'), 'archivedBy' => $r->getArchivedBy()?->getFullName(),
+        ], $this->em->createQuery("SELECT r FROM QMS\CAPA\NcRound r WHERE r.nc = :NC ORDER BY r.roundNo DESC")->setParameter('NC', $nc)->getResult());
+    }
+
+    // ── Kayıt ilişkileri ─────────────────────────────────────────────────────────────────────────────────────
+
+    /** @return list<array<string,mixed>> bu kayda bağlı kayıtlar (iki yönde; yalnızca kullanıcının görebildikleri) */
+    private function linksOf(array $actor, Nonconformity $nc): array
+    {
+        $out = [];
+        foreach ($this->em->createQuery("
+            SELECT l FROM QMS\CAPA\NcLink l WHERE l.recordFl > 0 AND (l.nc = :NC OR l.linked = :NC) ORDER BY l.linkId DESC")->setParameter('NC', $nc)->getResult() as $l) {
+            $mine = (int) $l->getNc()->getNcId() === (int) $nc->getNcId();
+            $other = $mine ? $l->getLinked() : $l->getNc();
+            if (!$this->canSee($actor, $other)) {
+                continue;
+            }
+            $out[] = ['linkId' => (int) $l->getLinkId(), 'ncId' => (int) $other->getNcId(), 'ncNo' => $other->getNcNo(), 'title' => $other->getTitle(), 'status' => $other->getStatus(),
+                'kind' => $l->getKind(), 'note' => $l->getNote(), 'original' => $l->getKind() === NcLink::DUPLICATE && $mine,   // mükerrerde bağlanan asıl kayıt
+                'by' => $l->getCreatedBy()?->getFullName(), 'at' => $l->getCreatedAt()?->format('d.m.Y H:i')];
+        }
+        return $out;
+    }
+
+    /** Numarasıyla kayıt bulur; yalnızca kullanıcının görebildiği kayıtlar. */
+    private function linkTarget(array $actor, ?string $ncNo): Nonconformity
+    {
+        $no = trim((string) $ncNo);
+        $t = $no === '' ? null : $this->em->createQuery("
+            SELECT n FROM QMS\CAPA\Nonconformity n WHERE IDENTITY(n.company) = :C AND n.recordFl > 0 AND n.ncNo = :N")
+            ->setParameters(['C' => $actor['company'], 'N' => $no])->setMaxResults(1)->getOneOrNullResult();
+        if ($t === null || !$this->canSee($actor, $t)) {
+            throw new \InvalidArgumentException('LINK_TARGET');
+        }
+        return $t;
+    }
+
+    private function createLink(Nonconformity $nc, Nonconformity $target, string $kind, ?string $note): NcLink
+    {
+        $link = new NcLink($nc, $target, $kind, $note);
+        $this->em->persist($link);
+        $this->em->flush();
+        $this->record($nc, 'LINK_ADDED', $target->getNcNo() . ($note ? ' · ' . $note : ''), ['linkId' => $link->getLinkId(), 'kind' => $kind, 'linkedNcId' => $target->getNcId()], 'CREATE', 'qms_nc_link', (int) $link->getLinkId());
+        $this->record($target, 'LINK_ADDED', $nc->getNcNo() . ($note ? ' · ' . $note : ''), ['linkId' => $link->getLinkId(), 'kind' => $kind, 'linkedNcId' => $nc->getNcId()], 'CREATE', 'qms_nc_link', (int) $link->getLinkId());
+        return $link;
+    }
+
+    /** Kalite (her kayıtta) ya da kayıt sorumlusu (açık kayıtta) başka bir kayıtla ilişki kurar: aynı kök neden, mükerrer ya da ilişkili. */
+    public function addLink(array $actor, int $ncId, ?string $targetNo, string $kind, ?string $note): int
+    {
+        $nc = $this->find($actor['company'], $ncId);
+        if ($nc === null || !$this->canSee($actor, $nc)) {
+            throw new \InvalidArgumentException('NOT_FOUND');
+        }
+        $owner = $nc->getOwner() !== null && (int) $nc->getOwner()->getUserId() === $actor['id'];
+        if ($nc->getStatus() === Nonconformity::ST_REJECTED || !(self::isQuality($actor) || ($owner && $nc->isOpen()))) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        if (!in_array($kind, NcLink::KINDS, true)) {
+            throw new \InvalidArgumentException('LINK_KIND');
+        }
+        $target = $this->linkTarget($actor, $targetNo);
+        if ((int) $target->getNcId() === (int) $nc->getNcId()) {
+            throw new \InvalidArgumentException('LINK_SELF');
+        }
+        if ((int) $this->em->createQuery("
+            SELECT COUNT(l.linkId) FROM QMS\CAPA\NcLink l WHERE l.recordFl > 0 AND ((l.nc = :A AND l.linked = :B) OR (l.nc = :B AND l.linked = :A))")
+            ->setParameters(['A' => $nc, 'B' => $target])->getSingleScalarResult() > 0) {
+            throw new \InvalidArgumentException('LINK_EXISTS');
+        }
+        $note = trim((string) $note);
+        return (int) $this->createLink($nc, $target, $kind, $note !== '' ? mb_substr($note, 0, 500) : null)->getLinkId();
+    }
+
+    /** İlişkiyi kaldırır (yalnızca kalite; yumuşak silme, iki kayıtta da zaman çizelgesine yazılır). */
+    public function removeLink(array $actor, int $linkId): void
+    {
+        if (!self::isQuality($actor)) {
+            throw new \InvalidArgumentException('FORBIDDEN');
+        }
+        $l = $this->em->find(NcLink::class, $linkId);
+        if ($l === null || $l->isDeleted() || (int) $l->getNc()->getCompany()->getCompanyId() !== $actor['company']) {
+            throw new \InvalidArgumentException('NOT_FOUND');
+        }
+        $l->softDelete();
+        $l->setActive(false);
+        $this->em->flush();
+        $this->record($l->getNc(), 'LINK_REMOVED', $l->getLinked()->getNcNo(), ['linkId' => $linkId], 'DELETE', 'qms_nc_link', $linkId);
+        $this->record($l->getLinked(), 'LINK_REMOVED', $l->getNc()->getNcNo(), ['linkId' => $linkId], 'DELETE', 'qms_nc_link', $linkId);
     }
 
     // ── Günlük iş: hatırlatma ve gecikme ─────────────────────────────────────────────────────────────────────
@@ -1489,24 +1802,37 @@ final class Nonconformities
      */
     private function assessmentData(array $d, bool $allowRestart, ?Nonconformity $nc = null): array
     {
-        $restart = null;
-        $raw = $d['restartAt'] ?? null;
-        if ($allowRestart && is_string($raw) && $raw !== '') {
-            $restart = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $raw);
-            if (!$restart || $restart->format('Y-m-d\TH:i') !== $raw) {
-                throw new \InvalidArgumentException('RESTART_AT');
+        $now = new \DateTimeImmutable('now');   // tek sınır: ne durdurma ne yeniden başlatma şu andan ilerisi olamaz (dakika hassasiyetiyle girildiği için aynı dakika kabul)
+        $limit = $now->setTime((int) $now->format('H'), (int) $now->format('i'), 59);
+        $parse = function (mixed $raw, string $badCode) use ($limit, $nc): ?\DateTimeImmutable {
+            if (!is_string($raw) || $raw === '') {
+                return null;
             }
-            if ($restart > new \DateTimeImmutable('+5 minutes')) {
-                throw new \InvalidArgumentException('RESTART_FUTURE');
+            $t = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $raw);
+            if (!$t || $t->format('Y-m-d\TH:i') !== $raw) {
+                throw new \InvalidArgumentException($badCode);
             }
-            if ($nc !== null && $restart < $nc->getDetectedDate()) {
-                throw new \InvalidArgumentException('RESTART_AT');
+            if ($t > $limit) {
+                throw new \InvalidArgumentException($badCode === 'RESTART_AT' ? 'RESTART_FUTURE' : 'STOPPED_FUTURE');
+            }
+            if ($nc !== null && $t < $nc->getDetectedDate()) {
+                throw new \InvalidArgumentException($badCode);
+            }
+            return $t;
+        };
+        $restart = $allowRestart ? $parse($d['restartAt'] ?? null, 'RESTART_AT') : null;
+        $stoppedAt = null;
+        if (($d['stop'] ?? null) === 'Y') {
+            // Durdurma zamanı girilmezse önceki değer, o da yoksa kayıt anı alınır
+            $stoppedAt = $parse($d['stoppedAt'] ?? null, 'STOPPED_AT') ?? $nc?->getStoppedAt() ?? $now->setTime((int) $now->format('H'), (int) $now->format('i'));
+            if ($restart !== null && $restart < $stoppedAt) {
+                throw new \InvalidArgumentException('RESTART_BEFORE_STOP');
             }
         }
         return [
             'harm' => $d['harm'] ?? null, 'recurrence' => $d['recurrence'] ?? null, 'impact' => $d['impact'] ?? null,
             'processes' => $d['processes'] ?? null, 'measures' => $d['measures'] ?? null,
-            'stop' => $d['stop'] ?? null, 'stopReason' => $d['stopReason'] ?? null, 'restartAt' => $restart,
+            'stop' => $d['stop'] ?? null, 'stopReason' => $d['stopReason'] ?? null, 'restartAt' => $restart, 'stoppedAt' => $stoppedAt,
             'patientInformed' => $d['patientInformed'] ?? null, 'patientInformer' => $d['patientInformer'] ?? null,
         ];
     }

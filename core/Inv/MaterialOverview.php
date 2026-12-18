@@ -33,7 +33,7 @@ final class MaterialOverview
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache';
         if (!is_dir($dir)) { @mkdir($dir, 0775, true); }
-        $file = $dir . '/inv-overview-v5-' . preg_replace('/\W/', '', $this->database) . '.json';
+        $file = $dir . '/inv-overview-v7-' . preg_replace('/\W/', '', $this->database) . '.json';
         if (!$refresh && is_file($file) && time() - filemtime($file) < self::CACHE_SECONDS) {
             $data = json_decode((string) file_get_contents($file), true);
             if (is_array($data) && isset($data['rows'])) { return $data; }
@@ -190,7 +190,7 @@ final class MaterialOverview
             $open = MaterialCheck::expectArrivals($matched['open'], $lead ?? MaterialCheck::DEFAULT_LEAD);
             $supplier = $this->lastSupplier($orders[$k] ?? array(), $receipts[$k] ?? array());
             $perUnit2 = MaterialCheck::perUnit2($c);
-            $policy = $this->policy?->resolve($code, $supplier['code'], $use['daily'], $lead ?? MaterialCheck::DEFAULT_LEAD, $perUnit2);
+            $policy = $this->policy?->resolve($code, $supplier['code'], $use['daily'], $lead ?? MaterialCheck::DEFAULT_LEAD, $perUnit2, $use['sparse']);
             $verdict = MaterialCheck::verdict($onHand, $matched['onWay'], $use['daily'], $lead ?? MaterialCheck::DEFAULT_LEAD, $open, $use['sparse'], $policy);
             if ($supplier['code'] !== null) { $supplierCodes[$supplier['code']] = true; }
 

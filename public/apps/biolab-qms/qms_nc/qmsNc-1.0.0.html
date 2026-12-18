@@ -43,6 +43,11 @@
         .nc-item .ttl{ color: #1f2d3d; font-size: 13px; margin: 2px 0 6px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
         .nc-item .org{ font-size: 11.5px; color: #475467; margin: -2px 0 4px; }
         .nc-item .meta{ font-size: 11.5px; color: #667085; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+        .nc-capa{ background: #ede9fe; color: #5b21b6; }
+        .nc-round{ padding: 8px 10px; margin-bottom: 8px; border-left: 3px solid #d0d5dd; background: #f9fafb; border-radius: 0 8px 8px 0; }
+        .nc-round-h{ font-size: 11.5px; font-weight: 700; color: #667085; margin-bottom: 3px; }
+        .nc-link-item{ padding: 6px 0; border-bottom: 1px solid #eaecf0; font-size: 13px; }
+        .nc-link-kind{ font-size: 11.5px; color: #667085; }
         .nc-badge{ display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
         .st-REPORTED{ background: #e0f2fe; color: #0369a1; } .st-ANALYSIS{ background: #fef3c7; color: #92400e; } .st-ACTION{ background: #ede9fe; color: #5b21b6; }
         .st-RETURNED{ background: #fef3c7; color: #b45309; }
@@ -148,6 +153,7 @@
             <div class="nc-tools">
                 <button type="button" class="btn btn-sm btn-primary" id="btnNew"><i class="fas fa-plus"></i> <span data-tr="BTN_NEW">Yeni bildirim</span></button>
                 <button type="button" class="btn btn-sm btn-default" id="btnTopics" hidden><i class="fas fa-sitemap"></i> <span data-tr="BTN_TOPICS">Başlık listesi</span></button>
+                <button type="button" class="btn btn-sm btn-default" id="btnSettings" hidden><i class="fas fa-cog"></i> <span data-tr="BTN_SETTINGS">Ayarlar</span></button>
                 <button type="button" class="btn btn-sm btn-default" id="btnExcel"><i class="fas fa-file-excel"></i> <span data-tr="BTN_EXCEL">Excel</span></button>
                 <button type="button" class="btn btn-sm btn-default" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH">Yenile</span></button>
             </div>
@@ -375,6 +381,60 @@
     </div>
 </div>
 
+<!-- İlişkili kayıt ekle -->
+<div class="modal fade" id="modalLink" tabindex="-1" role="dialog" aria-labelledby="modalLinkLabel" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalLinkLabel" data-tr="LINK_TITLE">İlişkili kayıt ekle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><!--LK_NO-->
+                    <label for="LK_NO" data-tr="F_LINK_NO" class="col-form-label-sm">§§F_LINK_NO</label>
+                    <input type="text" id="LK_NO" class="form-control form-control-sm" maxlength="30" autocomplete="off" data-nodictate="1"/>
+                    <small class="nc-hint" data-tr="LINK_NO_HINT"></small>
+                </div>
+                <div class="form-group"><!--LK_KIND-->
+                    <label for="LK_KIND" data-tr="F_LINK_KIND" class="col-form-label-sm">§§F_LINK_KIND</label>
+                    <select id="LK_KIND" class="form-control form-control-sm"></select>
+                </div>
+                <div class="form-group mb-0"><!--LK_NOTE-->
+                    <label for="LK_NOTE" data-tr="F_LINK_NOTE" class="col-form-label-sm">§§F_LINK_NOTE</label>
+                    <input type="text" id="LK_NOTE" class="form-control form-control-sm" maxlength="500" autocomplete="off"/>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnLinkSave"><i class="fas fa-link"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Ayarlar (kalite): plan onayı istenen kritiklik düzeyleri -->
+<div class="modal fade" id="modalSettings" tabindex="-1" role="dialog" aria-labelledby="modalSettingsLabel" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalSettingsLabel" data-tr="SETTINGS_TITLE">Uygunsuzluk ayarları</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <label class="col-form-label-sm font-weight-bold" data-tr="SETTINGS_PLAN_APPROVAL">Faaliyet planı için kalite onayı istenen kritiklik düzeyleri</label>
+                <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input js-plan-sev" id="ST_MINOR" value="MINOR"><label class="custom-control-label" for="ST_MINOR" data-tr="SEV_MINOR">A — Düşük</label></div>
+                <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input js-plan-sev" id="ST_MAJOR" value="MAJOR"><label class="custom-control-label" for="ST_MAJOR" data-tr="SEV_MAJOR">B — Orta</label></div>
+                <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input js-plan-sev" id="ST_CRITICAL" value="CRITICAL"><label class="custom-control-label" for="ST_CRITICAL" data-tr="SEV_CRITICAL">C — Yüksek</label></div>
+                <small class="nc-hint d-block mt-2" data-tr="SETTINGS_PLAN_HINT"></small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnSettingsSave"><i class="fas fa-save"></i> <span data-tr="BTN_SAVE_TEXT">Kaydet</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Değerlendir (kalite) -->
 <div class="modal fade" id="modalEvaluate" tabindex="-1" role="dialog" aria-labelledby="modalEvaluateLabel">
     <div class="modal-dialog" role="document">
@@ -406,6 +466,18 @@
                     </div>
                 </div>
                 <div id="evalReject" hidden>
+                    <div class="form-group"><!--EV_KIND-->
+                        <label class="col-form-label-sm" data-tr="F_REJECT_KIND">§§F_REJECT_KIND</label>
+                        <div class="nc-seg" id="EV_KIND" data-keep="1">
+                            <button type="button" data-value="INVALID" class="active" data-tr="KIND_INVALID">Geçersiz</button>
+                            <button type="button" data-value="DUPLICATE" data-tr="KIND_DUPLICATE">İptal / mükerrer</button>
+                        </div>
+                    </div>
+                    <div class="form-group" id="wrapDuplicate" hidden><!--EV_DUPLICATE-->
+                        <label for="EV_DUPLICATE" data-tr="F_DUPLICATE_NO" class="col-form-label-sm">§§F_DUPLICATE_NO</label>
+                        <input type="text" id="EV_DUPLICATE" class="form-control form-control-sm" maxlength="30" autocomplete="off" data-nodictate="1"/>
+                        <small class="nc-hint" data-tr="DUPLICATE_HINT"></small>
+                    </div>
                     <div class="form-group mb-0"><!--EV_REASON-->
                         <label for="EV_REASON" data-tr="F_REJECT_REASON" class="col-form-label-sm">§§F_REJECT_REASON</label>
                         <textarea id="EV_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
@@ -467,6 +539,11 @@
                     <label for="RO_TARGET" data-tr="F_REOPEN_TARGET" class="col-form-label-sm">§§F_REOPEN_TARGET</label>
                     <select id="RO_TARGET" class="form-control form-control-sm"></select>
                 </div>
+                <div class="form-group" id="wrapReopenDue" hidden><!--RO_DUE-->
+                    <label for="RO_DUE" data-tr="F_NEW_DUE" class="col-form-label-sm">§§F_NEW_DUE</label>
+                    <input type="date" id="RO_DUE" class="form-control form-control-sm"/>
+                    <small class="nc-hint" data-tr="NEW_DUE_HINT"></small>
+                </div>
                 <div class="form-group mb-0"><!--RO_REASON-->
                     <label for="RO_REASON" class="col-form-label-sm" id="reopenLabel"></label>
                     <textarea id="RO_REASON" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
@@ -482,7 +559,7 @@
 </div>
 
 <!-- Gerekçeli işlem (kalite): bildirene iade / DÖF'süz kapatma -->
-<div class="modal fade" id="modalReason" tabindex="-1" role="dialog" aria-labelledby="modalReasonLabel" data-backdrop="static" data-keyboard="false">
+<div class="modal fade" id="modalReason" tabindex="-1" role="dialog" aria-labelledby="modalReasonLabel" data-backdrop="static" data-keyboard="false" style="z-index:1070">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
@@ -565,6 +642,7 @@
                     <div class="col-md-5 form-group"><!--AC_DUE-->
                         <label for="AC_DUE" data-tr="F_DUE" class="col-form-label-sm">§§F_DUE</label>
                         <input type="date" id="AC_DUE" class="form-control form-control-sm"/>
+                        <small class="nc-hint" id="acDueHint"></small>
                     </div>
                 </div>
                 <div class="form-group mb-0"><!--AC_RESOURCE-->
@@ -697,6 +775,11 @@
                         <button type="button" data-value="Y" class="is-warn" data-tr="YES">Evet</button>
                     </div>
                 </div>
+                <div class="form-group" id="wrapNewDue" hidden><!--VF_NEWDUE-->
+                    <label for="VF_NEWDUE" data-tr="F_NEW_DUE" class="col-form-label-sm">§§F_NEW_DUE</label>
+                    <input type="date" id="VF_NEWDUE" class="form-control form-control-sm"/>
+                    <small class="nc-hint" id="newDueHint"></small>
+                </div>
                 <div class="form-group" id="wrapEarly" hidden><!--VF_EARLY-->
                     <label for="VF_EARLY" data-tr="F_EARLY_REASON" class="col-form-label-sm">§§F_EARLY_REASON</label>
                     <textarea id="VF_EARLY" class="form-control form-control-sm" rows="2" maxlength="500"></textarea>
@@ -728,6 +811,6 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <input type="file" id="ATT_ADD" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
 <script src="../js/qmsDictation.js?v=20261217c"></script>
-<script src="js/qmsNc-1.0.0.js?v=20261216d"></script>
+<script src="js/qmsNc-1.0.0.js?v=20261217f"></script>
 </body>
 </html>
