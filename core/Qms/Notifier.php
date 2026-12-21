@@ -478,6 +478,27 @@ final class Notifier
             [Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE]);
     }
 
+    /**
+     * Bir ekran kaydına (LINK_FORM + LINK_PARAMS) bağlı bütün okunmamış bildirimleri herkes için okundu sayar (kayıt kapanınca / geçersiz sayılınca
+     * zil sayısı şişmesin). Dönen: değişen bildirim sayısı. Hata bildirimi etkilemez.
+     *
+     * @param array<string,mixed> $params bildirimin LINK_PARAMS değeriyle birebir aynı (ör. ['ncId' => 5])
+     */
+    public function readLinked(int $companyId, string $linkForm, array $params): int
+    {
+        try {
+            $now = new \DateTimeImmutable();
+            return (int) $this->em->getConnection()->executeStatement(
+                'UPDATE qms_notification SET READ_AT = ?, U_AT = ?
+                  WHERE COMPANY_ID = ? AND LINK_FORM = ? AND LINK_PARAMS = ? AND READ_AT IS NULL AND RECORD_FL > 0',
+                [$now, $now, $companyId, $linkForm, json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
+                [Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE]);
+        } catch (\Throwable $e) {
+            error_log('[QMS notify] readLinked ' . $e);
+            return 0;
+        }
+    }
+
     // ── Yardımcılar ──────────────────────────────────────────────────────────────────────────────────────────
 
     // E-posta kanalı: config.php'de qms_mail ayarı varsa ACTION / WARNING kuyruğa (PENDING), yoksa NONE

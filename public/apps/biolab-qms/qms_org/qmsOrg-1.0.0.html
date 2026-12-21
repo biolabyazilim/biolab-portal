@@ -92,6 +92,13 @@
                                 <select id="DEPARTMENT_ID" name="DEPARTMENT_ID" class="form-control form-control-sm"></select>
                             </div>
 
+                            <!-- Yalnızca lokasyonda görünür: bu şubede bulunan birimler -->
+                            <div class="form-group" id="groupDEPT_IDS" hidden>
+                                <label class="col-form-label-sm" data-tr="LOC_DEPARTMENTS">Bu şubedeki birimler</label>
+                                <div id="deptChecks" class="border rounded p-2" style="max-height:200px;overflow:auto"></div>
+                                <small class="form-text text-muted" data-tr="LOC_DEPARTMENTS_INFO"></small>
+                            </div>
+
                             <div class="row">
                                 <div class="col-sm-4"><!--ACTIVE_FL-->
                                     <div class="form-group">
@@ -190,6 +197,6 @@
 <script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
-<script src="js/qmsOrg-1.0.0.js?v=1.0.1"></script>
+<script src="js/qmsOrg-1.0.0.js?v=1.0.2"></script>
 </body>
 </html>

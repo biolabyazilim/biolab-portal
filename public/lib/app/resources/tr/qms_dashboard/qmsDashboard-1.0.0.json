@@ -154,5 +154,10 @@
     "XL_OVERDUE_STATE": "Gecikti",
     "XL_WAITING_STATE": "Bekliyor",
 
-    "ERR_NO_COMPANY": "Şirket geneli kalite göstergelerini görme yetkiniz yok."
+    "ERR_NO_COMPANY": "Şirket geneli kalite göstergelerini görme yetkiniz yok.",
+    "MINE_NC": "Bana atanan uygunsuzluk ve faaliyetler",
+    "MINE_NC_EMPTY": "Size atanmış açık uygunsuzluk ya da faaliyet yok.",
+    "MINE_NC_ACTION": "Faaliyetim",
+    "MINE_NC_OWNER": "Kaydın sorumlusu",
+    "MINE_NC_DUE": "Termin"
 }

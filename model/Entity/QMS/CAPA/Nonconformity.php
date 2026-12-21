@@ -64,6 +64,9 @@ class Nonconformity
 
     // Kalite değerlendirmesi (FR20): hasta/sonuç etkisi ve tekrar riski = Evet / Hayır / Değerlendiriliyor; karar
     public const YNP        = ['YES', 'NO', 'PENDING'];
+    // Gerçekleşen etki (kalite değerlendirmesi): etki yok / numune etkilendi sonuç verilmedi / sonuç verildi düzeltildi / sonuç verildi etki sürüyor
+    public const IMPACT_KINDS   = ['NONE', 'SAMPLE', 'FIXED', 'ONGOING'];
+    public const IMPACT_SETTLED = ['NONE', 'SAMPLE', 'FIXED'];   // etkisi sonuçlanmış (sürmeyen) durumlar: kapatmaya engel olmaz
     public const DECISIONS  = ['ENOUGH', 'FOLLOWUP', 'CAPA'];
     // Kapsam: tek numune / hasta, birden fazla numune / hasta, birim geneli, şube geneli, birden fazla şube / kurum geneli
     public const SCOPES     = ['SINGLE', 'MULTI', 'UNIT', 'BRANCH', 'WIDE'];   // Düzeltme yeterli / İzlem gerekli / DÖF gerekli
@@ -211,13 +214,19 @@ class Nonconformity
     private ?string $reporterTitle = null;         // REPORTER_TITLE (bildirim anındaki görev / unvan)
 
     #[ORM\Column(length: 7, nullable: true)]
-    private ?string $impactStatus = null;          // IMPACT_STATUS (YES / NO / PENDING): hasta / numune / raporlanmış sonuca etki
+    private ?string $impactStatus = null;          // IMPACT_STATUS (NONE / SAMPLE / FIXED / ONGOING): gerçekleşen etki (eski kayıtlarda YES / NO / PENDING olabilir)
 
     #[ORM\Column(length: 2000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $impactNote = null;            // IMPACT_NOTE (gerçekleşen / olası etki, kapsam; nihai değerlendirme ve gerekçe)
 
     #[ORM\Column(length: 1, nullable: true, options: ['fixed' => true])]
     private ?string $correctionOkFl = null;        // CORRECTION_OK_FL (Y düzeltme tamamlandı ve uygunluğu doğrulandı)
+
+    #[ORM\Column(length: 1000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $monitorCriteria = null;      // MONITOR_CRITERIA (karar "İzlem gerekli": ne izlenecek, neye bakılacak)
+
+    #[ORM\Column(length: 1000, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $qualityNote = null;           // QUALITY_NOTE (kalite iç notu: personele hiçbir ekranda gösterilmez)
 
     #[ORM\Column(length: 7, nullable: true)]
     private ?string $systemicStatus = null;        // SYSTEMIC_STATUS (YES / NO / PENDING): tekrar / sistematiklik riski
@@ -485,13 +494,14 @@ class Nonconformity
      */
     public function setEvaluation(array $d, AppUser $by, \DateTimeImmutable $at): self
     {
-        $impact = self::choice($d['impact'] ?? null, self::YNP, 'IMPACT');
+        $impact = self::choice($d['impact'] ?? null, self::IMPACT_KINDS, 'IMPACT');
         $note = self::optional($d['impactNote'] ?? null, self::TEXT_MAX, 'IMPACT_NOTE');
-        if (in_array($impact, ['YES', 'NO'], true) && ($note === null || mb_strlen($note) < 10)) {
+        if ($impact !== null && ($note === null || mb_strlen($note) < 10)) {   // etki seçildiyse açıklaması zorunlu
             throw new \InvalidArgumentException('IMPACT_NOTE_REQUIRED');
         }
         $ok = self::choice($d['correctionOk'] ?? null, ['Y', 'N'], 'CORRECTION_OK');
-        $systemic = self::choice($d['systemic'] ?? null, self::YNP, 'SYSTEMIC');
+        $systemic = array_key_exists('systemic', $d) ? self::choice($d['systemic'], self::YNP, 'SYSTEMIC') : $this->systemicStatus;   // formdan kalktı; eski değer korunur
+        $qualityNote = array_key_exists('qualityNote', $d) ? self::optional($d['qualityNote'], 1000, 'QUALITY_NOTE') : $this->qualityNote;
         $repeat = self::choice($d['repeat'] ?? null, self::YNP, 'REPEAT');
         $repeatNote = self::optional($d['repeatNote'] ?? null, 1000, 'REPEAT_NOTE');
         if ($repeat === 'YES' && ($repeatNote === null || mb_strlen($repeatNote) < 10)) {
@@ -511,6 +521,7 @@ class Nonconformity
         $this->impactNote     = $note;
         $this->correctionOkFl = $ok;
         $this->systemicStatus = $systemic;
+        $this->qualityNote    = $qualityNote;
         $this->repeatStatus   = $repeat;
         $this->repeatNote     = $repeatNote;
         $this->scope          = $scope;
@@ -526,6 +537,9 @@ class Nonconformity
     public function getImpactNote(): ?string        { return $this->impactNote; }
     public function getCorrectionOkFl(): ?string    { return $this->correctionOkFl; }
     public function getSystemicStatus(): ?string    { return $this->systemicStatus; }
+    public function getQualityNote(): ?string       { return $this->qualityNote; }
+    public function getMonitorCriteria(): ?string   { return $this->monitorCriteria; }
+    public function setMonitorCriteria(?string $v): self { $this->monitorCriteria = $v !== null ? mb_substr(trim($v), 0, 1000) : null; return $this; }
     public function getRepeatStatus(): ?string      { return $this->repeatStatus; }
     public function getRepeatNote(): ?string        { return $this->repeatNote; }
     public function getScope(): ?string             { return $this->scope; }

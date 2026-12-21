@@ -234,7 +234,7 @@
                 <div class="js-price-section">
                 <div class="mt-section">Fiyat · <span class="js-price-study"></span></div>
                 <div class="form-row">
-                    <div class="form-group col-md-3">
+                    <div class="form-group col-md-2">
                         <label for="PACKAGE_QTY" class="js-qty-label">Ambalaj içeriği</label>
                         <input type="text" id="PACKAGE_QTY" class="form-control mt-mono" inputmode="decimal" placeholder="960">
                         <small class="mt-sub js-qty-hint">kaç birim var</small>
@@ -247,7 +247,14 @@
                         <label for="CURRENCY">Para birimi</label>
                         <select id="CURRENCY" name="CURRENCY" class="form-control" style="width:100%"></select>
                     </div>
-                    <div class="form-group col-md-4">
+                    <!-- Malzemeye özel kur öngörüsü: boşsa tedarikçi / çalışma kuru (placeholder'da görünür) -->
+                    <div class="form-group col-md-2">
+                        <label for="RATE" class="js-rate-label">Kur</label>
+                        <input type="text" id="RATE" class="form-control mt-mono" inputmode="decimal" autocomplete="off"
+                               title="Bu malzeme için kur öngörüsü. Boş bırakılırsa çalışmanın (ya da tedarikçinin) kuru kullanılır.">
+                        <small class="mt-sub js-rate-hint"></small>
+                    </div>
+                    <div class="form-group col-md-3">
                         <label for="PACKAGE_DESC">Ambalaj açıklaması</label>
                         <input type="text" id="PACKAGE_DESC" class="form-control" maxlength="100" placeholder="1 kutu = 10 paket x 96">
                     </div>
@@ -433,6 +440,6 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
-<script src="js/material-1.0.0.js?v=1.6.11"></script>
+<script src="js/material-1.0.0.js?v=1.6.12"></script>
 </body>
 </html>

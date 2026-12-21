@@ -49,6 +49,11 @@ class MaterialPrice
     #[ORM\Column(type: 'decimal', precision: 14, scale: 4)]
     private string $packagePrice;                  // PACKAGE_PRICE (ambalaj fiyatı, dövizinde)
 
+    // Malzemeye özel kur öngörüsü (isteğe bağlı). Doluysa tedarikçi ve çalışma kurunun yerine geçer;
+    // TRY fiyatta TL öngörü katsayısının yerine geçer (ör. bu ürün için 1,3). Boşsa: tedarikçi kuru → çalışma kuru.
+    #[ORM\Column(type: 'decimal', precision: 14, scale: 4, nullable: true)]
+    private ?string $rate = null;                  // RATE
+
     #[ORM\Column(length: 1, options: ['fixed' => true, 'default' => 'N'])]
     private string $vatIncludedFl = 'N';           // VAT_INCLUDED_FL (Y / N)
 
@@ -78,7 +83,9 @@ class MaterialPrice
     public function setCurrency(string $v): self        { $this->currency = $v; return $this; }
     public function getPackagePrice(): string           { return $this->packagePrice; }
     public function setPackagePrice(string $v): self    { $this->packagePrice = $v; return $this; }
-    public function isVatIncluded(): bool               { return $this->vatIncludedFl === 'Y'; }
+    public function getRate(): ?string                  { return $this->rate; }
+    public function setRate(?string $v): self           { $this->rate = $v; return $this; }
+    public function isVatIncluded(): bool              { return $this->vatIncludedFl === 'Y'; }
     public function setVatIncluded(bool $v): self       { $this->vatIncludedFl = $v ? 'Y' : 'N'; return $this; }
     public function getNote(): ?string                  { return $this->note; }
     public function setNote(?string $v): self           { $this->note = $v; return $this; }

@@ -92,7 +92,7 @@ $.DLNFrame = {
         $('#modalMaterial').on('hidden.bs.modal', function () { $('#jqGrid').jqGrid('resetSelection'); });
         $('#btnMaterialSave').on('click', $t.saveMaterial);
         $('#btnMaterialDelete').on('click', $t.deleteMaterial);
-        $('#PACKAGE_QTY, #PACKAGE_PRICE, #PATIENT_QTY, #BILLABLE_PRICE').on('input', $t.preview);
+        $('#PACKAGE_QTY, #PACKAGE_PRICE, #PATIENT_QTY, #BILLABLE_PRICE, #RATE').on('input', $t.preview);
         $('#CURRENCY, #USAGE_UNIT, #SUPPLIER_ID').on('change', $t.preview);
         $('#CATEGORY_ID').on('change', function () { $t.applyKitMode(true); });
         $('#btnTestLink').on('click', $t.linkTest);
@@ -581,7 +581,11 @@ $.DLNFrame = {
             if (rowObject['isBillable'] === 'Y') {
                 return rowObject['hasPrice'] === 'Y' ? '<span class="mt-mono">' + $t.fmt(rowObject['m_billablePrice'], 2) + ' TL</span>' : '';
             }
-            return rowObject['hasPrice'] === 'Y' ? '<span class="mt-mono">' + $t.fmt(cellvalue, 2) + ' ' + esc(rowObject['p_currency']) + '</span>' : '';
+            if (rowObject['hasPrice'] !== 'Y') { return ''; }
+            // Malzemeye özel kur girilmişse fiyatın altında gösterilir
+            const own = rowObject['p_rate'] !== null && rowObject['p_rate'] !== undefined && rowObject['p_rate'] !== '';
+            return '<span class="mt-mono">' + $t.fmt(cellvalue, 2) + ' ' + esc(rowObject['p_currency']) + '</span>'
+                + (own ? '<div class="mt-sub" title="Malzemeye özel kur öngörüsü">' + (rowObject['p_currency'] === 'TRY' ? 'katsayı ' : 'kur ') + $t.fmt(rowObject['p_rate'], 4) + '</div>' : '');
         }
         // Birim maliyet: kur yoksa uyarı, fiyat yoksa boş
         function unitCostFormatter(cellvalue, options, rowObject) {
@@ -713,12 +717,14 @@ $.DLNFrame = {
         $('.js-price-study').text(s ? s.studyName : 'çalışma seçilmedi');
         $('#PACKAGE_QTY').val(m && m.hasPrice ? $t.qty(m.packageQty) : '');
         $('#PACKAGE_PRICE').val(m && m.hasPrice ? $t.fmt(m.packagePrice, 2) : '');
+        // Malzemeye özel kur (boşsa tedarikçi / çalışma kuru); para birimi değişince önizleme varsayılan kuru yazar
+        $('#RATE').val(m && m.hasPrice && m.rate !== null && m.rate !== undefined ? $t.fmt(m.rate, 4) : '');
         $('#CURRENCY').val(m && m.hasPrice ? m.currency : 'TRY').change();
         $('#PACKAGE_DESC').val(m && m.hasPrice ? (m.packageDesc || '') : '');
         $('#VAT_INCLUDED').prop('checked', !!(m && m.vatIncluded));
         $('#PATIENT_QTY').val(m && m.hasPrice && m.patientQty ? $t.qty(m.patientQty) : '');
         $('#BILLABLE_PRICE').val(m && m.billablePrice !== null && m.billablePrice !== undefined ? $t.fmt(m.billablePrice, 4) : '').prop('disabled', !editable);
-        $('#PACKAGE_QTY, #PACKAGE_PRICE, #CURRENCY, #PACKAGE_DESC, #PATIENT_QTY, #VAT_INCLUDED').prop('disabled', !s || !editable);
+        $('#PACKAGE_QTY, #PACKAGE_PRICE, #CURRENCY, #RATE, #PACKAGE_DESC, #PATIENT_QTY, #VAT_INCLUDED').prop('disabled', !s || !editable);
         // Excel'den gelen fiyat notu (ör. "MUTLAKA ÖNGÖRÜLÜ ÇALIŞ", "ALGEN") bilgi olarak
         $('.js-price-note').text(m && m.priceNote ? 'Excel notu: ' + m.priceNote : '').prop('hidden', !(m && m.priceNote));
         $('#btnMaterialSave').prop('disabled', !editable);
@@ -1032,9 +1038,17 @@ $.DLNFrame = {
         // TL'nin kuru çalışmanın öngörü katsayısı; tedarikçinin bu para birimi için sözleşme kuru varsa o
         const supId = $('#SUPPLIER_ID').val();
         const supRate = s && supId ? (s.supplierRates || []).filter(function (r) { return String(r.supplierId) === String(supId) && r.currency === cur; })[0] : null;
-        const rate = cur === 'TRY' ? (s ? Number(s.tryFactor) || 1 : 1)
+        const baseRate = cur === 'TRY' ? (s ? Number(s.tryFactor) || 1 : 1)
             : supRate ? Number(supRate.rate)
             : (s && s.rates && s.rates[cur] ? Number(s.rates[cur]) : null);
+        // Malzemeye özel kur (öngörü): doluysa tedarikçi / çalışma kurunun yerine geçer
+        const ownRate = $t.parse($('#RATE').val());
+        const rate = ownRate !== null && ownRate > 0 ? ownRate : baseRate;
+        const rateSource = ownRate !== null && ownRate > 0 ? ' (malzeme kuru)' : supRate ? ' (tedarikçi kuru)' : '';
+        $('.js-rate-label').text(cur === 'TRY' ? 'TL katsayısı' : 'Kur (' + (cur || '') + ')');
+        $('#RATE').attr('placeholder', baseRate !== null ? $t.fmt(baseRate, 4) : '—');
+        $('.js-rate-hint').text(baseRate === null ? 'Bu çalışmada ' + cur + ' kuru yok'
+            : 'Boşsa ' + (supRate ? 'tedarikçi kuru ' : cur === 'TRY' ? 'çalışma katsayısı ' : 'çalışma kuru ') + $t.fmt(baseRate, 4));
         const kit = $t.isKit();
         const patients = $t.parse($('#PATIENT_QTY').val());
         const divisor = patients !== null && patients > 0 ? patients : qty;
@@ -1061,7 +1075,7 @@ $.DLNFrame = {
             formula = 'Bu çalışmada ' + cur + ' kuru yok; önce kurları düzenleyin.';
         } else {
             value = $t.fmt(price * rate / divisor, 4) + ' TL / ' + (divisor === qty ? unit : 'hasta');
-            formula = '= ' + $t.fmt(price, 2) + ' ' + cur + (rate === 1 ? '' : ' × ' + $t.fmt(rate, 4) + (supRate ? ' (tedarikçi kuru)' : '')) + ' ÷ '
+            formula = '= ' + $t.fmt(price, 2) + ' ' + cur + (rate === 1 ? '' : ' × ' + $t.fmt(rate, 4) + rateSource) + ' ÷ '
                 + $t.qty(divisor) + (divisor === qty ? '' : ' hasta');
         }
         $('.js-preview-value').text(value);
@@ -1111,6 +1125,7 @@ $.DLNFrame = {
                 CATALOG_NO: $.trim($('#CATALOG_NO').val()),
                 BILLABLE_PRICE: billable ? billableRaw : '',
                 PATIENT_QTY: patientRaw,
+                RATE: $.trim($('#RATE').val()),
                 PACKAGE_QTY: qtyRaw,
                 PACKAGE_PRICE: priceRaw,
                 CURRENCY: $('#CURRENCY').val(),

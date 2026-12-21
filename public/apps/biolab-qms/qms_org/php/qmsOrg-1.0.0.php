@@ -21,6 +21,7 @@ global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resOb
 use Biolab\Core\Qms\AuditLogger;
 use QMS\ORG\Department;
 use QMS\ORG\Location;
+use QMS\ORG\LocationDepartment;
 use QMS\ORG\Position;
 
 $db = $dbm->getDB();
@@ -116,6 +117,7 @@ switch ($query) {
                     "CODE"          => $record->getCode(),
                     "NAME"          => $record->$getName(),
                     "DEPARTMENT_ID" => $type === "POSITION" ? $record->getDepartment()?->getDepartmentId() : null,
+                    "DEPT_IDS"      => $type === "LOCATION" ? qmsOrgLocationDepartments($db, (int) $record->getLocationId()) : array(),
                     "ACTIVE_FL"     => $record->isActive() ? "Y" : "N",
                 ));
                 $resCode = 0;
@@ -165,6 +167,7 @@ switch ($query) {
             $name     = trim((string) ($_POST["NAME"] ?? ""));
             $deptId   = (int) ($_POST["DEPARTMENT_ID"] ?? 0);
             $activeFl = ($_POST["ACTIVE_FL"] ?? "Y") === "N" ? "N" : "Y";
+            $deptIds  = $type === "LOCATION" ? array_values(array_unique(array_filter(array_map("intval", (array) ($_POST["DEPT_IDS"] ?? array())), fn ($v) => $v > 0))) : array();
 
             $record = ($def !== null && $recordId > 0) ? qmsOrgFind($db, $def, $recordId, $companyId) : null;
             $dept   = ($type === "POSITION" && $deptId > 0) ? $db->getRepository(Department::class)->findOneBy(array("departmentId" => $deptId, "company" => $companyId)) : null;
@@ -185,13 +188,16 @@ switch ($query) {
                 $error = $lang["ERR_DEPARTMENT_PASSIVE"];
             } elseif (qmsOrgCodeTaken($db, $def, $code, $companyId, $record)) {
                 $error = sprintf($lang["ERR_CODE_TAKEN"], $code);
+            } elseif ($deptIds && (int) $db->createQuery("SELECT COUNT(d.departmentId) FROM QMS\ORG\Department d WHERE d.departmentId IN (:IDS) AND IDENTITY(d.company) = :C AND d.recordFl > 0")
+                    ->setParameters(array("IDS" => $deptIds, "C" => $companyId))->getSingleScalarResult() !== count($deptIds)) {
+                $error = $lang["ERR_DEPARTMENT_NOT_FOUND"];   // şubeye işaretlenen birim bu şirkette yok
             }
 
             if ($error !== null) {
                 $resCode = 1;
                 $resMsg = $error;
             } else {
-                $db->wrapInTransaction(function () use ($db, $def, $type, &$record, $code, $name, $dept, $activeFl, $lang, &$resMsg) {
+                $db->wrapInTransaction(function () use ($db, $def, $type, &$record, $code, $name, $dept, $activeFl, $lang, &$resMsg, $deptIds) {
                     $setName = "set" . ucfirst($def["name"]);
                     $isNew   = $record === null;
                     $before  = $isNew ? null : qmsOrgSnapshot($record, $def, $type);
@@ -210,6 +216,10 @@ switch ($query) {
                     }
                     $record->setActive($activeFl === "Y");
                     $db->flush();
+                    if ($type === "LOCATION") {
+                        qmsOrgSyncLocationDepartments($db, $record, $deptIds);   // şube × birim işaretleri
+                        $before = $before !== null ? $before + array("departmentIds" => $before["departmentIds"] ?? null) : null;
+                    }
 
                     $after = qmsOrgSnapshot($record, $def, $type);
                     AuditLogger::log($db, $def["table"], (int) $record->{"get" . ucfirst($def["id"])}(), $isNew ? "CREATE" : "UPDATE",
@@ -255,6 +265,29 @@ switch ($query) {
         break;
 }
 
+// Şubede bulunan birimlerin kimlikleri (işaret yoksa boş: kısıt yok)
+function qmsOrgLocationDepartments($db, int $locationId): array
+{
+    $ids = array_map('intval', $db->createQuery("SELECT IDENTITY(x.department) FROM QMS\ORG\LocationDepartment x WHERE IDENTITY(x.location) = :L")
+        ->setParameter("L", $locationId)->getSingleColumnResult());
+    sort($ids);
+    return $ids;
+}
+
+// İşaretleri verilen listeyle eşitler: eksik olan eklenir, kaldırılan silinir
+function qmsOrgSyncLocationDepartments($db, Location $location, array $deptIds): void
+{
+    $current = qmsOrgLocationDepartments($db, (int) $location->getLocationId());
+    foreach (array_diff($deptIds, $current) as $id) {
+        $db->persist(new LocationDepartment($location, $db->getReference(Department::class, $id)));
+    }
+    if ($gone = array_diff($current, $deptIds)) {
+        $db->createQuery("DELETE QMS\ORG\LocationDepartment x WHERE IDENTITY(x.location) = :L AND IDENTITY(x.department) IN (:IDS)")
+            ->setParameters(array("L" => $location->getLocationId(), "IDS" => array_values($gone)))->execute();
+    }
+    $db->flush();
+}
+
 // Kayıt yalnızca oturumdaki şirkette ve silinmemişse bulunur
 function qmsOrgFind($db, array $def, int $id, int $companyId): ?object
 {
@@ -279,6 +312,9 @@ function qmsOrgSnapshot(object $record, array $def, string $type): array
     $data = array("code" => $record->getCode(), "name" => $record->$getName(), "active" => $record->isActive());
     if ($type === "POSITION") {
         $data["departmentId"] = $record->getDepartment()?->getDepartmentId();
+    }
+    if ($type === "LOCATION" && $record->getLocationId() !== null) {
+        $data["departmentIds"] = qmsOrgLocationDepartments($GLOBALS["db"], (int) $record->getLocationId());
     }
     return $data;
 }
