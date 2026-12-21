@@ -128,6 +128,8 @@ $.DLNFrame = {
         $('#labelNAME').text($d.lang['NAME_' + $d.type]);
         $('#typeInfo').text($d.lang['INFO_' + $d.type]);
         $('#groupDEPARTMENT_ID').prop('hidden', $d.type !== 'POSITION');
+        $('#groupDEPT_IDS').prop('hidden', $d.type !== 'LOCATION');
+        if ($d.type === 'LOCATION') { $t.fillDeptChecks([]); }
         const grid = $('#jqGrid');
         grid.jqGrid('setLabel', 'mt_name', $d.lang['NAME_' + $d.type]);
         grid.jqGrid($d.type === 'POSITION' ? 'showCol' : 'hideCol', 'd_departmentName');
@@ -231,6 +233,21 @@ $.DLNFrame = {
         );
     },
 
+    // Şubedeki birim onay kutuları (etkin birimler; işaretli olanlar checked)
+    fillDeptChecks: function (checked) {
+        const $t = $.DLNFrame;
+        const set = {};
+        (checked || []).forEach(function (id) { set[id] = true; });
+        $.post(proxyPath + modulePath + 'getDEPARTMENT_ID', {}, function (result) {
+            const $box = $('#deptChecks').empty();
+            ((result && result['records']) || []).filter(function (r) { return r.activeFl === 'Y' || set[r.departmentId]; }).forEach(function (r) {
+                $box.append($('<div class="custom-control custom-checkbox">').append(
+                    $('<input type="checkbox" class="custom-control-input" name="DEPT_IDS[]">').attr({ id: 'dept_' + r.departmentId, value: r.departmentId }).prop('checked', !!set[r.departmentId]),
+                    $('<label class="custom-control-label" style="font-size:12px">').attr('for', 'dept_' + r.departmentId).text(r.departmentName)));
+            });
+        }, 'json');
+    },
+
     setFields: function (data) {
         const $t = $.DLNFrame;
         const f = $t.opt.editFormOrg;
@@ -239,6 +256,7 @@ $.DLNFrame = {
         $(f + ' #NAME').val(data['NAME']);
         $(f + ' #DEPARTMENT_ID').val(data['DEPARTMENT_ID']).change();
         $(f + ' #ACTIVE_FL').val(data['ACTIVE_FL']).change();
+        if ($t.data.type === 'LOCATION') { $t.fillDeptChecks(data['DEPT_IDS'] || []); }
         $t.setButtonAfterSelectOrg();
     },
 
@@ -394,6 +412,7 @@ $.DLNFrame = {
         $('#RECORD_ID').val(null);
         $('#TYPE').val($t.data.type);
         $('#DEPARTMENT_ID').val(null).change();
+        $('#deptChecks input').prop('checked', false);
         $('#ACTIVE_FL').val('Y').change();
         $($o.editFormOrg).find('.valid').removeClass('valid').closest('.form-group').removeClass('has-error has-success');
         $($o.editFormOrg).clearValidation();

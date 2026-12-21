@@ -281,11 +281,11 @@ final class CostCalculator
             "SELECT s.tryFactor FROM BIO\MLYT\Study s WHERE s.studyId = :STUDY_ID"
         )->setParameter('STUDY_ID', $this->studyId)->getOneOrNullResult()['tryFactor'] ?? 1);
 
-        // Malzemeler + seçili çalışmadaki fiyat ve kur. Malzemenin tedarikçisinin bu çalışmada sözleşme kuru varsa (sr) o,
-        // yoksa çalışmanın genel kuru (r)
+        // Malzemeler + seçili çalışmadaki fiyat ve kur. Sıra: malzemeye özel kur (p.rate) → tedarikçinin bu çalışmadaki
+        // sözleşme kuru (sr) → çalışmanın genel kuru (r). TRY'de malzeme kuru yoksa TL öngörü katsayısı.
         $rows = $this->em->createQuery("
             SELECT m.materialId, m.materialName, m.usageUnit, p.packagePrice, p.packageQty, p.patientQty, p.currency,
-                   COALESCE(sr.rate, r.rate) AS rate,
+                   COALESCE(p.rate, sr.rate, r.rate) AS rate, p.rate AS materialRate,
                    m.billablePrice, c.categoryCode
               FROM BIO\MLYT\Material m
               JOIN m.category c
@@ -311,7 +311,7 @@ final class CostCalculator
             } elseif ((float) $r['packageQty'] <= 0 && (float) $r['patientQty'] <= 0) {
                 $reason = 'Ambalaj içeriği yok';
             } else {
-                $rate = $r['currency'] === 'TRY' ? $tryFactor : (float) $r['rate'];
+                $rate = $r['materialRate'] !== null ? (float) $r['materialRate'] : ($r['currency'] === 'TRY' ? $tryFactor : (float) $r['rate']);
                 $divisor = (float) $r['patientQty'] > 0 ? (float) $r['patientQty'] : (float) $r['packageQty'];
                 $unitCost = (float) $r['packagePrice'] * $rate / $divisor;
             }

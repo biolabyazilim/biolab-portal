@@ -36,5 +36,7 @@
     "ERR_CODE_TAKEN":"%s kodu zaten kullanılıyor (pasif ya da silinmiş bir kayıtta olabilir).",
     "ERR_DEPARTMENT_NOT_FOUND":"Departman bulunamadı.",
     "ERR_DEPARTMENT_PASSIVE":"Pasif departman seçilemez.",
-    "ERR_IN_USE":"Bu tanım %d yerde kullanılıyor, silinemez. Kullanılmayacaksa Aktif = Hayır yapıp kaydedin."
+    "ERR_IN_USE":"Bu tanım %d yerde kullanılıyor, silinemez. Kullanılmayacaksa Aktif = Hayır yapıp kaydedin.",
+    "LOC_DEPARTMENTS": "Units at this branch",
+    "LOC_DEPARTMENTS_INFO": "If no unit is ticked, every unit can be chosen at the branch. The event unit on a nonconformity report is narrowed by these marks."
 }

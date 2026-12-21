@@ -136,3 +136,58 @@ Sonraki alt adımlar: **2B** plan onayı (B/C, ayarlı), faaliyet termin kontrol
 - Sesli komutlar: "nokta", "virgül", "soru işareti", "ünlem", "iki nokta", "yeni satır" (çok satırlı alanda). Cümle başları otomatik büyük harf olur.
 - Dosyalar: `public/apps/biolab-qms/js/qmsDictation.js` (ortak bileşen; motor `Engine` içinde, ileride Azure/Whisper'a geçmek yalnız burayı etkiler), qms_nc html (script satırı), tr/en `DICT_*` metinleri. Alanı dışarıda bırakmak için `data-nodictate`.
 - Başka ekrana yaymak için o ekranın html'ine yalnızca script satırını eklemek yeter.
+
+## 10. Aşama 2B — faaliyet planı onayı, termin kontrolü, plan sonrası değişiklik, analiz durdurma
+
+Uzman raporu madde 15 ve 16. Migration: `Version20261217114212` (`qms_nc_setting` tablosu; `qms_nc.PLAN_APPROVAL`, `PLAN_APPROVAL_NOTE`, `STOPPED_AT`).
+
+| Konu | Kural |
+|---|---|
+| Plan onayı | Kritiklik düzeyi ayarda işaretliyse (varsayılan B ve C) kayıt sorumlusu "Planı onaya gönder" der; plan Analiz'de kalır, kaliteye bildirim gider. Kalite "Onayla ve başlat" der (plan başlar, faaliyet sorumlularına bildirim) ya da gerekçeyle "Düzeltme iste" der (sorumluya bildirim, plan düzeltilip yeniden gönderilir). Onay beklerken sorumlu kök neden ve faaliyetleri değiştiremez. Kalite kullanıcısı planı kendisi başlatırsa onay kendiliğinden sayılır. Etkisiz bulunup yeni tura dönen kayıtta onay sıfırlanır. |
+| Ayar | Listede **Ayarlar** düğmesi (yalnız kalite): hangi kritiklik düzeylerinde plan onayı isteneceği (A / B / C). Tablo `qms_nc_setting` (şirket + kod → değer), değişiklik denetim kaydına yazılır. |
+| Termin kontrolü | Faaliyet termini kaydın terminini aşamaz (`ACTION_DUE_AFTER_RECORD`); faaliyet penceresi önerilen terminini kayıt terminine sınırlar ve en geç tarihi gösterir. |
+| Plan sonrası değişiklik | Plan başladıktan sonra (Faaliyet aşaması) faaliyet ekleme, düzenleme, kaldırma ve kök neden / düzeltme değişikliği en az 10 karakterlik gerekçe ister; gerekçe zaman çizelgesine ve denetim kaydına yazılır. Kök neden değişmediyse kayıt eklenmez. |
+| Analiz durdurma | Durdurulma tarih-saati alanı (boşsa kayıt anı); "Analizlerin durumu": **Hâlen durdurulmuş** (varsayılan) / **Yeniden başlatıldı** (tarih-saat yalnız bunda açılır, boş gelir). Durdurma ve yeniden başlatma şu andan ileri olamaz (sunucu ve ekranda aynı sınır, dakika hassasiyeti; eski ~4 dk toleransı kalktı), başlatma durdurmadan önce olamaz. Durma süresi otomatik hesaplanır ve kayıtta gösterilir (devam ediyorsa "devam ediyor"). Bilgilendiren kullanıcı listesinden seçilir. |
+
+## 11. Aşama 2C — ikinci tur, DÖF açıldı işareti, ilişkili kayıtlar, iade / iptal durumları
+
+Uzman raporu madde 9, 10 ve "DÖF açıldı" notu. Migration: `Version20261217120759` (`qms_nc_round`, `qms_nc_link`, `qms_nc.REJECT_KIND`).
+
+| Konu | Kural |
+|---|---|
+| Her turun kök nedeni | Faaliyetler etkisiz bulunup (ya da kapanan kayıt "yeni tur" için açılıp) kayıt yeni tura dönünce o turun kök nedeni ve düzeltmesi `qms_nc_round`'a arşivlenir, kayıttaki kök neden boşalır; yeni kök neden yazılmadan plan başlamaz. Önceki turlar kayıtta "Önceki turların kök nedeni" bölümünde durur. |
+| 2. turda karar | Karar kendiliğinden "DÖF gerekli" olur; önceki karar zaman çizelgesindeki satırın ayrıntısında ve denetim kaydında kalır. |
+| Termin uzatma | Etkisiz bulunduğunda (ve kapalı kaydı yeni tura açarken) yeni kayıt termini zorunludur (bugünden sonra); gerekçe doğrulama notu / yeniden açma gerekçesidir, "yeni termin (önceki: …)" zaman çizelgesine yazılır. Kayıt gecikme işareti sıfırlanır. |
+| DÖF açıldı | Karar "DÖF gerekli" olan ve kabul edilmiş kayıtlarda (Analiz ve sonrası) rozet; listede "DÖF açıldı" çipi (sayaçlı) ile süzülür; Excel'e "DÖF açıldı" sütunu eklendi. Ayrı sütun yok, karardan türetilir. |
+| İlişkili kayıtlar | Kalite (her kayıtta) ve kayıt sorumlusu (açık kayıtta) başka bir kaydı numarasıyla bağlar: aynı kök neden / mükerrer / ilişkili. Bağ iki kayıtta da görünür, numaraya tıklayınca kayıt açılır; yalnızca kullanıcının görebildiği kayıtlar listelenir. Kaldırmayı yalnız kalite yapar (yumuşak silme); ekleme ve kaldırma iki kayıtta da zaman çizelgesine yazılır. |
+| İptal / mükerrer | "Geçersiz say" penceresinde sonuç seçilir: **Geçersiz** ya da **İptal / mükerrer** (asıl kaydın numarası zorunlu, iki kayıt "mükerrer" bağıyla bağlanır). Adım çubuğu ve rozet buna göre "İptal / mükerrer" yazar. Yeniden açılınca tür sıfırlanır. |
+| Personele iade | Mevcut "İade edildi" durumunun adı "Personele iade" oldu (adım çubuğu, rozet, çip). |
+
+## 12. Aşama 3 — yetki ve görünürlük (rapor madde 21–26)
+
+Veritabanı değişikliği yok. Kurallar sunucuda uygulanır (ekrana hiç gitmez); `Nonconformities::get()` ve `list()` içinde.
+
+| Konu | Kural |
+|---|---|
+| Kritiklik ve risk (A/B/C) | Kalite, denetçi, kayıt sorumlusu ve faaliyet sorumlusu görür. **Yalnızca bildiren olan görmez** (liste rozeti, kayıt rozeti, risk alanları). Acil rozeti herkese görünür. |
+| Bildiren adı | Kalite, denetçi ve bildirenin kendisi görür. Kayıt ve faaliyet sorumlusuna ad yerine **şube ve birim** ("Alsancak, Numune Alma") gösterilir; zaman çizelgesi, ek listesi, FR20 PDF ve kayıt listesi dahil. Sorumlunun bildirene ulaşması gerekirse kalite aracılık eder. |
+| Kalite iç değerlendirmesi (21) | Etki, düzeltme sonucu, tekrar, kapsam, DÖF kararı ve gerekçesi ile benzer kayıtlar yalnızca kalite ve denetçiye gider. Zaman çizelgesinde `EVAL_SAVED`, `REEVALUATED`, `ASSESSMENT`, `REASSESSED`, `RESTARTED`, `LINK_ADDED`, `LINK_REMOVED` satırları personele gösterilmez (`QUALITY_ONLY_EVENTS`). |
+| Excel (22) | Yalnızca kalite, sistem yöneticisi ve denetçi: düğme diğerlerinde gizli, sunucu da reddeder. Excel'de hasta kimliği içeren sütun yoktur (sütunlar: numara, şube, başlık, ana başlık, kaynak, kritiklik, durum, birim, sorumlu, tarihler, faaliyet, tur, hizmet, prosedür, DÖF açıldı). |
+| Ek silme (23) | Bildirim gönderildikten sonra yalnızca kalite siler. Bildiren yalnızca kayıt kendisine iade edilmişken ("Personele iade") ve yalnızca kendi yüklediğini silebilir. Silme yumuşaktır: dosya ve kayıt veritabanında kalır, "Ek kaldırıldı" satırı zaman çizelgesine yazılır. |
+| Bildirimler (24) | Kayıt kapanınca, DÖF gerekmeden kapatılınca ya da geçersiz / iptal sayılınca kayda bağlı bütün okunmamış bildirimler herkes için okundu olur (yeni kapanış bildirimi okunmamış gider). Bildirime tıklayınca kayıt zaten doğrudan açılır (`?ncId=`). |
+| Kalite Paneli (25) | "Bana düşenler" bölümüne **Bana atanan uygunsuzluk ve faaliyetler** kartı eklendi: kayıt sorumlusu olduğum açık kayıtlar (Analiz / Faaliyet) ve sorumlusu olduğum açık faaliyetler; termine göre sıralı, geciken uyarılı, toplam sayaçlı. |
+| Geçersiz kayıt (26) | Geçersiz / iptal edilen kayıtta risk ve kalite değerlendirmesi bölümleri hiçbir role gösterilmez. |
+
+## 13. Aşama 4A — kullanım kolaylığı (rapor madde 27, 31, 34, 35, 37, 38)
+
+| Madde | Yapılan |
+|---|---|
+| 27 | Zaman çizelgesi satırları Türkçe ve "alan: eski → yeni" biçiminde (ör. "Karar: DÖF gerekli → İzlem gerekli"). Hiçbir şey değişmediyse satır eklenmez. Uzun metin alanlarında içerik yazılmaz, "güncellendi" denir. Kim, ne zaman: satırın altında (zaten vardı). Yeni kayıt yalnızca bundan sonrası için; eski satırlar olduğu gibi kalır. |
+| 31 | "Değerlendir" düğmesi → "Bildirimi kabul et / geçersiz say". |
+| 34 | Başlangıç > bitiş ya da gelecekte tarih aralığı seçilince uyarı. Boş liste mesajı açık süzgeçleri sayar ve "Süzgeçleri temizle" bağlantısı verir (çip, bana ait, arama dahil hepsini temizler). |
+| 35 | Faaliyet tablosunda başlıklar ve değerler sola hizalı (işlem düğmeleri sağda), açıklama sütunu en az 180 px; "Faaliyet planı başlatıldı · 1" → "· 1 faaliyet". |
+| 37 | Evet / Hayır sırası her yerde Evet önde (hasta bilgilendirme düzeltildi); risk düzeyleri zaten Yüksek → Düşük. |
+| 38 | "Bana ait" → "Bildirdiklerim ve bana atananlar". |
+
+Kalan Aşama 4: 29 (soru yapısı sadeleştirme), 30 (çelişki uyarısı), 11 (yumuşak tekrar uyarısı), 13 (benzer kayıttan otomatik doldurma). Madde 36 (unvan) veri işidir: Organizasyon ekranında pozisyon adı değiştirilir.
+

@@ -36,7 +36,7 @@ if "%SECIM%"=="2" call :diff
 if "%SECIM%"=="3" %DM% migrate --dry-run
 if "%SECIM%"=="4" %DM% migrate
 if "%SECIM%"=="5" %DM% migrate prev
-if "%SECIM%"=="6" %DM% list
+if "%SECIM%"=="6" %DM% migrations:list
 if "%SECIM%"=="7" %DM% generate
 if "%SECIM%"=="8" composer dump-autoload
 if "%SECIM%"=="9" call :one

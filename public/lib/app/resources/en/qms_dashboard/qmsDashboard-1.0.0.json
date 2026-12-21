@@ -154,5 +154,10 @@
     "XL_OVERDUE_STATE": "Overdue",
     "XL_WAITING_STATE": "Waiting",
 
-    "ERR_NO_COMPANY": "You are not authorised to see company-wide quality indicators."
+    "ERR_NO_COMPANY": "You are not authorised to see company-wide quality indicators.",
+    "MINE_NC": "Nonconformities and actions assigned to me",
+    "MINE_NC_EMPTY": "No open nonconformity or action is assigned to you.",
+    "MINE_NC_ACTION": "My action",
+    "MINE_NC_OWNER": "Record owner",
+    "MINE_NC_DUE": "Due"
 }

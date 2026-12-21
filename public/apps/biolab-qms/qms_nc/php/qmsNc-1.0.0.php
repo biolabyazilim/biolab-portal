@@ -106,6 +106,19 @@ switch ($query) {
         }
         break;
 
+    // Bildirimde yumuşak uyarı: aynı kişi, aynı tür, aynı şube, son 7 gün
+    case "getRecentOwn":
+        $execType = ET_DEFAULT;
+        try{
+            $resObject = $nc->recentOwn($actor, (int) ($_POST["TOPIC_ID"] ?? 0), (int) ($_POST["EVENT_LOCATION_ID"] ?? 0));
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     case "setNc":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
@@ -149,17 +162,34 @@ switch ($query) {
                 "impact"       => $_POST["IMPACT"] ?? null,
                 "impactNote"   => $_POST["IMPACT_NOTE"] ?? null,
                 "correctionOk" => $_POST["CORRECTION_OK"] ?? null,
-                "systemic"     => $_POST["SYSTEMIC"] ?? null,
-                "repeat"       => $_POST["REPEAT"] ?? null,
-                "repeatNote"   => $_POST["REPEAT_NOTE"] ?? null,
                 "scope"        => $_POST["SCOPE"] ?? null,
                 "scopeNote"    => $_POST["SCOPE_NOTE"] ?? null,
                 "decision"     => $_POST["DECISION"] ?? null,
                 "decisionNote" => $_POST["DECISION_NOTE"] ?? null,
                 "changeReason" => $_POST["CHANGE_REASON"] ?? null,
-            ));
+                "contradictionReason" => $_POST["CONTRADICTION_REASON"] ?? null,
+            ) + (isset($_POST["QUALITY_NOTE"]) ? array("qualityNote" => $_POST["QUALITY_NOTE"]) : array()));
             return null;
         }, $lang["EVALUATION_SAVED"]);
+        break;
+
+    // Kaydetmeden önce: formdaki cevaplarda çelişki var mı (gerekçe zorunlu olanlar işaretli)
+    case "getContradictions":
+        $execType = ET_DEFAULT;
+        try{
+            $resObject = $nc->contradictions($actor, (int) ($_POST["NC_ID"] ?? 0), array(
+                "impact" => $_POST["IMPACT"] ?? null, "impactNote" => $_POST["IMPACT_NOTE"] ?? null,
+                "scope" => $_POST["SCOPE"] ?? null, "scopeNote" => $_POST["SCOPE_NOTE"] ?? null, "decision" => $_POST["DECISION"] ?? null,
+            ));
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(InvalidArgumentException $e){
+            $resCode = 1;
+            $resMsg = $lang["ERR_" . $e->getMessage()] ?? $e->getMessage();
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
         break;
 
     case "setAttachment":
@@ -314,6 +344,15 @@ switch ($query) {
             $nc->reassign($actor, (int) ($_POST["NC_ID"] ?? 0), (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, (string) ($_POST["REASON"] ?? ""));
             return null;
         }, $lang["OWNER_SAVED"]);
+        break;
+
+    // İzleme al: karar "İzlem gerekli" olan kayıt Analiz/Faaliyet olmadan izleme geçer (sorumlu, hedef tarih, ölçüt)
+    case "setMonitor":
+        $execType = ET_SAVE;
+        qmsNcWrite($db, $lang, function () use ($nc, $actor) {
+            $nc->startMonitoring($actor, (int) ($_POST["NC_ID"] ?? 0), (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["CRITERIA"] ?? null);
+            return null;
+        }, $lang["MONITOR_STARTED"]);
         break;
 
     case "setReopen":
@@ -473,6 +512,11 @@ switch ($query) {
         // sütunlar ve satırlar listeyle aynıdır. Kullanıcı yalnızca görebildiği kayıtları alır.
         $execType = ET_DEFAULT;
         try{
+            if (!Nonconformities::canViewAll($actor)) {   // Excel yalnızca kalite, sistem yöneticisi ve denetçide (personele verilmez)
+                $resCode = 1;
+                $resMsg = $lang["ERR_FORBIDDEN"];
+                break;
+            }
             $list = $nc->list($actor, qmsNcFilter($_POST));
             $w = new XlsxWriter();
             $s = $w->sheet($lang["XL_SHEET"], array(16, 14, 40, 26, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22, 34, 12));

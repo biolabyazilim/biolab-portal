@@ -105,6 +105,7 @@ switch ($query) {
             $metrics = new DashboardMetrics($db, $companyId);
             $signatures = $metrics->mySignatures($sessionUserId);
             $acks = $metrics->myPendingAcks($sessionUserId);
+            $ncs = $metrics->myNonconformities($sessionUserId);
             $resObject = array(
                 "canCompany" => qmsDashboardCanCompany($db, $sessionUserId, $companyId),
                 "screens"    => qmsDashboardScreens($db, $sessionUserId, $companyId),
@@ -112,6 +113,8 @@ switch ($query) {
                 "signCount"  => count($signatures),
                 "acks"       => array_slice($acks, 0, DashboardMetrics::MINE_LIMIT),
                 "ackCount"   => count($acks),
+                "ncs"        => $ncs["rows"],
+                "ncCount"    => $ncs["total"],
                 "records"    => $metrics->myRecords($sessionUserId),
                 "serverTime" => (new DateTimeImmutable())->format("H:i:s"),
             );

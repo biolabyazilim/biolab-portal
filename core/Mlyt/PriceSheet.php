@@ -42,7 +42,7 @@ final class PriceSheet
         if ($materialIds) {
             $rows = $em->createQuery("
                 SELECT m.materialId, m.materialName, m.usageUnit, m.billablePrice, c.categoryCode, c.categoryName,
-                       p.packageQty, p.patientQty, p.currency, p.packagePrice, sr.rate AS supplierRate
+                       p.packageQty, p.patientQty, p.currency, p.packagePrice, COALESCE(p.rate, sr.rate) AS supplierRate
                   FROM BIO\MLYT\Material m
                   JOIN m.category c
                   LEFT JOIN BIO\MLYT\MaterialPrice p WITH p.material = m AND p.study = :STUDY
@@ -80,7 +80,7 @@ final class PriceSheet
                 ['v' => $has ? (float) $m['packageQty'] : null, 's' => XlsxWriter::NUMBER],
                 ['v' => $has ? $m['currency'] : null, 's' => XlsxWriter::TEXT],
                 ['v' => $has ? (float) $m['packagePrice'] : null, 's' => XlsxWriter::MONEY],
-                // Kur: tedarikçi sözleşme kuru varsa sabit değer, yoksa üstteki genel kurlara bağlı formül
+                // Kur: malzemeye özel kur ya da tedarikçi sözleşme kuru varsa sabit değer, yoksa üstteki genel kurlara bağlı formül
                 $m['supplierRate'] !== null
                     ? ['v' => (float) $m['supplierRate'], 's' => XlsxWriter::UNIT_COST]
                     : ['f' => "IF(E{$r}=\"TRY\",\$B\$5,IF(E{$r}=\"USD\",\$B\$2,IF(E{$r}=\"EUR\",\$B\$3,IF(E{$r}=\"GBP\",\$B\$4,\"\"))))",

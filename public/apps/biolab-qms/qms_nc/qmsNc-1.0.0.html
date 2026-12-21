@@ -78,7 +78,10 @@
         .nc-text.muted{ color: #98a2b3; font-style: italic; }
         .nc-actions{ width: 100%; font-size: 12.5px; border-collapse: separate; border-spacing: 0; }
         .nc-actions th{ font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; color: #667085; padding: 5px 8px; border-bottom: 1px solid #e4e7ec; background: #f8fafc; }
-        .nc-actions td{ padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        .nc-actions td{ padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; text-align: left; }
+        .nc-actions th{ text-align: left; white-space: nowrap; }
+        .nc-actions td:nth-child(2){ min-width: 180px; }
+        .nc-actions td:last-child, .nc-actions th:last-child{ text-align: right; }
         .nc-actions tr.round-sep td{ background: #f8fafc; font-size: 11px; font-weight: 700; color: #667085; }
         .nc-type{ display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
         .nc-type.CORRECTIVE{ background: #e0ecff; color: #1d4ed8; } .nc-type.PREVENTIVE{ background: #dcfae6; color: #067647; }
@@ -169,7 +172,7 @@
                             <input type="text" id="searchField" class="form-control form-control-sm" data-trph="PH_SEARCH" placeholder="" autocomplete="off">
                             <div class="custom-control custom-checkbox text-nowrap" id="mineWrap">
                                 <input type="checkbox" class="custom-control-input" id="onlyMine">
-                                <label class="custom-control-label" for="onlyMine" data-tr="ONLY_MINE" style="font-size:12px">Bana ait</label>
+                                <label class="custom-control-label" for="onlyMine" data-tr="ONLY_MINE" style="font-size:12px">Bildirdiklerim ve bana atananlar</label>
                             </div>
                         </div>
                         <div class="nc-filters" id="ncFilters">
@@ -246,7 +249,7 @@
                     <div class="col-md-6 form-group"><!--NC_EVENT_DEPARTMENT-->
                         <label for="NC_EVENT_DEPARTMENT" data-tr="F_EVENT_DEPARTMENT" class="col-form-label-sm">§§F_EVENT_DEPARTMENT</label>
                         <select id="NC_EVENT_DEPARTMENT" class="form-control form-control-sm"></select>
-                    </div>
+                    <small class="nc-hint" id="NC_EVENT_DEPT_HINT"></small></div>
                 </div>
 <div class="small text-muted mb-2" data-tr="EVENT_PLACE_HINT">Olayın gerçekleştiği yeri seçin; kendi şubenizden farklı olabilir.</div>
 
@@ -558,6 +561,40 @@
     </div>
 </div>
 
+<!-- İzleme al: karar "İzlem gerekli" -->
+<div class="modal fade" id="modalMonitor" tabindex="-1" role="dialog" aria-labelledby="modalMonitorLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalMonitorLabel" data-tr="MONITOR_TITLE">İzleme al</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="nc-hint mb-2" data-tr="MONITOR_INFO"></div>
+                <div class="nc-text mb-3" id="MN_CONTEXT"></div>
+                <div class="form-group"><!--MN_OWNER-->
+                    <label for="MN_OWNER" data-tr="F_MONITOR_OWNER" class="col-form-label-sm">§§F_MONITOR_OWNER</label>
+                    <select id="MN_OWNER" class="form-control form-control-sm"></select>
+                </div>
+                <div class="form-group"><!--MN_DUE-->
+                    <label for="MN_DUE" data-tr="F_MONITOR_DUE" class="col-form-label-sm">§§F_MONITOR_DUE</label>
+                    <input type="date" id="MN_DUE" class="form-control form-control-sm"/>
+                    <small class="nc-hint" id="MN_DUE_HINT"></small>
+                </div>
+                <div class="form-group mb-0"><!--MN_CRITERIA-->
+                    <label for="MN_CRITERIA" data-tr="F_MONITOR_CRITERIA" class="col-form-label-sm">§§F_MONITOR_CRITERIA</label>
+                    <textarea id="MN_CRITERIA" class="form-control form-control-sm" rows="3" maxlength="1000"></textarea>
+                    <small class="nc-hint" data-tr="MONITOR_CRITERIA_HINT"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal"><span data-tr="BTN_CANCEL_TEXT">İptal</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btnMonitorSave"><i class="fas fa-binoculars"></i> <span data-tr="BTN_MONITOR_SAVE">İzleme al</span></button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Gerekçeli işlem (kalite): bildirene iade / DÖF'süz kapatma -->
 <div class="modal fade" id="modalReason" tabindex="-1" role="dialog" aria-labelledby="modalReasonLabel" data-backdrop="static" data-keyboard="false" style="z-index:1070">
     <div class="modal-dialog" role="document">
@@ -811,6 +848,6 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <input type="file" id="ATT_ADD" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
 <script src="../js/qmsDictation.js?v=20261217c"></script>
-<script src="js/qmsNc-1.0.0.js?v=20261217f"></script>
+<script src="js/qmsNc-1.0.0.js?v=20261221c"></script>
 </body>
 </html>

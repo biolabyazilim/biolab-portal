@@ -684,6 +684,34 @@ final class DashboardMetrics
         ], $rows);
     }
 
+    /**
+     * Bana atanan uygunsuzluk işleri: kullanıcının kayıt sorumlusu olduğu açık kayıtlar (Analiz / Faaliyet) ve sorumlusu olduğu açık faaliyetler
+     * (kayıt Faaliyet aşamasında). Terminine göre en yakın önce; en fazla MINE_LIMIT satır, toplam ayrıca döner.
+     *
+     * @return array{rows:list<array{kind:string,ncNo:string,title:string,dueDate:?string,late:bool,status:string}>, total:int}
+     */
+    public function myNonconformities(int $userId): array
+    {
+        $today = (new \DateTimeImmutable())->setTime(0, 0);
+        $items = [];
+        foreach ($this->em->createQuery("
+            SELECT n.ncNo, n.title, n.dueDate, n.status FROM QMS\CAPA\Nonconformity n
+             WHERE IDENTITY(n.company) = :C AND IDENTITY(n.owner) = :U AND n.status IN ('ANALYSIS', 'ACTION') AND n.recordFl > 0")
+            ->setParameters(['C' => $this->companyId, 'U' => $userId])->getArrayResult() as $r) {
+            $items[] = ['kind' => 'NC', 'ncNo' => $r['ncNo'], 'title' => $r['title'], 'dueDate' => $r['dueDate']?->format('Y-m-d'),
+                'late' => $r['dueDate'] !== null && $r['dueDate'] < $today, 'status' => $r['status']];
+        }
+        foreach ($this->em->createQuery("
+            SELECT n.ncNo, a.description, a.dueDate FROM QMS\CAPA\NcAction a JOIN a.nc n
+             WHERE IDENTITY(n.company) = :C AND IDENTITY(a.responsible) = :U AND a.status = 'OPEN' AND a.recordFl > 0 AND n.status = 'ACTION' AND n.recordFl > 0")
+            ->setParameters(['C' => $this->companyId, 'U' => $userId])->getArrayResult() as $r) {
+            $items[] = ['kind' => 'ACTION', 'ncNo' => $r['ncNo'], 'title' => $r['description'], 'dueDate' => $r['dueDate']->format('Y-m-d'),
+                'late' => $r['dueDate'] < $today, 'status' => 'ACTION'];
+        }
+        usort($items, fn (array $a, array $b): int => [$a['dueDate'] ?? '9999', $a['ncNo']] <=> [$b['dueDate'] ?? '9999', $b['ncNo']]);
+        return ['rows' => array_slice($items, 0, self::MINE_LIMIT), 'total' => count($items)];
+    }
+
     /* ---------------- Yardımcılar ---------------- */
 
     /**

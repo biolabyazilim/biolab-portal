@@ -62,7 +62,7 @@ final class NcForms
         $p1 = '<table class="g">'
             . '<tr><td class="k">Uygunsuzluk No</td><td>' . self::h($d['ncNo']) . '</td><td class="k">Tarih</td><td>' . $date($d['detectedDate']) . (($d['detectedTime'] ?? null) ? ' ' . self::h($d['detectedTime']) : '') . '</td></tr>'
             . '<tr><td class="k">Şube/birim:</td><td colspan="3">' . self::h($place) . ($placeNote !== '' ? ' <i>(' . self::h($placeNote) . ')</i>' : '') . '</td></tr>'
-            . '<tr><td class="k">Bildiren:</td><td>' . self::h($d['reporterName']) . (($d['reporterTitle'] ?? '') !== '' ? ' (' . self::h($d['reporterTitle']) . ')' : '') . '</td><td class="k">Tespit süreci:</td><td>'
+            . '<tr><td class="k">Bildiren:</td><td>' . self::h($d['reporterName'] ?? $d['reporterOrg'] ?? '') . (($d['reporterTitle'] ?? '') !== '' ? ' (' . self::h($d['reporterTitle']) . ')' : '') . '</td><td class="k">Tespit süreci:</td><td>'
             . self::h(($d['processCode'] ?? '') !== '' ? ($d['processCode'] . ' — ' . (self::PROCESS[$d['processCode']] ?? '')) : '') . '</td></tr>'
             . '<tr><td class="k">İlişkili personel / cihaz:</td><td colspan="3">'
             . self::box(in_array('STAFF', $rel, true)) . ' Personel &nbsp; ' . self::box(in_array('DEVICE', $rel, true)) . ' Cihaz/ekipman &nbsp; ' . self::box(in_array('REAGENT', $rel, true)) . ' Reaktif/sarf &nbsp; '
@@ -77,7 +77,7 @@ final class NcForms
             . '<div class="l">Ne oldu, nasıl fark edildi? Olay başlangıcı / fark edilme zamanı</div><div class="v">' . nl2br(self::h((string) $d['description']))
             . (($d['eventPlace'] ?? '') !== '' ? '<br><i>Olayın gerçekleştiği yer:</i> ' . self::h($d['eventPlace']) : '') . '<br><i>Fark edilme:</i> ' . $date($d['detectedDate']) . (($d['detectedTime'] ?? null) ? ' ' . self::h($d['detectedTime']) : '') . '</div>'
             . '<div class="l">Etkilenen faaliyet/birim/test/cihaz ve güvenli kayıt referansları</div><div class="v">' . self::h((string) ($d['affectedRef'] ?? '')) . '</div>'
-            . '<div class="l">Hasta/numune/raporlanmış sonuca etki: &nbsp; ' . $yn($d['impact'] ?? null, $impact) . '</div>'
+            . '<div class="l">Hasta/numune/raporlanmış sonuca etki: &nbsp; ' . $yn(match ($d['impact'] ?? null) { 'NONE', 'NO' => 'NO', 'SAMPLE', 'FIXED', 'ONGOING', 'YES' => 'YES', default => ($d['impact'] ?? null) }, $impact) . '</div>'
             . '<div class="l">Gerçekleşen / olası etki ve kapsam; benzer olay/kayıtlar</div><div class="v">' . nl2br(self::h(trim(
                 ($d['impactNote'] ?? '') . "\n" . (isset(self::SCOPE[$d['scope'] ?? '']) ? 'Kapsam: ' . self::SCOPE[$d['scope']] . (($d['scopeNote'] ?? '') !== '' ? ' — ' . $d['scopeNote'] : '') : '')
                 . (($d['repeatNote'] ?? '') !== '' ? "\nBenzer olay/kayıtlar: " . $d['repeatNote'] : '')))) . '</div></div>'
@@ -94,16 +94,16 @@ final class NcForms
 
         $p2 = '<div class="box top"><div class="sec2">DF KARARI VE İZLEM</div>'
             . '<div class="l">Düzeltme tamamlandı ve uygunluğu doğrulandı mı? &nbsp; ' . self::box(($d['correctionOk'] ?? null) === 'Y') . ' Evet &nbsp; ' . self::box(($d['correctionOk'] ?? null) === 'N') . ' Hayır</div>'
-            . '<div class="l">Tekrar/sistematiklik riski: &nbsp; ' . $yn($d['systemic'] ?? null, $impact) . '</div>'
+            . '<div class="l">Tekrar/sistematiklik riski: &nbsp; ' . $yn(match ($d['riskRecurrence'] ?? null) { 'HIGH' => 'YES', 'LOW' => 'NO', default => ($d['systemic'] ?? null) }, $impact) . '</div>'
             . '<div class="l">Karar: &nbsp; ' . self::box(($d['decision'] ?? null) === 'ENOUGH') . ' Düzeltme yeterli &nbsp; ' . self::box(($d['decision'] ?? null) === 'FOLLOWUP') . ' İzlem gerekli &nbsp; ' . self::box(($d['decision'] ?? null) === 'CAPA') . ' DF gerekli</div>'
             . '<div class="l">DF açılma/açılmama gerekçesi; karar veren / tarih</div><div class="v">' . nl2br(self::h((string) ($d['decisionNote'] ?? ''))) . ($evalLine !== '' ? '<br>' . $evalLine : '') . '&nbsp;</div>'
             . '<div class="l">FR18 takip no / açılma tarihi (varsa): ........................................</div>'
             . '<div class="l">İzlem: sorumlu, hedef tarih, ölçüt, sonuç ve kanıt</div><div class="v">'
-            . self::h(trim((($d['ownerName'] ?? '') !== '' ? 'Sorumlu: ' . $d['ownerName'] : '') . (($d['verifyDueDate'] ?? null) ? ' · Hedef: ' . $date($d['verifyDueDate']) : '')
+            . self::h(trim((($d['ownerName'] ?? '') !== '' ? 'Sorumlu: ' . $d['ownerName'] : '') . (($d['monitorCriteria'] ?? '') !== '' ? ' · Ölçüt: ' . $d['monitorCriteria'] : '') . (($d['verifyDueDate'] ?? null) ? ' · Hedef: ' . $date($d['verifyDueDate']) : '')
                 . (($d['verifyNote'] ?? '') !== '' ? ' · ' . $d['verifyNote'] : ''))) . '&nbsp;</div></div>'
             . '<div class="box"><div class="sec2">KAPANIŞ</div>'
-            . '<div class="l">' . self::box(($d['correctionOk'] ?? null) === 'Y') . ' Düzeltme doğrulandı &nbsp; ' . self::box(in_array($d['impact'] ?? '', ['YES', 'NO'], true)) . ' Etki sonuçlandı &nbsp; '
-            . self::box(in_array($d['patientInformed'] ?? '', ['Y', 'N'], true) || ($d['impact'] ?? '') === 'NO') . ' Bildirim tamamlandı/uygulanamaz<br>' . self::box($closed) . ' FR20 izlemi tamamlandı</div>'
+            . '<div class="l">' . self::box(($d['correctionOk'] ?? null) === 'Y') . ' Düzeltme doğrulandı &nbsp; ' . self::box(in_array($d['impact'] ?? '', ['NONE', 'SAMPLE', 'FIXED'], true)) . ' Etki sonuçlandı &nbsp; '
+            . self::box(in_array($d['patientInformed'] ?? '', ['Y', 'N'], true) || ($d['impact'] ?? '') === 'NONE') . ' Bildirim tamamlandı/uygulanamaz<br>' . self::box($closed) . ' FR20 izlemi tamamlandı</div>'
             . '<div class="l">Kapanış kararı/gerekçesi:</div><div class="v">' . nl2br(self::h($closeNote)) . '&nbsp;</div>'
             . '<div class="l">Tarih: ' . self::h($closed ? (string) ($d['closedAt'] ?? '') : '.........................') . ' &nbsp;&nbsp;&nbsp;&nbsp; Yetkili uzman/yönetici adı ve imza: ........................................................</div>'
             . '<div class="note">Açık etki veya tamamlanmamış FR20 izlemi varken kapatılmaz. FR20 kapanışı açılmış FR18’in kapanışı değildir. PR05/PR02/LS03 uygulanır.</div></div>'

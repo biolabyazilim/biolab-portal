@@ -25,6 +25,8 @@
  * Fiyat ve kur yalnızca TASLAK çalışmada değiştirilebilir; onaylanan çalışma salt okunurdur.
  * Birim maliyet (TL) = ambalaj fiyatı × kur ÷ (hasta sayısı girilmişse o, yoksa ambalaj içeriği).
  * TL'nin kuru çalışmanın öngörü katsayısıdır (TRY_FACTOR; Excel'de TL kuru 1,5).
+ * Malzemeye özel kur (fiyattaki RATE) girilmişse tedarikçi / çalışma kurunun (TRY'de katsayının) yerine geçer.
+ * Yeni çalışmaya fiyat kopyalanırken malzeme kuru kopyalanmaz (yılın kuru yeniden belirlenir).
  */
 
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi (global $resourceFile) onu görmez
@@ -406,9 +408,9 @@ switch ($query) {
                        s.supplierName AS s_supplierName,
                        p.materialPriceId AS p_materialPriceId, p.packageQty AS p_packageQty, p.patientQty AS p_patientQty,
                        p.packagePrice AS p_packagePrice, p.currency AS p_currency, p.packageDesc AS p_packageDesc,
-                       COALESCE(sr.rate, r.rate) AS r_rate, (CASE WHEN sr.rate IS NULL THEN 0 ELSE 1 END) AS supplierRate,
+                       COALESCE(p.rate, sr.rate, r.rate) AS r_rate, (CASE WHEN sr.rate IS NULL THEN 0 ELSE 1 END) AS supplierRate, p.rate AS p_rate,
                        (CASE WHEN (c.categoryCode = 'BILLABLE' AND m.billablePrice IS NOT NULL) THEN m.billablePrice
-                             ELSE (CASE WHEN p.currency = 'TRY' THEN p.packagePrice * :TRY_FACTOR ELSE p.packagePrice * COALESCE(sr.rate, r.rate) END)
+                             ELSE (CASE WHEN p.rate IS NOT NULL THEN p.packagePrice * p.rate WHEN p.currency = 'TRY' THEN p.packagePrice * :TRY_FACTOR ELSE p.packagePrice * COALESCE(sr.rate, r.rate) END)
                                   / (CASE WHEN p.patientQty > 0 THEN p.patientQty ELSE p.packageQty END) END) AS unitCostTry,
                        (SELECT COUNT(ri.recipeItemId) FROM BIO\MLYT\RecipeItem ri
                          WHERE ri.material = m AND ri.recordFl > 0 AND ri.activeFl = 'Y') AS usedCount
@@ -513,6 +515,8 @@ switch ($query) {
             $hasPrice = $pkgQty !== null || $pkgPrice !== null;
             // Bir ambalajdan çıkan hasta sayısı (isteğe bağlı; kit, standart). Boşsa bölen ambalaj içeriğidir.
             $patientQty = mtDecimal($_POST["PATIENT_QTY"] ?? null);
+            // Malzemeye özel kur (isteğe bağlı): boşsa tedarikçi / çalışma kuru kullanılır
+            $rate = mtDecimal($_POST["RATE"] ?? null);
             // Bedelli malzeme: bir kere tanımlanan sabit bedel (TL / birim); çalışmanın fiyatı değiştirilmez
             $billable = $category !== null && $category->getCategoryCode() === MaterialCategory::CODE_BILLABLE;
             $billablePrice = $billable ? mtDecimal($_POST["BILLABLE_PRICE"] ?? null) : null;
@@ -526,6 +530,9 @@ switch ($query) {
             if ($category === null) { $errors[] = "Kategori seçin."; }
             if (!in_array($unit, MT_UNITS, true)) { $errors[] = "Kullanım birimi seçin."; }
             if ($patientQty !== null && (float) $patientQty <= 0) { $errors[] = "Hasta sayısı sıfırdan büyük olmalı."; }
+            if (trim((string) ($_POST["RATE"] ?? "")) !== "" && ($rate === null || (float) $rate <= 0 || (float) $rate >= 1000000000)) {
+                $errors[] = "Kur sıfırdan büyük bir sayı olmalı (boş bırakılırsa çalışmanın kuru kullanılır).";
+            }
             if ($shortCode !== null && mb_strlen($shortCode) > 10) { $errors[] = "Kısa kod en çok 10 karakter olmalı."; }
             if ($catalogNo !== null && mb_strlen($catalogNo) > 30) { $errors[] = "Katalog no en çok 30 karakter olmalı."; }
             if ($hasPrice) {
@@ -591,6 +598,8 @@ switch ($query) {
                     $price->setPackageDesc(isset($_POST["PACKAGE_DESC"]) ? trim((string) $_POST["PACKAGE_DESC"]) : null)
                           ->setPatientQty($patientQty)
                           ->setVatIncluded(($_POST["VAT_INCLUDED"] ?? "N") === "Y");
+                    // Alan gönderilmediyse (eski önbellekli ekran) mevcut malzeme kuru korunur
+                    if (array_key_exists("RATE", $_POST)) { $price->setRate($rate); }
                 } elseif ($price !== null) {
                     $db->remove($price);
                 }
@@ -912,10 +921,12 @@ function mtMaterialToArray(Material $m, ?MaterialPrice $p, array $rates, string 
     $unitCost = null;
     $rateMissing = false;
     if ($p !== null) {
-        if (isset($rates[$p->getCurrency()])) {
+        // Malzemeye özel kur varsa o; yoksa tedarikçi / çalışma kuru (TRY: öngörü katsayısı)
+        $rate = $p->getRate() ?? ($rates[$p->getCurrency()] ?? null);
+        if ($rate !== null) {
             // Ekranda gösterim için; maliyet hesabı (Core\Mlyt\CostCalculator) aynı formülü kullanır
             $divisor = (float) $p->getPatientQty() > 0 ? (float) $p->getPatientQty() : (float) $p->getPackageQty();
-            $unitCost = round((float) $p->getPackagePrice() * (float) $rates[$p->getCurrency()] / $divisor, 4);
+            $unitCost = round((float) $p->getPackagePrice() * (float) $rate / $divisor, 4);
         } else {
             $rateMissing = true;
         }
@@ -944,6 +955,7 @@ function mtMaterialToArray(Material $m, ?MaterialPrice $p, array $rates, string 
         "priceNote"    => $p?->getNote(),
         "currency"     => $p?->getCurrency(),
         "packagePrice" => $p?->getPackagePrice(),
+        "rate"         => $p?->getRate(),      // malzemeye özel kur (boşsa tedarikçi / çalışma kuru)
         "vatIncluded"  => $p !== null && $p->isVatIncluded(),
         "unitCostTry"  => $unitCost,
         "rateMissing"  => $rateMissing,

@@ -191,6 +191,9 @@ $.DLNFrame = {
         $t.mineList('#mineAck', '#mineAckCount', o.acks || [], o.ackCount || 0, L['MINE_ACK_EMPTY'], 'myDocs', function (a) {
             return [$t.docText(a, a.revisionNo), (a.docTypeName || '') + ' · ' + (a.effectiveDate || ''), a.days >= 7 ? 'warn' : null];
         });
+        $t.mineList('#mineNc', '#mineNcCount', o.ncs || [], o.ncCount || 0, L['MINE_NC_EMPTY'], 'nc', function (n) {
+            return [n.ncNo + ' · ' + n.title, L[n.kind === 'ACTION' ? 'MINE_NC_ACTION' : 'MINE_NC_OWNER'] + (n.dueDate ? ' · ' + L['MINE_NC_DUE'] + ': ' + n.dueDate.split('-').reverse().join('.') : ''), n.late ? 'warn' : null];
+        });
         const recs = o.records || [];
         $t.mineList('#mineRec', '#mineRecCount', recs, recs.length, L['MINE_RECORDS_EMPTY'], 'record', function (f) {
             return [$t.docText(f, f.revisionNo), f.filledAt + ' · ' + L[f.fillMethod === 'UPLOAD' ? 'SER_UPLOAD' : 'SER_SCREEN']
