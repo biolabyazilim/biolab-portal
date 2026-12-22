@@ -378,7 +378,7 @@
     "ERR_DECISION_NOTE": "The decision reason can be at most 1000 characters.",
     "ERR_DECISION_NOTE_REQUIRED": "If a decision is made, write its reason (at least 10 characters).",
     "ERR_ENOUGH_NEEDS_VERIFIED": "For 'Correction sufficient', mark that the correction was completed and conformity verified.",
-    "ERR_EVAL_REQUIRED": "Before closing, conclude the patient/result impact (Yes or No) in the quality evaluation and make a decision.",
+    "ERR_EVAL_REQUIRED": "Before closing, conclude the actual impact (No impact / Result released, corrected / Sample affected, no result released) in the quality evaluation and make a decision. It cannot be closed while the impact is ongoing.",
     "SEC_RECORD": "Record information",
     "SEC_RECORD_HINT": "(filled by the system)",
     "SEC_EVENT": "Event information",
@@ -510,7 +510,7 @@
     "F_RELATED": "Related item",
     "ERR_RELATED_TYPES": "Invalid related item selection.",
     "ERR_ROOT_CAUSE_SHORT": "The root cause must be at least 10 characters and meaningful.",
-    "ERR_RISK_REQUIRED": "Select and save the potential harm, recurrence risk and impact in the risk section; acceptance comes after that.",
+    "ERR_RISK_REQUIRED": "Select and save the criticality, potential harm and recurrence risk in the risk section; acceptance and the quality evaluation come after that.",
     "ERR_EVAL_INCOMPLETE": "Impact, correction result and decision cannot be left empty in the quality evaluation.",
     "ERR_VERIFY_MODE": "Select the result first: Effective (close) or Ineffective (re-analyse).",
     "ERR_EVIDENCE_REQUIRED": "Upload an evidence file, or tick \"No evidence file\" and explain why in the description.",
@@ -715,5 +715,10 @@
     "ERR_MONITOR_DUE": "Invalid monitoring target date.",
     "ERR_MONITOR_DUE_PAST": "The monitoring target date cannot be in the past.",
     "ERR_MONITOR_CRITERIA": "Write the monitoring criteria with at least 10 characters.",
-    "ERR_FOLLOWUP_USE_MONITOR": "A record with the decision \"Follow-up needed\" does not enter the CAPA flow; use \"Start monitoring\". Change the decision first for CAPA."
+    "ERR_FOLLOWUP_USE_MONITOR": "A record with the decision \"Follow-up needed\" does not enter the CAPA flow; use \"Start monitoring\". Change the decision first for CAPA.",
+    "CONTRA_SEVERITY_RISK": "Criticality A (Low) is selected but potential harm or recurrence risk is High.",
+    "ERR_DONE_NOTE_NO_EVIDENCE": "Without an evidence file, write the explanation (including the reason) with at least 20 characters.",
+    "CONFIRM_NO_EVIDENCE": "You are completing without an evidence file. Are you sure?",
+    "CONFIRM_NO_EVIDENCE_HIGH": "This record is high risk: quality and you will be notified.",
+    "EV_NO_EVIDENCE": "Action completed without evidence (high risk)"
 }

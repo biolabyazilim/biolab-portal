@@ -60,6 +60,7 @@ final class Nonconformities
     public const EV_ACTION          = 'NC_ACTION';
     public const EV_VERIFY          = 'NC_VERIFY';
     public const EV_MONITOR         = 'NC_MONITOR';
+    public const EV_NO_EVIDENCE     = 'NC_NO_EVIDENCE';
     public const EV_REOPENED        = 'NC_REOPENED';
     public const EV_CLOSED          = 'NC_CLOSED';
     public const EV_ACTION_REMINDER = 'NC_ACTION_REMINDER';
@@ -499,6 +500,7 @@ final class Nonconformities
             'overdue' => $open && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true)
                 && $nc->getDueDate() !== null && $nc->getDueDate() < $this->today,
             'capaOpened' => self::capaOpened($nc->getDecision(), $status), 'rejectKind' => $nc->getRejectKind(),
+            'highRisk' => $nc->getSeverity() === 'CRITICAL' || $nc->getRiskHarm() === 'HIGH' || $nc->getRiskRecurrence() === 'HIGH',
             'monitoring' => $this->isMonitoring($nc), 'monitorCriteria' => $nc->getMonitorCriteria(),
             'rounds' => $this->roundsOf($nc), 'links' => $this->linksOf($actor, $nc),
             'actions' => $actions, 'log' => $log,
@@ -936,7 +938,7 @@ final class Nonconformities
         }
         $nc->setRootCause($rootCause)->setCorrection($correction);
         $this->em->flush();
-        $this->record($nc, 'ANALYSIS', $reason !== null ? 'Değişiklik gerekçesi: ' . $reason : null, ['rootCause' => $nc->getRootCause()] + ($reason !== null ? ['reason' => $reason] : []), 'UPDATE');
+        $this->record($nc, 'ANALYSIS', $reason !== null ? 'Değişiklik gerekçesi: ' . $reason : 'Kök neden: ' . mb_substr((string) $nc->getRootCause(), 0, 160), ['rootCause' => $nc->getRootCause()] + ($reason !== null ? ['reason' => $reason] : []), 'UPDATE');
     }
 
     /**
@@ -963,6 +965,11 @@ final class Nonconformities
         if (empty($data['harm']) || empty($data['recurrence'])) {   // etki düzeyi sorusu kalktı (kritiklikle aynı şeyi ölçüyordu)
             throw new \InvalidArgumentException('RISK_REQUIRED');
         }
+        // Çelişki: hasta zararı ya da tekrar riski Yüksek iken kritiklik A (Düşük) ise gerekçe zorunlu
+        $contraReason = null;
+        if ($data['severity'] === 'MINOR' && ($data['harm'] === 'HIGH' || $data['recurrence'] === 'HIGH')) {
+            $contraReason = self::reasonText($data['contradictionReason'] ?? '', 'CONTRADICTION_REASON');
+        }
         // Kabulden sonra (Analiz ve sonrası) değerlendirme kilitlidir: yalnızca gerekçeli yeniden değerlendirme, geçmişe yazılır
         $changeReason = null;
         if ($nc->getStatus() !== Nonconformity::ST_REPORTED) {
@@ -983,6 +990,9 @@ final class Nonconformities
         if ($diff !== '' || $changeReason !== null) {   // değişiklik yoksa zaman çizelgesine satır eklenmez
         $this->record($nc, $changeReason !== null ? 'REASSESSED' : 'ASSESSMENT', ($changeReason !== null ? 'Gerekçe: ' . $changeReason . ($diff !== '' ? ' · ' : '') : '') . $diff, ($changeReason !== null ? ['reason' => $changeReason, 'before' => $before] : []) + ['severity' => $nc->getSeverity(), 'harm' => $nc->getRiskHarm(), 'recurrence' => $nc->getRiskRecurrence(), 'impact' => $nc->getRiskImpact(),
             'stop' => $nc->getStopAnalysisFl(), 'restartAt' => $nc->getRestartAt()?->format('Y-m-d H:i'), 'patientInformed' => $nc->getPatientInformedFl()], 'UPDATE');
+        }
+        if ($contraReason !== null) {
+            $this->record($nc, 'EVAL_CONTRADICTION', 'Kritiklik A, hasta zararı / tekrar riski Yüksek · Gerekçe: ' . $contraReason, ['reason' => $contraReason, 'rule' => 'SEVERITY_RISK'], 'UPDATE');
         }
         if (!$wasStopped && $nc->isServiceStopped()) {
             $this->notifyStop($nc);
@@ -1243,6 +1253,9 @@ final class Nonconformities
         $nc = $this->forWrite($actor, $ncId, quality: true, statuses: self::REF_STATUSES);
         if (empty($data['impact']) || empty($data['correctionOk']) || empty($data['decision'])) {
             throw new \InvalidArgumentException('EVAL_INCOMPLETE');   // etki, düzeltme sonucu ve karar boş bırakılamaz
+        }
+        if ($nc->getRiskHarm() === null || $nc->getRiskRecurrence() === null || $nc->getSeverity() === null) {
+            throw new \InvalidArgumentException('RISK_REQUIRED');   // risk bölümü kaydedilmeden kalite değerlendirmesi kaydedilemez
         }
         $changeReason = $nc->getStatus() !== Nonconformity::ST_REPORTED ? self::reasonText($data['changeReason'] ?? '', 'CHANGE_REASON') : null;
         // Benzer olay / önceki kayıtlar kullanıcıdan alınmaz: aynı türde son 12 aydaki kayıtlardan sistem yazar (tür seçili değilse gelen değer kalır)
@@ -1753,6 +1766,9 @@ final class Nonconformities
         }
         $note = self::reasonText($note, 'DONE_NOTE', NcAction::TEXT_MAX);
         $hasFiles = $this->normalizeFiles($files) !== [];
+        if (!$hasFiles && $noEvidence && mb_strlen($note) < 20) {
+            throw new \InvalidArgumentException('DONE_NOTE_NO_EVIDENCE');   // kanıtsız tamamlamada açıklama (neden) en az 20 karakter
+        }
         if (!$hasFiles && !$noEvidence) {
             throw new \InvalidArgumentException('EVIDENCE_REQUIRED');   // kanıt dosyası yüklenir ya da "kanıt dosyası yok" işaretlenir (açıklamada nedeni yazılır)
         }
@@ -1762,6 +1778,13 @@ final class Nonconformities
         $action->complete($this->em->getReference(AppUser::class, $actor['id']), $note . (!$hasFiles ? ' [Kanıt dosyası yok]' : ''), new \DateTimeImmutable());
         $this->em->flush();
         $this->record($nc, 'ACTION_DONE', $action->getDescription(), ['actionId' => $actionId, 'note' => $action->getDoneNote()], 'UPDATE', 'qms_nc_action', $actionId);
+        if (!$hasFiles && ($nc->getSeverity() === 'CRITICAL' || $nc->getRiskHarm() === 'HIGH' || $nc->getRiskRecurrence() === 'HIGH')) {
+            // Yüksek riskli kayıtta kanıtsız tamamlama: kaliteye ve tamamlayan kişiye uyarı
+            $this->record($nc, 'NO_EVIDENCE', $action->getDescription(), ['actionId' => $actionId], 'UPDATE', 'qms_nc_action', $actionId);
+            $this->notifyUsers($nc, array_values(array_unique(array_merge($this->quality((int) $nc->getCompany()->getCompanyId()), [$actor['id']]))), self::EV_NO_EVIDENCE,
+                'Yüksek riskli kayıtta faaliyet kanıtsız tamamlandı: ' . $nc->getNcNo(),
+                $action->getDescription() . ' · Kritiklik, hasta zararı ya da tekrar riski yüksek; kanıt dosyası yüklenmedi. Kanıtı sonradan ekleyin ya da kalite gözden geçirsin.', \QMS\LOG\Notification::SEV_WARNING, 'qms_nc_action', $actionId);
+        }
         $this->advanceIfDone($actor, $nc);
     }
 

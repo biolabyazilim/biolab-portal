@@ -518,7 +518,7 @@ $.DLNFrame = {
         // Zaman çizelgesi
         const $tl = $('<ul class="nc-timeline">');
         d.log.forEach(function (l) {
-            const note = l.event === 'PLAN_STARTED' && /^\d+$/.test(l.note || '') ? $t.fmt(L['PLAN_STARTED_COUNT'], parseInt(l.note, 10)) : l.note;
+            const note = (l.event === 'PLAN_STARTED' || l.event === 'PLAN_SUBMITTED') && /^\d+$/.test(l.note || '') ? $t.fmt(L['PLAN_STARTED_COUNT'], parseInt(l.note, 10)) : l.note;
             $tl.append($('<li>').append($('<b>').text(L['EV_' + l.event] || l.event), note ? document.createTextNode(' · ' + note) : null,
                 $('<div class="t">').text(l.at + (l.userName ? ' · ' + l.userName : ''))));
         });
@@ -1220,7 +1220,9 @@ $.DLNFrame = {
             if (text && text.length < 10) { $t.warn(L['ERR_CONTRADICTION_REASON']); return; }
             const payload = $.extend({}, $t.data.pendingChange, text ? { CONTRADICTION_REASON: text } : {});
             $('#modalReason').modal('hide');
-            setTimeout(function () { $t.sendEvaluation(payload); }, 400);
+            const toAssess = $t.data.contraTarget === 'ASSESS';
+            $t.data.contraTarget = null;
+            setTimeout(function () { toAssess ? $t.sendAssessment(payload) : $t.sendEvaluation(payload); }, 400);
             return;
         }
         if (mode === 'PLAN_CHANGE') {   // plan başladıktan sonra faaliyet / kök neden değişikliği
@@ -1457,6 +1459,20 @@ $.DLNFrame = {
             const bad = $t.checkFiles(files, ($t.data.d.attachments || []).length);
             if (bad) { $t.warn(bad); return; }
         }
+        const L = $t.data.lang;
+        if (!files.length && note.length < 20) { $t.warn(L['ERR_DONE_NOTE_NO_EVIDENCE']); return; }
+        const send = function () { $t.sendComplete(note, files); };
+        if (files.length) { send(); return; }
+        const d = $t.data.d;
+        const high = !!d.highRisk;
+        $.fn.nty({ type: 'warning', text: L['CONFIRM_NO_EVIDENCE'] + (high ? ' ' + L['CONFIRM_NO_EVIDENCE_HIGH'] : ''), buttons: [
+            { text: L['BTN_YES_TEXT'], onClick: function ($noty) { $noty.close(); send(); } },
+            { text: L['BTN_NO_TEXT'] }
+        ] });
+    },
+
+    sendComplete: function (note, files) {
+        const $t = $.DLNFrame;
         const fd = new FormData();
         fd.append('ACTION_ID', $t.data.completeId);
         fd.append('NOTE', note);
@@ -1651,6 +1667,19 @@ $.DLNFrame = {
             if (data.RESTART_AT && data.RESTART_AT > now) { $t.warn(L['ERR_RESTART_FUTURE']); return; }
             if (data.RESTART_AT && data.STOPPED_AT && data.RESTART_AT < data.STOPPED_AT) { $t.warn(L['ERR_RESTART_BEFORE_STOP']); return; }
         }
+        // Çelişki: hasta zararı ya da tekrar riski Yüksek iken kritiklik A (Düşük): gerekçe zorunlu
+        if (data.SEVERITY === 'MINOR' && (data.RISK_HARM === 'HIGH' || data.RISK_RECURRENCE === 'HIGH') && !data.CONTRADICTION_REASON) {
+            $t.data.pendingChange = data;
+            $t.data.contraTarget = 'ASSESS';
+            $t.data.contradictions = [{ text: L['CONTRA_SEVERITY_RISK'], reason: true }];
+            $t.openReason('CONTRA');
+            return;
+        }
+        $t.sendAssessment(data);
+    },
+
+    sendAssessment: function (data) {
+        const $t = $.DLNFrame;
         if ($t.data.d.status !== 'REPORTED') { $t.data.pendingChange = data; $t.openReason('REASSESS'); return; }   // kabulden sonra gerekçeli yeniden değerlendirme
         $t.request('setAssessment', data, function (result) {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
@@ -1728,7 +1757,7 @@ $.DLNFrame = {
         // Çelişkili cevap var mı? Varsa uyarı + gerekçe penceresi; yoksa doğrudan kaydet
         $t.request('getContradictions', data, function (res) {
             const list = res['resObject'] || [];
-            if (list.length) { $t.data.pendingChange = data; $t.data.contradictions = list; $t.openReason('CONTRA'); return; }
+            if (list.length) { $t.data.pendingChange = data; $t.data.contraTarget = 'EVAL'; $t.data.contradictions = list; $t.openReason('CONTRA'); return; }
             $t.sendEvaluation(data);
         });
     },

@@ -378,7 +378,7 @@
     "ERR_DECISION_NOTE": "Karar gerekçesi en fazla 1000 karakter olabilir.",
     "ERR_DECISION_NOTE_REQUIRED": "Karar verildiyse gerekçesini yazın (en az 10 karakter).",
     "ERR_ENOUGH_NEEDS_VERIFIED": "'Düzeltme yeterli' için düzeltmenin tamamlandığı ve uygunluğunun doğrulandığı işaretlenmelidir.",
-    "ERR_EVAL_REQUIRED": "Kapatmadan önce kalite değerlendirmesinde hasta/sonuç etkisini (Evet ya da Hayır) sonuçlandırın ve karar verin.",
+    "ERR_EVAL_REQUIRED": "Kapatmadan önce kalite değerlendirmesinde gerçekleşen etkiyi (Etki yok / Sonuç verildi, düzeltildi / Numune etkilendi, sonuç verilmedi) sonuçlandırın ve karar verin. \"Sonuç verildi, etki sürüyor\" iken kapatılamaz.",
     "SEC_RECORD": "Kayıt bilgileri",
     "SEC_RECORD_HINT": "(sistem doldurur)",
     "SEC_EVENT": "Olay bilgileri",
@@ -510,7 +510,7 @@
     "F_RELATED": "İlişkili unsur",
     "ERR_RELATED_TYPES": "İlişkili unsur seçimi geçersiz.",
     "ERR_ROOT_CAUSE_SHORT": "Kök neden en az 10 karakter olmalı ve anlamlı bir açıklama içermeli.",
-    "ERR_RISK_REQUIRED": "Risk bölümünde potansiyel hasta zararı, tekrar riski ve etki düzeyini seçip kaydedin; kabul bundan sonra yapılır.",
+    "ERR_RISK_REQUIRED": "Risk bölümünde kritikliği, potansiyel hasta zararını ve tekrar riskini seçip kaydedin; kabul ve kalite değerlendirmesi bundan sonra yapılır.",
     "ERR_EVAL_INCOMPLETE": "Kalite değerlendirmesinde etki, düzeltme sonucu ve karar boş bırakılamaz.",
     "ERR_VERIFY_MODE": "Önce sonucu seçin: Etkili (kapat) ya da Etkisiz (yeniden analiz).",
     "ERR_EVIDENCE_REQUIRED": "Kanıt dosyası yükleyin ya da \"Kanıt dosyası yok\" kutusunu işaretleyip açıklamada nedenini yazın.",
@@ -715,5 +715,10 @@
     "ERR_MONITOR_DUE": "İzlem hedef tarihi geçersiz.",
     "ERR_MONITOR_DUE_PAST": "İzlem hedef tarihi bugünden önce olamaz.",
     "ERR_MONITOR_CRITERIA": "İzlem ölçütünü en az 10 karakterle yazın.",
-    "ERR_FOLLOWUP_USE_MONITOR": "Karar \"İzlem gerekli\" iken kayıt DÖF akışına alınmaz; \"İzleme al\" kullanın. DÖF için önce kararı değiştirin."
+    "ERR_FOLLOWUP_USE_MONITOR": "Karar \"İzlem gerekli\" iken kayıt DÖF akışına alınmaz; \"İzleme al\" kullanın. DÖF için önce kararı değiştirin.",
+    "CONTRA_SEVERITY_RISK": "Kritiklik A (Düşük) seçili ama hasta zararı ya da tekrar riski Yüksek.",
+    "ERR_DONE_NOTE_NO_EVIDENCE": "Kanıt dosyası yoksa açıklamayı (nedenini de yazarak) en az 20 karakterle yazın.",
+    "CONFIRM_NO_EVIDENCE": "Kanıt dosyası olmadan tamamlıyorsunuz. Emin misiniz?",
+    "CONFIRM_NO_EVIDENCE_HIGH": "Bu kayıt yüksek riskli: kaliteye ve size uyarı gidecek.",
+    "EV_NO_EVIDENCE": "Faaliyet kanıtsız tamamlandı (yüksek risk)"
 }

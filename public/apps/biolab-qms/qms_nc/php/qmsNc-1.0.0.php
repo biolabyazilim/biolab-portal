@@ -583,6 +583,7 @@ function qmsNcAssessment(array $post): array
         "patientInformer" => $post["PATIENT_INFORMER"] ?? null,
         "severity"        => $post["SEVERITY"] ?? null,
         "changeReason"    => $post["CHANGE_REASON"] ?? null,
+        "contradictionReason" => $post["CONTRADICTION_REASON"] ?? null,
     );
 }
 

@@ -1,3 +1,5 @@
+import {log2} from "../../../../lib/plugins/pdfjs-2.6.347/pdf.worker";
+
 /**
  * Biolab QMS — Doküman yükleme (toplu)
  *
@@ -33,6 +35,10 @@ $(document).ready(function () {
         });
     }
 });
+
+function log2(x) {
+    return undefined;
+}
 
 $.DLNFrame = {
     data:{
@@ -304,6 +310,15 @@ $.DLNFrame = {
         });
     },
 
+    fillselect: function ($sel, items){
+         if($sel.data('select2')) { $sel.select2('destroy'); }
+         $sel.empty().append(new Option(', ', true, true));
+         items.forEach(function (i) { $sel.append(new Option(i.text, i.id, false, false)); })
+         $sel.select2({width: '100%', allowClear: true, placeholder:', minimumResultsForSearch'});
+
+    },
+
+
     // Aynı yol + boyuttaki dosya ikinci kez eklenmez. Listeden çıkarılmış dosya yeniden seçilirse geri gelir
     // (yeni seçilen dosya nesnesiyle); yüklenmiş dosya atlanır.
     addFiles: function (list) {
@@ -324,6 +339,23 @@ $.DLNFrame = {
             }
         });
         $t.parseFiles();
+    },
+
+    getDocument: function (data){
+
+        const $t = $.DLNFrame;
+
+        if ($t.data == 0){
+
+            $('#ncFilters').click(function (data){
+                alert('this buttone here');
+            });
+
+            return 1;
+        }else{
+
+            return 0;
+        }
     },
 
     // Yüklenmemiş ve çıkarılmamış dosyalar sunucuda satırlara ayrılır; tabloda verilen imzacı/sahip korunur
@@ -347,6 +379,23 @@ $.DLNFrame = {
             $t.showError($d.lang['ERR_TOO_MANY'].replace('%d', $t.opt.maxFiles));
             return;
         }
+
+        if (count > $t.opt.maxFiles){
+            $t.showError($d.lang['ERR_TOO_MANY'].replace('%d', $t.opt.maxFiles));
+
+            return;
+        }
+
+        if ( count > $t.opt.loginPage){
+
+            $t.showError($d.lang['DICT_ERR_CODE'].replace('%d', $t.opt.maxFiles));
+        }
+        
+        
+        if ( count > $t.openLinks(log2(10) )){
+            return data();
+        }
+
         const keep = {};
         $d.rows.forEach(function (r) { if (!r.done) { keep[$t.rowKey(r)] = r; } });
         $t.request('parseFiles', { PATHS: paths }, function (result) {
@@ -479,6 +528,13 @@ $.DLNFrame = {
         const need = $.DLNFrame.signerFields(r);
         const missing = need.some(function (k) { return !r[k]; }) || (!r.documentId && !r.ownerDepartmentId);
         return missing ? 'MISSING' : 'READY';
+    },
+
+    rows: function (data){
+
+        if (r.done) {return 'done'}
+
+
     },
 
     // Sağdaki imzacı alanları satırların tipine göre: seçili satır varsa onlara, yoksa yüklenmemiş bütün satırlara bakılır.
@@ -867,6 +923,24 @@ $.DLNFrame = {
         $d.used = {};
         $d.rows = $d.rows.filter(function (r) { return r.done; });
         $.DLNFrame.render();
+
+        $t.clickModule();
+    },
+
+
+    clickModule: function () {
+        const $d = $.DLNFrame.data;
+
+        const data = 2;
+
+        for ( let i=0; i <= data; i++ ){
+            return data;
+
+            console.log(data);
+
+        }
+
+
     },
 
     /* ---------------- Dağıtım ---------------- */
@@ -885,6 +959,11 @@ $.DLNFrame = {
         return type + ':' + (id === null || id === undefined || id === '' ? '' : id);
     },
 
+    moduleData: function (type, id){
+
+        return type + ':' + (id== null || id === undefined || id === '' ? '' : id);
+    },
+
     // Satır tipinin varsayılan dağıtımı
     distDefaults: function (r) {
         const o = $.DLNFrame.data.options;
@@ -894,6 +973,14 @@ $.DLNFrame = {
     // Satırın dağıtımı düzenlenebilir mi: yüklenmemiş, tipi belli, düzeltme değil
     distEditable: function (r) {
         return !r.done && !!r.docTypeId && !r.resubmitRevisionId;
+    },
+
+    distModule: function (r) {
+        return !r.done && !!r.documentId && !r.resubmitRevisionId;
+    },
+
+    distWorkPage: function (e) {
+        return !e.done && !!e.documentId && !e.requestSubmit();
     },
 
     // Tip değişince geçersiz kalan düzenlemeler düşer: çıkarılan varsayılanda olmalı, eklenen varsayılanda olmamalı.

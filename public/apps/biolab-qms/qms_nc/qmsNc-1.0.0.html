@@ -54,7 +54,6 @@
         .st-VERIFY{ background: #cffafe; color: #0e7490; } .st-CLOSED{ background: #dcfae6; color: #067647; } .st-REJECTED{ background: #f1f5f9; color: #475569; }
         .sev-MINOR{ background: #f1f5f9; color: #475569; } .sev-MAJOR{ background: #ffedd5; color: #9a3412; } .sev-CRITICAL{ background: #fee4e2; color: #b42318; }
         .nc-late{ background: #fee4e2; color: #b42318; }
-        .nc-actions{ display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; font-size: 12.5px; }
         .nc-urgent{ padding: 8px 10px 8px 2.2rem; border: 1px solid #fecaca; background: #fef2f2; border-radius: 10px; }
         .nc-progress{ height: 5px; border-radius: 999px; background: #eaecf0; overflow: hidden; margin-top: 6px; }
         .nc-progress > i{ display: block; height: 100%; background: #17b26a; }
@@ -80,7 +79,8 @@
         .nc-actions th{ font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; color: #667085; padding: 5px 8px; border-bottom: 1px solid #e4e7ec; background: #f8fafc; }
         .nc-actions td{ padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; text-align: left; }
         .nc-actions th{ text-align: left; white-space: nowrap; }
-        .nc-actions td:nth-child(2){ min-width: 180px; }
+        .nc-actions td:nth-child(2){ min-width: 260px; }
+        .nc-actions th, .nc-actions td{ white-space: normal; } .nc-actions th{ white-space: nowrap; }
         .nc-actions td:last-child, .nc-actions th:last-child{ text-align: right; }
         .nc-actions tr.round-sep td{ background: #f8fafc; font-size: 11px; font-weight: 700; color: #667085; }
         .nc-type{ display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
@@ -848,6 +848,6 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <input type="file" id="ATT_ADD" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"/>
 <script src="../js/qmsDictation.js?v=20261217c"></script>
-<script src="js/qmsNc-1.0.0.js?v=20261221c"></script>
+<script src="js/qmsNc-1.0.0.js?v=20261222b"></script>
 </body>
 </html>
