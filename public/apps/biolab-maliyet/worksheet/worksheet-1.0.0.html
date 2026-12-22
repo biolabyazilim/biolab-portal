@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Çalışma sayfaları · Maliyet</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/handsontable-0.31.2/handsontable.full.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.6">
+
+    <style>
+        body.ws-page { background: var(--hb-bg); color: var(--hb-text); font-family: var(--hb-font); font-size: 14px; }
+        .ws-wrap { padding: 16px 20px 24px; }
+        .ws-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+        .ws-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--hb-navy); }
+        .ws-sub { color: var(--hb-muted); font-size: 12px; }
+
+        .ws-layout { display: flex; gap: 14px; align-items: stretch; }
+        /* Sol: kayıtlı sayfalar */
+        .ws-side { width: 270px; flex: 0 0 270px; background: #fff; border: 1px solid var(--hb-border); border-radius: 10px;
+                   display: flex; flex-direction: column; overflow: hidden; }
+        .ws-side-head { padding: 10px; border-bottom: 1px solid #edf0f4; display: flex; flex-direction: column; gap: 8px; }
+        .ws-list { overflow-y: auto; flex: 1 1 auto; max-height: calc(100vh - 190px); }
+        .ws-item { padding: 9px 12px; border-bottom: 1px solid #f0f2f5; cursor: pointer; }
+        .ws-item:hover { background: #f6f8fb; }
+        .ws-item.active { background: #e8f1fb; border-left: 3px solid var(--hb-navy); padding-left: 9px; }
+        .ws-item-title { font-weight: 600; font-size: 13px; color: var(--hb-text); word-break: break-word; }
+        .ws-item-meta { font-size: 11px; color: var(--hb-muted); margin-top: 2px; }
+        .ws-empty { padding: 18px 12px; color: var(--hb-muted); font-size: 12px; text-align: center; }
+
+        /* Sağ: düzenleyici */
+        .ws-main { flex: 1 1 auto; min-width: 0; background: #fff; border: 1px solid var(--hb-border); border-radius: 10px; display: flex; flex-direction: column; }
+        .ws-meta { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #edf0f4; flex-wrap: wrap; }
+        .ws-meta .ws-name { flex: 1 1 260px; min-width: 200px; font-weight: 600; height: 34px; }
+        .ws-meta .ws-note { flex: 2 1 260px; min-width: 200px; height: 34px; }
+        .ws-meta .ws-study { width: 230px; }
+        .ws-state { font-size: 12px; color: var(--hb-muted); white-space: nowrap; }
+        .ws-state.is-dirty { color: #9a6200; font-weight: 600; }
+
+        .ws-toolbar { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #edf0f4; flex-wrap: wrap; background: #fafbfc; }
+        .ws-toolbar .btn { height: 30px; padding: 2px 9px; font-size: 13px; }
+        .ws-toolbar .ws-sep { width: 1px; height: 22px; background: var(--hb-border); margin: 0 4px; }
+        .ws-toolbar select { height: 30px; font-size: 13px; padding: 2px 6px; width: auto; }
+        .ws-swatch { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #c9d1db; cursor: pointer; padding: 0; }
+        .ws-swatch.is-none { background: #fff; position: relative; }
+        .ws-swatch.is-none::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 1px solid #c0392b; transform: rotate(-45deg); }
+        .ws-tlabel { font-size: 11px; color: var(--hb-muted); margin-right: 2px; }
+
+        .ws-fx { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid #edf0f4; }
+        .ws-fx .ws-addr { width: 64px; text-align: center; font-family: Consolas, monospace; font-size: 13px; color: var(--hb-navy);
+                          border: 1px solid var(--hb-border); border-radius: 4px; padding: 4px 0; background: #f6f8fb; }
+        .ws-fx .ws-fx-i { color: var(--hb-muted); font-style: italic; font-weight: 700; }
+        .ws-fx input { flex: 1 1 auto; height: 30px; font-family: Consolas, monospace; font-size: 13px; }
+        .ws-fx .ws-fx-val { min-width: 140px; font-size: 12px; color: var(--hb-muted); text-align: right; white-space: nowrap; }
+
+        .ws-grid-box { flex: 1 1 auto; position: relative; overflow: hidden; }
+        #grid { width: 100%; height: calc(100vh - 285px); min-height: 360px; overflow: hidden; }
+        .ws-blank { padding: 60px 20px; text-align: center; color: var(--hb-muted); }
+        .ws-blank i { font-size: 34px; color: #c9d4e2; display: block; margin-bottom: 10px; }
+
+        /* Hücre biçimleri (meta) */
+        .handsontable td { font-size: 13px; color: #1f2933; }
+        .handsontable td.ws-b { font-weight: 700; }
+        .handsontable td.ws-i { font-style: italic; }
+        .handsontable td.ws-wrap { white-space: normal; }
+        .handsontable td.ws-nowrap { white-space: nowrap; }
+        .handsontable td.ws-err { color: #c0392b; }
+        .handsontable td.ws-loading { color: #98a2b3; }
+        .handsontable td.ws-sys { box-shadow: inset 3px 0 0 #6a9fd4; }
+        .handsontable td.htNumeric, .handsontable td.ws-num { text-align: right; font-variant-numeric: tabular-nums; }
+        .handsontable td.ws-al-l { text-align: left; }
+        .handsontable td.ws-al-c { text-align: center; }
+        .handsontable td.ws-al-r { text-align: right; }
+        .handsontable td.ws-va { vertical-align: middle; }
+        .handsontable td.ws-bd { border: 1px solid #1f2933 !important; }
+
+        .ws-help { font-size: 12px; color: var(--hb-muted); padding: 6px 12px 10px; }
+        .ws-help code { font-size: 11.5px; background: #f1f4f8; padding: 1px 4px; border-radius: 3px; color: #1d4f7c; }
+        .ws-rev { cursor: pointer; }
+        .ws-rev:hover { background: #f6f8fb; }
+        .ws-preview-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff8ea; border-bottom: 1px solid #f0d9a8; color: #7a4f00; font-size: 13px; }
+
+        /* Şablonlar */
+        .ws-main.is-form .ws-free { display: none !important; }
+        .ws-main:not(.is-form) .ws-form-box { display: none; }
+        .ws-type { font-size: 12px; font-weight: 600; color: var(--hb-navy); background: #e8f1fb; border-radius: 10px; padding: 3px 10px; white-space: nowrap; }
+        .ws-form-box { padding: 0 12px 12px; }
+        .wf-params { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; padding: 10px 0 6px; }
+        .wf-field { display: flex; flex-direction: column; gap: 3px; margin: 0; font-size: 12px; color: var(--hb-muted); }
+        .wf-field input, .wf-field select { height: 30px; }
+        .wf-inline { display: flex; align-items: center; gap: 6px; color: var(--hb-text); }
+        .wf-tname { font-size: 13px; color: var(--hb-text); }
+        .wf-muted { color: #98a2b3; }
+        .wf-rates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .wf-rate { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; color: var(--hb-text); }
+        .wf-rate input { width: 78px; height: 30px; }
+        .wf-lbl { font-size: 12px; color: var(--hb-muted); margin-right: 2px; }
+        .wf-hint { font-size: 11px; color: #98a2b3; max-width: 330px; line-height: 1.3; }
+        .wf-firms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 6px; }
+        .wf-chip { display: inline-flex; align-items: center; gap: 6px; background: #f1f4f8; border: 1px solid #dde3ea; border-radius: 16px; padding: 2px 4px 2px 10px; font-size: 13px; font-weight: 600; }
+        .wf-chip input { width: 78px; height: 26px; font-weight: 400; }
+        .wf-x { border: 0; background: transparent; color: #98a2b3; font-size: 16px; line-height: 1; padding: 0 4px; cursor: pointer; }
+        .wf-x:hover { color: #c0392b; }
+        .wf-add { display: inline-flex; gap: 4px; }
+        .wf-add input { width: 170px; height: 28px; }
+        .wf-add .btn { height: 28px; padding: 0 8px; }
+        .wf-tip { font-size: 12px; color: var(--hb-muted); background: #f8fafc; border-left: 3px solid #b8cce4; padding: 6px 10px; margin: 4px 0 8px; }
+        .wf-yel { background: #fff59d; padding: 0 4px; }
+        .wf-org { background: #f8cbad; padding: 0 4px; }
+        .wf-grn { background: #9ccc65; padding: 0 4px; }
+        .wf-cards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+        .wf-card { border: 1px solid var(--hb-border); border-radius: 8px; padding: 6px 12px; min-width: 130px; background: #fff; }
+        .wf-card-l { font-size: 11px; color: var(--hb-muted); }
+        .wf-card-v { font-size: 17px; font-weight: 700; color: var(--hb-text); font-variant-numeric: tabular-nums; }
+        .wf-card-s { font-size: 11px; color: #98a2b3; }
+        .wf-card.is-main { border-color: #6a9fd4; background: #f2f7fd; }
+        .wf-card.is-main .wf-card-v { color: var(--hb-navy); }
+        .wf-card.is-warn { border-color: #f0c36d; background: #fff8ea; }
+        .wf-card.is-ok { border-color: #a9d18e; background: #f3f9ee; }
+        .wf-grid { width: 100%; overflow: hidden; }
+        .handsontable td.wf-num { text-align: right; font-variant-numeric: tabular-nums; }
+        .handsontable td.wf-calc { background-color: #f6f8fb; color: #1f2933; }
+        .handsontable td.wf-strong { font-weight: 700; }
+        .handsontable td.wf-cur { text-align: center; }
+        .wf-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--hb-border); margin: 6px 0 0; }
+        .wf-tab { border: 1px solid transparent; border-bottom: 0; background: transparent; padding: 6px 12px; font-size: 13px; color: var(--hb-muted); border-radius: 6px 6px 0 0; cursor: pointer; }
+        .wf-tab.active { background: #fff; border-color: var(--hb-border); color: var(--hb-navy); font-weight: 700; margin-bottom: -1px; }
+        .wf-tab-add { color: #1d4f7c; }
+        .wf-tab-sum { margin-left: auto; color: #1e6b3a; }
+        .wf-sc-act { margin-left: auto; display: flex; gap: 4px; }
+        .wf-sum td, .wf-sum th { vertical-align: middle; font-size: 13px; }
+        .wf-sum tr.is-best td { background: #e3f1d6; }
+        .wf-sum tr.wf-k-Sistem td { color: #c0392b; }
+        .wf-kind { font-size: 11px; color: var(--hb-muted); background: #f1f4f8; border-radius: 8px; padding: 1px 7px; }
+        .wf-bar { height: 8px; background: #f1f4f8; border-radius: 4px; overflow: hidden; }
+        .wf-bar span { display: block; height: 100%; background: #6a9fd4; }
+        .wf-sum tr.is-best .wf-bar span { background: #5c9a2e; }
+        .ws-new-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .ws-new-card { text-align: left; border: 1px solid var(--hb-border); border-radius: 10px; padding: 12px 14px; background: #fff; cursor: pointer; }
+        .ws-new-card:hover { border-color: #6a9fd4; background: #f6faff; }
+        .ws-new-card b { display: block; font-size: 14px; color: var(--hb-navy); margin-bottom: 4px; }
+        .ws-new-card i { color: #6a9fd4; margin-right: 6px; }
+        .ws-new-card span { display: block; font-size: 12px; color: var(--hb-muted); line-height: 1.4; }
+        .ws-new-card em { display: block; font-style: normal; font-size: 11px; color: #1e6b3a; margin-top: 6px; }
+
+        @media (max-width: 991px) {
+            .ws-layout { flex-direction: column; }
+            .ws-side { width: auto; flex: none; }
+            .ws-list { max-height: 220px; }
+        }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block ws-page">
+<div class="autoheight">
+    <div class="container-fluid ws-wrap">
+
+        <div class="ws-head">
+            <div>
+                <h1 class="ws-title" data-tr="PAGE_TITLE">Çalışma sayfaları</h1>
+                <div class="ws-sub">Kit fiyat listesi, ek maliyet dağıtma, cihaz / kit teklif karşılaştırması gibi hesaplar. Yalnız adet ve fiyatları girersiniz;
+                    kur, TL tutar, birim maliyet ve sistemdeki maliyet kendiliğinden gelir. Kaydedip sonra dönüp bakabilirsiniz.</div>
+            </div>
+        </div>
+
+        <div class="ws-layout">
+            <!-- Kayıtlı sayfalar -->
+            <aside class="ws-side">
+                <div class="ws-side-head">
+                    <button type="button" id="btnNew" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Yeni çalışma sayfası</button>
+                    <input type="search" id="LIST_SEARCH" class="form-control form-control-sm" placeholder="Sayfalarda ara" autocomplete="off" aria-label="Sayfalarda ara">
+                </div>
+                <div class="ws-list" id="wsList"><div class="ws-empty">Yükleniyor…</div></div>
+            </aside>
+
+            <!-- Düzenleyici -->
+            <section class="ws-main">
+                <div class="ws-meta">
+                    <input type="text" id="TITLE" class="form-control ws-name" maxlength="150" placeholder="Sayfa adı (ör. Dekim çalışması)" aria-label="Sayfa adı">
+                    <input type="text" id="NOTE" class="form-control ws-note" maxlength="1000" placeholder="Not (isteğe bağlı)" aria-label="Not">
+                    <div class="ws-study" title="Formüllerdeki MLYT(), MALZEME(), KUR() değerleri bu maliyet çalışmasından gelir">
+                        <select id="STUDY_ID" class="form-control" style="width:100%" aria-label="Maliyet çalışması"></select>
+                    </div>
+                    <span class="ws-state js-state"></span>
+                </div>
+
+                <div class="ws-preview-bar js-preview-bar" hidden>
+                    <i class="fas fa-history"></i>
+                    <span class="js-preview-text"></span>
+                    <span style="flex:1"></span>
+                    <button type="button" class="btn btn-sm btn-light" id="btnPreviewCancel">Vazgeç, güncel hale dön</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="btnPreviewRestore"><i class="fas fa-undo"></i> Bu hali geri yükle</button>
+                </div>
+
+                <div class="ws-toolbar">
+                    <button type="button" id="btnSave" class="btn btn-primary" title="Kaydet (Ctrl+S)"><i class="fas fa-save"></i> Kaydet</button>
+                    <button type="button" id="btnSaveCopy" class="btn btn-light" title="Ayrı bir sayfa olarak kaydeder"><i class="far fa-copy"></i> Kopya olarak kaydet</button>
+                    <button type="button" id="btnHistory" class="btn btn-light" title="Önceki kayıtlar"><i class="fas fa-history"></i> Geçmiş</button>
+                    <button type="button" id="btnDelete" class="btn btn-light text-danger" title="Sayfayı sil"><i class="far fa-trash-alt"></i></button>
+                    <span class="ws-sep"></span>
+                    <span class="ws-type js-type-name"></span>
+                    <span class="ws-sep ws-free"></span>
+                    <button type="button" class="btn btn-light js-fmt ws-free" data-fmt="b" title="Kalın"><i class="fas fa-bold"></i></button>
+                    <button type="button" class="btn btn-light js-fmt ws-free" data-fmt="i" title="İtalik"><i class="fas fa-italic"></i></button>
+                    <button type="button" class="btn btn-light js-al ws-free" data-al="l" title="Sola yasla"><i class="fas fa-align-left"></i></button>
+                    <button type="button" class="btn btn-light js-al ws-free" data-al="c" title="Ortala"><i class="fas fa-align-center"></i></button>
+                    <button type="button" class="btn btn-light js-al ws-free" data-al="r" title="Sağa yasla"><i class="fas fa-align-right"></i></button>
+                    <button type="button" class="btn btn-light js-fmt ws-free" data-fmt="wrap" title="Metni kaydır"><i class="fas fa-paragraph"></i></button>
+                    <button type="button" class="btn btn-light js-fmt ws-free" data-fmt="bd" title="Kenarlık"><i class="far fa-square"></i></button>
+                    <button type="button" id="btnMerge" class="btn btn-light ws-free" title="Hücreleri birleştir / ayır"><i class="fas fa-object-group"></i></button>
+                    <span class="ws-sep ws-free"></span>
+                    <select id="NUM_FMT" class="form-control ws-free" title="Sayı biçimi" aria-label="Sayı biçimi">
+                        <option value="">Genel</option>
+                        <option value="n2">1.234,56</option>
+                        <option value="n0">1.235</option>
+                        <option value="n4">1.234,5678</option>
+                        <option value="try">₺ 1.234,56</option>
+                        <option value="usd">$ 1.234,56</option>
+                        <option value="eur">€ 1.234,56</option>
+                        <option value="pct">% 40</option>
+                        <option value="txt">Metin</option>
+                    </select>
+                    <span class="ws-sep ws-free"></span>
+                    <span class="ws-tlabel ws-free">Zemin</span>
+                    <button type="button" class="ws-swatch is-none js-bg ws-free" data-c="" title="Zemin yok"></button>
+                    <button type="button" class="ws-swatch js-bg ws-free" data-c="#fff59d" style="background:#fff59d" title="Sarı"></button>
+                    <button type="button" class="ws-swatch js-bg ws-free" data-c="#9ccc65" style="background:#9ccc65" title="Yeşil"></button>
+                    <button type="button" class="ws-swatch js-bg ws-free" data-c="#b8cce4" style="background:#b8cce4" title="Mavi"></button>
+                    <button type="button" class="ws-swatch js-bg ws-free" data-c="#dce6f1" style="background:#dce6f1" title="Açık mavi"></button>
+                    <button type="button" class="ws-swatch js-bg ws-free" data-c="#f8cbad" style="background:#f8cbad" title="Turuncu"></button>
+                    <button type="button" class="ws-swatch js-bg ws-free" data-c="#e7e6e6" style="background:#e7e6e6" title="Gri"></button>
+                    <span class="ws-tlabel ml-2 ws-free">Yazı</span>
+                    <button type="button" class="ws-swatch js-fg ws-free" data-c="" style="background:#1f2933" title="Siyah"></button>
+                    <button type="button" class="ws-swatch js-fg ws-free" data-c="#e00000" style="background:#e00000" title="Kırmızı"></button>
+                    <button type="button" class="ws-swatch js-fg ws-free" data-c="#1d4f7c" style="background:#1d4f7c" title="Lacivert"></button>
+                    <button type="button" class="ws-swatch js-fg ws-free" data-c="#1e6b3a" style="background:#1e6b3a" title="Yeşil"></button>
+                    <span class="ws-sep ws-free"></span>
+                    <button type="button" id="btnSys" class="btn btn-outline-primary ws-free" title="Sistemdeki test / malzeme maliyetini ya da kuru ekle"><i class="fas fa-database"></i> Sistemden ekle</button>
+                    <button type="button" id="btnExcel" class="btn btn-outline-success" title="Hesaplanmış değerleriyle Excel'e indir"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button type="button" id="btnHelp" class="btn btn-light ws-free" title="Formül yardımı"><i class="far fa-question-circle"></i></button>
+                </div>
+
+                <div class="ws-fx ws-free">
+                    <span class="ws-addr js-addr">A1</span>
+                    <span class="ws-fx-i">fx</span>
+                    <input type="text" id="FX" class="form-control" autocomplete="off" placeholder="Değer ya da =formül" aria-label="Hücre içeriği">
+                    <span class="ws-fx-val js-fx-val"></span>
+                </div>
+
+                <div class="ws-help ws-free js-help" hidden>
+                    Formül <code>=</code> ile başlar: <code>=B2*C2</code>, <code>=TOPLA(D2:D9)</code>, <code>=YUVARLA(E2/B2;2)</code>,
+                    <code>=EĞER(F2&gt;G2;"PAHALI";"UYGUN")</code>, <code>=EĞERHATA(A1/B1;0)</code>, <code>=ORTALAMA(…)</code>, <code>=MİN(…)</code>, <code>=MAK(…)</code>,
+                    <code>=ETOPLA(A2:A9;"&gt;100";B2:B9)</code>, <code>=TOPLA.ÇARPIM(B2:B9;C2:C9)</code>, <code>=A2&amp;" "&amp;B2</code>.
+                    Sabit hücre için <code>$B$1</code> (aşağı sürükleyince değişmez). Sistemden:
+                    <code>=MLYT("M25")</code> test maliyeti, <code>=TESTADI("M25")</code>, <code>=MALZEME("LAMEL 22*22 TEKPATH")</code> ya da kısa kodla <code>=MALZEME("TK")</code> birim maliyet,
+                    <code>=KUR("USD")</code> çalışmanın kuru. Kod başka hücredeyse <code>=MLYT(A2)</code>.
+                    Excel'den kopyalayıp yapıştırabilirsiniz (değerler gelir). Sağ tık: satır / sütun ekle, sil, birleştir.
+                </div>
+
+                <div class="ws-form-box" id="formBox"></div>
+                <div class="ws-grid-box ws-free">
+                    <div id="grid"></div>
+                    <div class="ws-blank js-blank" hidden><i class="fas fa-table"></i>Soldan bir sayfa seçin ya da <b>Yeni çalışma sayfası</b> açın.</div>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<!-- Sistemden ekle -->
+<div class="modal fade" id="modalSys" tabindex="-1" role="dialog" aria-labelledby="modalSysTitle">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalSysTitle">Sistemden ekle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="ws-sub mb-2">Seçili hücreden (<b class="js-sys-addr">A1</b>) başlayarak yazılır. Değerler seçili maliyet çalışmasından gelir ve çalışma
+                    değişince kendiliğinden güncellenir.</p>
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#sysTest" role="tab">Test maliyeti</a></li>
+                    <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#sysMat" role="tab">Malzeme birim maliyeti</a></li>
+                    <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#sysRate" role="tab">Kur</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="sysTest" role="tabpanel">
+                        <select id="SYS_TEST" class="form-control" multiple style="width:100%"></select>
+                        <div class="mt-2">
+                            <div class="custom-control custom-radio custom-control-inline">
+                                <input type="radio" id="sysTestRow" name="SYS_TEST_MODE" class="custom-control-input" value="row" checked>
+                                <label class="custom-control-label" for="sysTestRow">Kod + test adı + maliyet (yan yana 3 hücre, her test bir satır)</label>
+                            </div>
+                            <div class="custom-control custom-radio custom-control-inline">
+                                <input type="radio" id="sysTestCell" name="SYS_TEST_MODE" class="custom-control-input" value="cell">
+                                <label class="custom-control-label" for="sysTestCell">Yalnız maliyet</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="sysMat" role="tabpanel">
+                        <select id="SYS_MAT" class="form-control" multiple style="width:100%"></select>
+                        <div class="mt-2">
+                            <div class="custom-control custom-radio custom-control-inline">
+                                <input type="radio" id="sysMatRow" name="SYS_MAT_MODE" class="custom-control-input" value="row" checked>
+                                <label class="custom-control-label" for="sysMatRow">Malzeme adı + birim maliyet (2 hücre)</label>
+                            </div>
+                            <div class="custom-control custom-radio custom-control-inline">
+                                <input type="radio" id="sysMatCell" name="SYS_MAT_MODE" class="custom-control-input" value="cell">
+                                <label class="custom-control-label" for="sysMatCell">Yalnız birim maliyet</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="sysRate" role="tabpanel">
+                        <select id="SYS_RATE" class="form-control" style="width:200px">
+                            <option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="TRY">TL öngörü katsayısı</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Vazgeç</button>
+                <button type="button" id="btnSysInsert" class="btn btn-primary"><i class="fas fa-plus"></i> Ekle</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Yeni sayfa: şablon seçimi -->
+<div class="modal fade" id="modalNew" tabindex="-1" role="dialog" aria-labelledby="modalNewTitle">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalNewTitle">Ne hesaplamak istiyorsunuz?</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="ws-new-grid">
+                    <button type="button" class="ws-new-card js-new-type" data-type="kit">
+                        <b><i class="fas fa-vials"></i>Kit / malzeme birim fiyat listesi</b>
+                        <span>Kit adı, kutudaki test sayısı ve kutu fiyatını girersiniz. Kur, kutu TL ve test başı birim fiyat hesaplanır;
+                            tedarik / dış fiyatla karşılaştırılır, pahalı olanlar sarı görünür.</span>
+                        <em>Örnek: Dekim çalışması</em>
+                    </button>
+                    <button type="button" class="ws-new-card js-new-type" data-type="spread">
+                        <b><i class="fas fa-share-alt"></i>Ek maliyeti testlere dağıt</b>
+                        <span>Test kodlarını ve yıllık sayıları girersiniz; test adı ve sistemdeki maliyet gelir. Test başı fiyat × kur × sayının
+                            yüzdesi tüm testlere bölünür, yeni maliyet rakip fiyatlarıyla kıyaslanır.</span>
+                        <em>Örnek: LabAsistan sayıları</em>
+                    </button>
+                    <button type="button" class="ws-new-card js-new-type" data-type="scenario">
+                        <b><i class="fas fa-balance-scale"></i>Cihaz / kit maliyet hesabı ve karşılaştırma</b>
+                        <span>Her teklif bir senaryo: kalemlerin miktar ve fiyatını girersiniz, toplam TL ÷ test sayısı + ek maliyet = birim maliyet.
+                            Özet; senaryoları, sistemdeki maliyeti ve rakipleri sıralar, en uygununu yeşil gösterir.</span>
+                        <em>Örnek: Tam otomatik idrar analizörü (Diakim, Micro Med Vet Lab, Medkim)</em>
+                    </button>
+                    <button type="button" class="ws-new-card js-new-type" data-type="free">
+                        <b><i class="fas fa-table"></i>Boş tablo (Excel gibi)</b>
+                        <span>Yukarıdakilere uymayan hesaplar için serbest tablo: hücrelere yazma, biçimlendirme ve isterseniz formül.</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Geçmiş -->
+<div class="modal fade" id="modalHistory" tabindex="-1" role="dialog" aria-labelledby="modalHistoryTitle">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalHistoryTitle">Önceki kayıtlar</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body p-0">
+                <p class="ws-sub px-3 pt-3 mb-2">Her kayıttan önceki hal saklanır (son 30). Birini seçince ekranda açılır; isterseniz geri yüklersiniz.</p>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th class="pl-3">Kayıt</th><th>Kaydeden</th><th>Sürüm</th></tr></thead>
+                    <tbody class="js-rev-body"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Kapat</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/handsontable-0.31.2/handsontable.full.min.js"></script>
+<script src="js/sheet-formula-1.0.0.js?v=1.0.0"></script>
+<script src="js/worksheet-forms-1.0.0.js?v=1.0.0"></script>
+<script src="js/worksheet-1.0.0.js?v=1.1.0"></script>
+</body>
+</html>
