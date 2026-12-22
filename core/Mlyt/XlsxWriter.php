@@ -34,6 +34,15 @@ final class XlsxWriter
     /** @var list<XlsxSheet> */
     private array $sheets = [];
 
+    /** Özel stil tablosu (styles.xml); verilmezse sabit STYLES kullanılır (çalışma sayfası çıktısı kendi stillerini üretir) */
+    private ?string $stylesXml = null;
+
+    public function setStylesXml(string $xml): self
+    {
+        $this->stylesXml = $xml;
+        return $this;
+    }
+
     public function sheet(string $name, array $widths = []): XlsxSheet
     {
         // Excel sayfa adı: en çok 31 karakter, [ ] : * ? / \ yok
@@ -57,7 +66,7 @@ final class XlsxWriter
             . '</Relationships>');
         $zip->addFromString('xl/workbook.xml', $this->workbook());
         $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRels($n));
-        $zip->addFromString('xl/styles.xml', self::STYLES);
+        $zip->addFromString('xl/styles.xml', $this->stylesXml ?? self::STYLES);
         $drawing = 0;
         foreach ($this->sheets as $i => $s) {
             $zip->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', $s->xml());
