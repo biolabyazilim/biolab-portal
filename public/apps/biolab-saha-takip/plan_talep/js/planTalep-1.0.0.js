@@ -33,6 +33,11 @@ $.DLNFrame = {
             $t.load();
         });
         $('#btnRefresh').on('click', function () { $t.load(); });
+        $('#btnNew').on('click', function () { $t.openNew(); });
+        $('#btnNewCancel').on('click', function () { $('#newForm').prop('hidden', true); });
+        $('#nStaff').on('change', function () { $t.loadTasks(); });
+        $('#nType').on('change', function () { $t.toggleType(); });
+        $('#btnCreate').on('click', function () { $t.create(); });
         $('#tabs').on('click', '.rq-tab', function () { $t.data.status = $(this).data('s'); $t.load(); });
         $('#tabs').on('input', '#search', function () { $t.renderList(); });
         $('#list').on('click', '.btn-approve', function () { $t.decide($(this).closest('.rq-card'), 'setApprove'); });
@@ -143,6 +148,64 @@ $.DLNFrame = {
             h += '<div class="rq-decision">' + $t.esc($t.tr('DECIDED', r.decidedBy || '', $t.ago(r.decidedAt))) + (r.decisionNote ? ' · ' + $t.esc(r.decisionNote) : '') + '</div>';
         }
         return h + '</div>';
+    },
+
+    // ---------- Koordinatör: personel adına talep ----------
+
+    openNew: function () {
+        const $t = $.DLNFrame;
+        $('#newForm').prop('hidden', false);
+        $('#nReason, #nDate, #nTime').val('');
+        $('#nApprove').prop('checked', false);
+        $('#nType').val('MOVE');
+        $('#nDate').attr('min', moment().format('YYYY-MM-DD'));
+        $t.toggleType();
+        $.SHT.post(modulePath, 'getStaff', {}, function (result) {
+            const staff = result['resObject'].staff;
+            $('#nStaff').html('<option value="">' + $t.esc($t.tr('NEW_PICK_STAFF')) + '</option>' + staff.map(function (p) {
+                return '<option value="' + p.personelId + '">' + $t.esc(p.name) + '</option>';
+            }).join(''));
+            $('#nTask').html('<option value="">' + $t.esc($t.tr('NEW_PICK_STAFF_FIRST')) + '</option>');
+        });
+    },
+
+    toggleType: function () {
+        $('.n-move').toggle($('#nType').val() === 'MOVE');
+    },
+
+    loadTasks: function () {
+        const $t = $.DLNFrame;
+        const pid = $('#nStaff').val();
+        if (!pid) { $('#nTask').html('<option value="">' + $t.esc($t.tr('NEW_PICK_STAFF_FIRST')) + '</option>'); return; }
+        $.SHT.post(modulePath, 'getTasks', { PERSONEL_ID: pid }, function (result) {
+            const tasks = result['resObject'].tasks;
+            if (!tasks.length) { $('#nTask').html('<option value="">' + $t.esc($t.tr('NEW_NO_TASKS')) + '</option>'); return; }
+            $('#nTask').html('<option value="">' + $t.esc($t.tr('NEW_PICK_TASK')) + '</option>' + tasks.map(function (k) {
+                const label = $t.when(k.plannedAt.replace(' ', 'T'), null) + ' · ' + k.firm + ' · ' + k.title
+                    + (k.status === 'MISSED' ? ' · ' + $t.tr('MAKEUP') : '') + (k.pending ? ' · ' + $t.tr('NEW_HAS_PENDING') : '');
+                return '<option value="' + k.taskId + '"' + (k.pending ? ' disabled' : '') + '>' + $t.esc(label) + '</option>';
+            }).join(''));
+        });
+    },
+
+    create: function () {
+        const $t = $.DLNFrame;
+        const type = $('#nType').val();
+        const data = {
+            TASK_ID: $('#nTask').val(), TYPE: type, DATE: $('#nDate').val(), TIME: $('#nTime').val(),
+            REASON: $('#nReason').val(), APPROVE: $('#nApprove').prop('checked') ? '1' : '0'
+        };
+        if (!data.TASK_ID) { $.SHT.error($t.tr('NEW_PICK_TASK')); return; }
+        if (type === 'MOVE' && !data.DATE) { $.SHT.error($t.tr('NEW_NEED_DATE')); return; }
+        const text = $t.tr(data.APPROVE === '1' ? 'NEW_CONFIRM_APPROVE' : 'NEW_CONFIRM', $('#nStaff option:selected').text());
+        $.SHT.confirm('warning', text, function () {
+            $.SHT.post(modulePath, 'setCreate', data, function (result) {
+                $.fn.ntyi({ type: 'information', layout: 'topRight', timeout: 5000, text: result['resMsg'] });
+                $('#newForm').prop('hidden', true);
+                $t.data.status = data.APPROVE === '1' ? 'APPROVED' : 'PENDING';
+                $t.load();
+            });
+        });
     },
 
     decide: function ($card, action) {

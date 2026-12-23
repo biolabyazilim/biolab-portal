@@ -46,6 +46,11 @@
         .rq-st.REJECTED { background: #fef3f2; color: #b42318; }
         .rq-st.WITHDRAWN { background: #f2f4f7; color: #475467; }
         .rq-empty { color: #98a2b3; text-align: center; padding: 40px 10px; font-size: 13px; }
+        .rq-new { border: 1px solid #c7d7fe; background: #f5f8ff; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+        .rq-new h5 { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+        .rq-new-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 12px; }
+        .rq-new-grid label { display: block; margin: 0; font-size: 12px; font-weight: 600; color: #475467; }
+        .rq-new-grid .n-wide { grid-column: 1 / -1; }
         @media (max-width: 575px){ .rq-list { grid-template-columns: 1fr; } .rq-tabs input[type=search] { width: 100%; margin-left: 0; } }
     </style>
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -60,10 +65,32 @@
         <div class="card">
             <div class="card-header d-flex align-items-center">
                 <h3 class="card-title" data-tr="PAGE_TITLE"></h3>
-                <button type="button" class="btn btn-xs btn-default ml-auto" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH"></span></button>
+                <button type="button" class="btn btn-xs btn-primary ml-auto mr-2" id="btnNew"><i class="fas fa-plus"></i> <span data-tr="BTN_NEW"></span></button>
+                <button type="button" class="btn btn-xs btn-default" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH"></span></button>
             </div>
             <div class="card-body">
                 <div class="rq-intro" data-tr="INTRO"></div>
+                <!-- Koordinatör personel adına talep açar -->
+                <div class="rq-new" id="newForm" hidden>
+                    <h5 data-tr="NEW_TITLE"></h5>
+                    <div class="rq-new-grid">
+                        <label><span data-tr="NEW_STAFF"></span><select id="nStaff" class="form-control form-control-sm"></select></label>
+                        <label><span data-tr="NEW_TASK"></span><select id="nTask" class="form-control form-control-sm"></select></label>
+                        <label><span data-tr="NEW_TYPE"></span>
+                            <select id="nType" class="form-control form-control-sm">
+                                <option value="MOVE" data-tr="NEW_TYPE_MOVE"></option>
+                                <option value="SKIP" data-tr="NEW_TYPE_SKIP"></option>
+                            </select></label>
+                        <label class="n-move"><span data-tr="NEW_DATE"></span><input type="date" id="nDate" class="form-control form-control-sm"></label>
+                        <label class="n-move"><span data-tr="NEW_TIME"></span><input type="time" id="nTime" class="form-control form-control-sm"></label>
+                        <label class="n-wide"><span data-tr="NEW_REASON"></span><input type="text" id="nReason" maxlength="400" class="form-control form-control-sm"></label>
+                    </div>
+                    <div class="d-flex align-items-center mt-2" style="gap:12px">
+                        <label class="mb-0"><input type="checkbox" id="nApprove"> <span data-tr="NEW_APPROVE"></span></label>
+                        <button type="button" class="btn btn-sm btn-primary ml-auto" id="btnCreate"><i class="fas fa-check"></i> <span data-tr="NEW_SAVE"></span></button>
+                        <button type="button" class="btn btn-sm btn-default" id="btnNewCancel"><span data-tr="BTN_CANCEL"></span></button>
+                    </div>
+                </div>
                 <div class="rq-tabs" id="tabs"></div>
                 <div class="rq-list" id="list"></div>
             </div>
@@ -86,6 +113,6 @@
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../common/sht-common.js?v=1.0.0"></script>
-<script src="js/planTalep-1.0.0.js?v=1.0.0"></script>
+<script src="js/planTalep-1.0.0.js?v=1.1.0"></script>
 </body>
 </html>

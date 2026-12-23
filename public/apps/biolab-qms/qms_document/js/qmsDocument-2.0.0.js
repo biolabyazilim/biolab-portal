@@ -655,6 +655,23 @@ $.DLNFrame = {
         return (r.docCode || r.docTitle || '') + (r.variantName ? ' · ' + r.variantName : '');
     },
 
+
+    clickDistAction: function (){
+      const $t = $.DLNFrame;
+
+      const type = $('#DIST_SUBJECT_TYPE').val();
+      const needs  = type !== 'ALL'  && type !== 'OWNER_DEPT';
+      const id = need ? $('#DIST_SUBJECT').val() : '';
+
+      if (needs && !id){
+          $.fn.ntyi({ type: 'warning', layout: 'topRight', text: L['ERR_DIST_PICK']})
+      }
+
+      if (!x){return;}
+      const mode = act  == 'remove' ?   'REMOVE' : 'ADD';
+      $t.saveDistribution(x.subjectTypes, x.subjectId === null ? '' : x.subjectId, mode)
+    },
+
     render: function () {
         const $t = $.DLNFrame;
         const $d = $t.data;
@@ -770,6 +787,33 @@ $.DLNFrame = {
         });
         $('#pickedBox').prop('hidden', n === 0);
         $('#pickedTitle').text((L['PICKED_TITLE'] || '%d').replace('%d', n));
+
+
+        $('#evaluatedBy').text((L['OWNER_CHANGED'] || '%d').replace('%d'));
+
+        $('#note').text((L['EVAL_SAVED'] || '%d').replace('%d'));
+
+        $('#source').text((L['PREANALYTIC'] || '%d').replace('%d'));
+
+        console.log(text);
+
+
+        $('#chStatus').text((L['ANALYSIS'] || '%d').replace('%d'));
+
+        console.log('this data here please control');
+
+        if ($('#js-save-assessment') > 0){
+
+            return;
+            alert('it is here');
+        }
+
+        for ( let i = 0; i < sortable; i++){
+
+            return;
+
+            console.log('it is test kys part');
+        }
     },
 
     // İşaretli satırlara panelde seçilenler verilir (boş alan satırda değişmez; dış kaynaklıda yalnızca onaylayan)
@@ -822,7 +866,7 @@ $.DLNFrame = {
             : $d.lang['UPLOAD_CONFIRM'].replace('%d', ready.length).replace('%d', esignCount).replace('%d', wetCount);
         $.fn.nty({
             type: 'information',
-            text: confirmText,
+            text: confirmText,o
             buttons: [
                 {
                     text: $d.lang['BTN_YES_TEXT'],
@@ -939,7 +983,6 @@ $.DLNFrame = {
             console.log(data);
 
         }
-
 
     },
 
