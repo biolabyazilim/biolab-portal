@@ -42,7 +42,7 @@
             SIGN_PENDING: 'fa-signature', SIGN_REJECTED: 'fa-times-circle', DOC_EFFECTIVE: 'fa-check-circle',
             DOC_PUBLISHED: 'fa-file-alt', DOC_READ_ACK: 'fa-book-reader', FORM_RECORD: 'fa-clipboard-list',
             ACK_REMINDER: 'fa-hourglass-half', ACK_OVERDUE: 'fa-hourglass-end', ACK_OVERDUE_DIGEST: 'fa-hourglass-end',
-            NC_REPORTED: 'fa-exclamation-triangle', NC_ASSIGNED: 'fa-user-check', NC_REJECTED: 'fa-ban', NC_ACTION: 'fa-tasks', NC_VERIFY: 'fa-clipboard-check', NC_MONITOR: 'fa-binoculars', NC_NO_EVIDENCE: 'fa-exclamation-circle',
+            NC_REPORTED: 'fa-exclamation-triangle', NC_ASSIGNED: 'fa-user-check', NC_REJECTED: 'fa-ban', NC_ACTION: 'fa-tasks', NC_VERIFY: 'fa-clipboard-check', NC_MONITOR: 'fa-binoculars', NC_NO_EVIDENCE: 'fa-exclamation-circle', NC_ACTION_CHANGED: 'fa-edit',
             NC_REOPENED: 'fa-undo-alt', NC_RETURNED: 'fa-reply', NC_RESUBMITTED: 'fa-paper-plane', NC_CLOSED: 'fa-check-double', NC_ACTION_REMINDER: 'fa-hourglass-half', NC_ACTION_OVERDUE: 'fa-hourglass-end', NC_OVERDUE: 'fa-hourglass-end', NC_STOP: 'fa-pause-circle', NC_OWNER_CHANGED: 'fa-user-edit', NC_RESTORED: 'fa-undo-alt'
         };
 

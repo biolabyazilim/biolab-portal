@@ -202,7 +202,7 @@ switch ($query) {
     case "deleteAttachment":
         $execType = ET_DELETE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->deleteAttachment($actor, (int) ($_POST["ATTACHMENT_ID"] ?? 0));
+            $nc->deleteAttachment($actor, (int) ($_POST["ATTACHMENT_ID"] ?? 0), $_POST["REASON"] ?? null);
             return null;
         }, $lang["ATTACH_DELETED"]);
         break;
@@ -335,7 +335,7 @@ switch ($query) {
             $accept = ($_POST["ACCEPT"] ?? "") === "Y";
             $nc->evaluate($actor, (int) ($_POST["NC_ID"] ?? 0), $accept, (int) ($_POST["OWNER_ID"] ?? 0), $_POST["DUE_DATE"] ?? null, $_POST["REASON"] ?? null, $_POST["SEVERITY"] ?? null, $_POST["REJECT_KIND"] ?? null, $_POST["DUPLICATE_NO"] ?? null);
             return null;
-        }, $lang["EVALUATED"]);
+        }, ($_POST["ACCEPT"] ?? "") === "Y" ? $lang["EVALUATED"] : (($_POST["REJECT_KIND"] ?? "") === "DUPLICATE" ? $lang["EVALUATED_DUPLICATE"] : $lang["EVALUATED_REJECTED"]));
         break;
 
     case "setOwner":
@@ -519,7 +519,7 @@ switch ($query) {
             }
             $list = $nc->list($actor, qmsNcFilter($_POST));
             $w = new XlsxWriter();
-            $s = $w->sheet($lang["XL_SHEET"], array(16, 14, 40, 26, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22, 34, 12));
+            $s = $w->sheet($lang["XL_SHEET"], array(16, 14, 40, 26, 18, 12, 20, 24, 24, 13, 13, 12, 10, 22, 34, 12, 10, 12));
             $B = XlsxWriter::BOX_VALUE; $L = XlsxWriter::BOX_LABEL; $T = XlsxWriter::BOX_TITLE;
             $cell = fn (?string $v, int $st): array => array("v" => $v, "s" => $st);
             $box = array(array("DOKÜMAN NO", "FR 73"), array("YAYIN TARİHİ", "01.07.2025"), array("REVİZYON NO", "01"), array("REVİZYON TARİHİ", "09.11.2026"));
@@ -543,18 +543,18 @@ switch ($query) {
             $refs = $nc->refSummary(array_map(fn (array $r): int => (int) $r["ncId"], $list["rows"]),
                 array("PENDING" => $lang["REF_PENDING"], "FOLLOWED" => $lang["REF_FOLLOWED"], "NOT_FOLLOWED" => $lang["REF_NOT_FOLLOWED"], "INADEQUATE" => $lang["REF_INADEQUATE"]));
             $hr = $s->row(array($lang["XL_NO"], $lang["XL_LOCATION"], $lang["XL_TITLE"], $lang["XL_ROOT"], $lang["XL_SOURCE"], $lang["XL_SEVERITY"], $lang["XL_STATUS"], $lang["XL_DEPARTMENT"],
-                          $lang["XL_OWNER"], $lang["XL_DETECTED"], $lang["XL_DUE"], $lang["XL_ACTIONS"], $lang["XL_ROUND"], $lang["XL_SERVICE"], $lang["XL_REFS"], $lang["XL_CAPA"]), XlsxWriter::HEADER);
+                          $lang["XL_OWNER"], $lang["XL_DETECTED"], $lang["XL_DUE"], $lang["XL_ACTIONS"], $lang["XL_ROUND"], $lang["XL_SERVICE"], $lang["XL_REFS"], $lang["XL_CAPA"], $lang["URGENT"], $lang["XL_OVERDUE"]), XlsxWriter::HEADER);
             $s->freeze($hr);
             $date = fn (?string $iso) => $iso ? date("d.m.Y", strtotime($iso)) : "";
             foreach ($list["rows"] as $r) {
                 $s->row(array($r["ncNo"], $r["locationName"] ?? "", $r["title"], $r["rootName"] ?? "", $lang["SRC_" . $r["source"]] ?? $r["source"], in_array($r["status"], array("REPORTED", "REJECTED"), true) ? "" : ($lang["SEV_" . $r["severity"]] ?? $r["severity"]),
-                              ($lang["ST_" . $r["status"]] ?? $r["status"]) . ($r["urgent"] ? " · " . $lang["URGENT"] : "") . ($r["overdue"] && in_array($r["status"], array("ANALYSIS", "ACTION"), true) ? " · " . $lang["OVERDUE"] : ""),
+                              ($lang[(($r["status"] === "REJECTED" && ($r["rejectKind"] ?? "") === "DUPLICATE") ? "ST_DUPLICATE" : (!empty($r["monitor"]) ? "ST_MONITOR" : "ST_" . $r["status"]))] ?? $r["status"]),
                               $r["departmentName"], $r["ownerName"] ?? "", $date($r["detectedDate"]), $date($r["dueDate"]),
                               $r["actions"] ? $r["actionsDone"] . " / " . $r["actions"] : "", $r["round"], $r["stopped"] ? $lang["XL_STOPPED"] : "",
-                              implode("\n", $refs[(int) $r["ncId"]] ?? array()), $r["capa"] ? $lang["YES"] : $lang["NO"]),
+                              implode("\n", $refs[(int) $r["ncId"]] ?? array()), $r["capa"] ? $lang["YES"] : $lang["NO"], $r["urgent"] ? $lang["YES"] : "", ($r["overdue"] && in_array($r["status"], array("ANALYSIS", "ACTION"), true)) ? $lang["YES"] : ""),
                     ($r["overdue"] || $r["stopped"]) ? XlsxWriter::WARN : XlsxWriter::WRAP);
             }
-            $s->autoFilter($hr, 16);
+            $s->autoFilter($hr, 18);
             $s->printSetup(true, $hr);
             $resObject = array("fileName" => "uygunsuzluk-doff-" . date("Y-m-d-His") . ".xlsx", "base64" => base64_encode($w->bytes()), "count" => count($list["rows"]));
             $resCode = 0;

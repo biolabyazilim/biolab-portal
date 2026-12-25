@@ -499,6 +499,16 @@ final class Notifier
         }
     }
 
+    /** Okunmuş bildirimleri, okunmasının üzerinden $days gün geçince listeden kaldırır (yumuşak silme). Kaldırılan satır sayısını döner. */
+    public function purgeRead(int $companyId, int $days = 30): int
+    {
+        $now = new \DateTimeImmutable();
+        return (int) $this->em->getConnection()->executeStatement(
+            'UPDATE qms_notification SET RECORD_FL = 0, D_AT = ?
+              WHERE COMPANY_ID = ? AND READ_AT IS NOT NULL AND READ_AT < ? AND RECORD_FL > 0',
+            [$now, $companyId, $now->modify('-' . $days . ' days')], [Types::DATETIME_IMMUTABLE, Types::INTEGER, Types::DATETIME_IMMUTABLE]);
+    }
+
     // ── Yardımcılar ──────────────────────────────────────────────────────────────────────────────────────────
 
     // E-posta kanalı: config.php'de qms_mail ayarı varsa ACTION / WARNING kuyruğa (PENDING), yoksa NONE

@@ -90,8 +90,8 @@ $.DLNFrame = {
     start: function () {
         const $t = $.DLNFrame;
         const $d = $t.data;
-        const days = Number($t.storeGet('days'));
-        $d.days = [7, 30, 90].indexOf(days) >= 0 ? days : 30;
+        const days = parseInt($t.storeGet('days'), 10);   // 0 = bugün; kayıt yoksa NaN
+        $d.days = [0, 7, 30, 90].indexOf(days) >= 0 ? days : 30;
         $d.kind = $t.storeGet('kind') || '';
         $t.renderQuick();
         $t.renderTiles(null);
@@ -153,7 +153,7 @@ $.DLNFrame = {
                 $('#gridMsg').text(msg).prop('hidden', !msg);
                 if (obj['counts']) { $t.renderTiles(obj['counts']); }
                 $('#listTitle').text($d.level ? $t.opt.levelTitle[$d.level] : 'Tüm talepler');
-                $('#listSub').text($t.num(Number(data['records']) || 0, 0) + ' talep · son ' + $d.days + ' gün' + (obj['readAt'] ? ' · ' + obj['readAt'] : ''));
+                $('#listSub').text($t.num(Number(data['records']) || 0, 0) + ' talep · ' + ($d.days ? 'son ' + $d.days + ' gün' : 'bugün') + (obj['readAt'] ? ' · ' + obj['readAt'] : ''));
                 if ($d.open) { $('#' + $.escapeSelector($d.open)).addClass('is-open'); }
             },
             loadError: function () {

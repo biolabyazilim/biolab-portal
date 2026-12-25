@@ -63,7 +63,8 @@ final class NcForms
             . '<tr><td class="k">Uygunsuzluk No</td><td>' . self::h($d['ncNo']) . '</td><td class="k">Tarih</td><td>' . $date($d['detectedDate']) . (($d['detectedTime'] ?? null) ? ' ' . self::h($d['detectedTime']) : '') . '</td></tr>'
             . '<tr><td class="k">Şube/birim:</td><td colspan="3">' . self::h($place) . ($placeNote !== '' ? ' <i>(' . self::h($placeNote) . ')</i>' : '') . '</td></tr>'
             . '<tr><td class="k">Bildiren:</td><td>' . self::h($d['reporterName'] ?? $d['reporterOrg'] ?? '') . (($d['reporterTitle'] ?? '') !== '' ? ' (' . self::h($d['reporterTitle']) . ')' : '') . '</td><td class="k">Tespit süreci:</td><td>'
-            . self::h(($d['processCode'] ?? '') !== '' ? ($d['processCode'] . ' — ' . (self::PROCESS[$d['processCode']] ?? '')) : '') . '</td></tr>'
+            . self::h(($d['processCode'] ?? '') !== '' ? ($d['processCode'] . ' — ' . (self::PROCESS[$d['processCode']] ?? '')) : (self::STAGES[$d['source'] ?? ''] ?? (string) ($d['source'] ?? ''))) . '</td></tr>'
+            . (!empty($d['late']) ? '<tr><td class="k">Geç bildirim sebebi:</td><td colspan="3">' . self::h((($d['lateReason'] ?? '') !== '') ? (string) $d['lateReason'] : 'Geç bildirim (sebep yazılmadı)') . '</td></tr>' : '')
             . '<tr><td class="k">İlişkili personel / cihaz:</td><td colspan="3">'
             . self::box(in_array('STAFF', $rel, true)) . ' Personel &nbsp; ' . self::box(in_array('DEVICE', $rel, true)) . ' Cihaz/ekipman &nbsp; ' . self::box(in_array('REAGENT', $rel, true)) . ' Reaktif/sarf &nbsp; '
             . self::box(in_array('SYSTEM', $rel, true)) . ' Bilgi sistemi &nbsp; ' . self::box(in_array('OTHER', $rel, true)) . ' Diğer'
@@ -100,7 +101,7 @@ final class NcForms
             . '<div class="l">FR18 takip no / açılma tarihi (varsa): ........................................</div>'
             . '<div class="l">İzlem: sorumlu, hedef tarih, ölçüt, sonuç ve kanıt</div><div class="v">'
             . self::h(trim((($d['ownerName'] ?? '') !== '' ? 'Sorumlu: ' . $d['ownerName'] : '') . (($d['monitorCriteria'] ?? '') !== '' ? ' · Ölçüt: ' . $d['monitorCriteria'] : '') . (($d['verifyDueDate'] ?? null) ? ' · Hedef: ' . $date($d['verifyDueDate']) : '')
-                . (($d['verifyNote'] ?? '') !== '' ? ' · ' . $d['verifyNote'] : ''))) . '&nbsp;</div></div>'
+                . ((($d['verifyNote'] ?? '') !== '' && trim((string) $d['verifyNote']) !== trim($closeNote) && !str_contains($closeNote, trim((string) $d['verifyNote']))) ? ' · Doğrulama: ' . $d['verifyNote'] : ''))) . '&nbsp;</div></div>'
             . '<div class="box"><div class="sec2">KAPANIŞ</div>'
             . '<div class="l">' . self::box(($d['correctionOk'] ?? null) === 'Y') . ' Düzeltme doğrulandı &nbsp; ' . self::box(in_array($d['impact'] ?? '', ['NONE', 'SAMPLE', 'FIXED'], true)) . ' Etki sonuçlandı &nbsp; '
             . self::box(in_array($d['patientInformed'] ?? '', ['Y', 'N'], true) || ($d['impact'] ?? '') === 'NONE') . ' Bildirim tamamlandı/uygulanamaz<br>' . self::box($closed) . ' FR20 izlemi tamamlandı</div>'
@@ -112,7 +113,9 @@ final class NcForms
             . '<tr><td>02</td><td>09.11.2026</td><td>Form yapısı güncellendi; bildirim, anlık önlem, hasta etki değerlendirmesi ve izlem süreçleri detaylandırıldı.</td></tr></table>';
 
         $head = self::header('UYGUNSUZLUK TESPİT VE BİLDİRİM FORMU');
-        $html = self::page($head . $p1 . '<div style="page-break-after:always"></div>' . $head . $p2, 'portrait');
+        $notEvaluated = ($d['decision'] ?? null) === null && ($d['status'] ?? '') !== 'REJECTED';
+        $warn = $notEvaluated ? '<div style="border:1.5px solid #b42318; background:#fef3f2; color:#b42318; font-weight:bold; text-align:center; padding:5px; margin:0 0 6px">Kayıt henüz değerlendirilmedi</div>' : '';
+        $html = self::page($head . $warn . $p1 . '<div style="page-break-after:always"></div>' . $head . $p2, 'portrait');
         return self::pdf($html, 'portrait', 'FR20      YAYIN TR: 18.03.2024      REV.NO: 02      REV.TR: 09.11.2026', 'BASILI HALİ KONTROLSÜZ KOPYADIR');
     }
 

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Birim malzeme kullanım stok takibi · Stok Kontrol</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+
+    <style>
+        /* Sayım raporu ile aynı dil: mavi vurgu, küçük yazı, saydam durum kutuları, jqGrid liste */
+        body.us-page {
+            --us-accent: #3178c6; --us-accent-soft: rgba(49, 120, 198, .09); --us-ink: #1b2430; --us-muted: #6b7686;
+            --us-line: #e3e8ef; --us-surface: #fff; --us-bg: #f6f8fb; --us-radius: 8px;
+            --us-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+            --us-ease: cubic-bezier(.2, .7, .2, 1);
+            background: radial-gradient(900px 260px at 8% -60px, rgba(49, 120, 198, .10), transparent 70%),
+                        radial-gradient(700px 240px at 92% -40px, rgba(196, 50, 31, .06), transparent 70%), var(--us-bg);
+            background-attachment: fixed; color: var(--us-ink); font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+            font-size: 12.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+        }
+        .us-wrap { max-width: 100%; padding: 14px 18px 32px; }
+        .us-lead { margin: 0 0 10px; color: var(--us-muted); font-size: 12px; max-width: 900px; }
+
+        /* Süzgeçler */
+        .us-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; margin-bottom: 10px; }
+        .us-field { display: flex; flex-direction: column; gap: 2px; }
+        .us-field label { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--us-muted); }
+        .us-field input { height: 28px; padding: 2px 8px; font-size: 12px; border: 1px solid var(--us-line); border-radius: 6px; box-shadow: none;
+                          transition: border-color .15s, box-shadow .15s; }
+        .us-field input:focus { border-color: var(--us-accent); box-shadow: 0 0 0 3px var(--us-accent-soft); outline: 0; }
+        .us-quick { display: inline-flex; gap: 2px; padding: 3px; background: #eaeef4; border-radius: var(--us-radius); }
+        .us-quick button { padding: 3px 9px; border: 0; border-radius: 6px; background: transparent; color: var(--us-muted); font-size: 11.5px; font-weight: 600;
+                           cursor: pointer; transition: background .18s var(--us-ease), color .18s, box-shadow .18s; }
+        .us-quick button:hover { color: var(--us-ink); }
+        .us-quick button.active { background: var(--us-surface); color: var(--us-accent); box-shadow: 0 1px 3px rgba(27, 36, 48, .12); }
+        .us-search { flex: 1 1 160px; position: relative; }
+        .us-search .fa-search { position: absolute; left: 9px; bottom: 9px; font-size: 10px; color: var(--us-muted); pointer-events: none; }
+        .us-search input { padding-left: 25px; }
+        .us-icon-btn { height: 28px; padding: 0 10px; font-size: 11.5px; color: var(--us-muted); background: var(--us-surface); border: 1px solid var(--us-line);
+                       border-radius: 6px; cursor: pointer; transition: color .15s, border-color .15s; }
+        .us-icon-btn:hover { color: var(--us-accent); border-color: var(--us-accent); }
+        .us-icon-btn.is-busy i { animation: us-spin .8s linear infinite; }
+
+        /* Durum kutuları: cam görünümlü, kendi renginde */
+        .us-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .us-tile { --tile: var(--us-accent);
+                   position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; text-align: left; cursor: pointer;
+                   color: var(--us-ink); overflow: hidden; isolation: isolate;
+                   background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 7%, rgba(255, 255, 255, .78)), rgba(255, 255, 255, .55));
+                   border: 1px solid color-mix(in srgb, var(--tile) 14%, #e3e8ef); border-radius: 12px;
+                   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+                   box-shadow: 0 1px 2px rgba(27, 36, 48, .05), 0 2px 8px -4px rgba(27, 36, 48, .08), inset 0 1px 0 rgba(255, 255, 255, .7);
+                   transition: transform .25s var(--us-ease), box-shadow .25s var(--us-ease), border-color .2s, background .2s;
+                   animation: us-in .35s var(--us-ease) both; }
+        .us-tile::after { content: ""; position: absolute; z-index: -1; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%;
+                          background: radial-gradient(circle, color-mix(in srgb, var(--tile) 22%, transparent), transparent 70%);
+                          transition: transform .4s var(--us-ease), opacity .3s; opacity: .7; }
+        .us-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tile) 32%, transparent);
+                         box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--tile) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .7); }
+        .us-tile:hover::after { transform: scale(1.35); opacity: 1; }
+        .us-tile.is-active { border-color: color-mix(in srgb, var(--tile) 55%, transparent);
+                             background: linear-gradient(135deg, color-mix(in srgb, var(--tile) 13%, #fff), color-mix(in srgb, var(--tile) 4%, #fff));
+                             box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile) 14%, transparent), 0 8px 24px -10px color-mix(in srgb, var(--tile) 40%, transparent); }
+        .us-tile:focus-visible { outline: 2px solid var(--tile); outline-offset: 2px; }
+        .us-tile-ico { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; color: var(--tile);
+                       background: color-mix(in srgb, var(--tile) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent);
+                       transition: transform .25s var(--us-ease); }
+        .us-tile:hover .us-tile-ico { transform: rotate(-6deg) scale(1.06); }
+        .us-tile-txt { min-width: 0; }
+        .us-tile-label { display: block; font-size: 11px; font-weight: 600; color: var(--us-muted); }
+        .us-tile b { display: block; margin: 1px 0; font-size: 20px; font-weight: 650; font-family: var(--us-mono); line-height: 1.2; letter-spacing: -.02em; }
+        .us-tile.is-active b { color: var(--tile); }
+        .us-tile small { display: block; font-size: 10.5px; line-height: 1.3; color: var(--us-muted); white-space: normal; overflow-wrap: anywhere; }
+        .us-tile:nth-child(2) { animation-delay: .04s; } .us-tile:nth-child(3) { animation-delay: .08s; }
+        .us-tile:nth-child(4) { animation-delay: .12s; } .us-tile:nth-child(5) { animation-delay: .16s; }
+        .us-tile[data-flag="BIG"] { --tile: #d63a2a; } .us-tile[data-flag="SHORT"] { --tile: #d98a0b; }
+        .us-tile[data-flag="OVER"] { --tile: #7c5cdb; } .us-tile[data-flag="ZERO"] { --tile: #16a34a; } .us-tile[data-flag="NOT_COUNTED"] { --tile: #64748b; }
+        .us-badge-teal { background: #e3f5f3; color: #0f766e; } .us-badge-info { background: #e8f1fb; color: #2463a8; }
+
+        /* Liste: jqGrid (getGridList) */
+        .us-box { background: var(--us-surface); border: 1px solid var(--us-line); border-radius: var(--us-radius); overflow: hidden;
+                  animation: us-in .32s var(--us-ease) .08s both; }
+        .us-box-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--us-line); }
+        .us-box-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+        .us-box .ui-jqgrid { font-size: 12px; border: 0; }
+        .us-box .ui-jqgrid .ui-jqgrid-htable th { padding: 6px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+                                                  color: var(--us-muted); background: #f8fafc; }
+        .us-box .ui-jqgrid .ui-jqgrid-htable th div { white-space: normal; height: auto; }
+        .us-box .ui-jqgrid tr.jqgrow td { padding: 4px 8px; vertical-align: middle; font-size: 12px; transition: background .12s; }
+        .us-box .ui-jqgrid tr.jqgrow:hover td { background: var(--us-accent-soft); }
+        .us-box .ui-jqgrid .ui-pg-table { font-size: 11.5px; }
+        .us-msg { padding: 18px 12px; text-align: center; color: var(--us-muted); font-size: 12px; }
+        .us-foot { padding: 8px 12px; border-top: 1px solid var(--us-line); color: var(--us-muted); font-size: 11px; }
+        .us-name div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .us-name a { margin-left: 4px; color: var(--us-muted); font-size: 10px; }
+        .us-name a:hover { color: var(--us-accent); }
+        .us-mono { font-family: var(--us-mono); font-size: 11.5px; }
+        .us-sub { color: var(--us-muted); font-size: 11px; }
+
+        .us-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; white-space: nowrap; line-height: 1.5; }
+        .us-badge-danger { background: #fde9e6; color: #c4321f; }
+        .us-badge-excess { background: #f1ecfa; color: #6d4bb8; }
+        .us-badge-warn   { background: #fff2dc; color: #b26a00; }
+        .us-badge-wait   { background: #eef1f5; color: #5d6b7c; }
+        .us-badge-ok     { background: #e6f4ec; color: #1f8a4c; }
+
+        /* Tedarikçi süzgeci: select2 (aramalı), diğer alanlarla aynı yükseklik */
+        .us-supplier { width: 230px; }
+        .us-depot { width: 250px; }
+        .us-session { width: 260px; }
+        .us-session .select2-container .select2-selection--single { height: 28px; border-color: var(--us-line); border-radius: 6px; }
+        .us-session .select2-container .select2-selection--single .select2-selection__rendered { line-height: 26px; font-size: 12px; padding-left: 8px; }
+        .us-session .select2-container .select2-selection--single .select2-selection__arrow { height: 26px; }
+        .us-excel { color: #1d6f42; } .us-excel:hover { color: #1d6f42; border-color: #1d6f42; }
+        .us-diff-minus { color: #c4321f; font-weight: 600; } .us-diff-plus { color: #6d4bb8; font-weight: 600; }
+        .us-supplier .select2-container .select2-selection--single, .us-depot .select2-container .select2-selection--single { height: 28px; border-color: var(--us-line); border-radius: 6px; }
+        .us-supplier .select2-container .select2-selection--single .select2-selection__rendered, .us-depot .select2-container .select2-selection--single .select2-selection__rendered { line-height: 26px; font-size: 12px; padding-left: 8px; }
+        .us-supplier .select2-container .select2-selection--single .select2-selection__arrow, .us-depot .select2-container .select2-selection--single .select2-selection__arrow { height: 26px; }
+        .us-supplier .select2-container--focus .select2-selection--single,
+        .us-depot .select2-container--focus .select2-selection--single, .us-depot .select2-container--open .select2-selection--single,
+        .us-supplier .select2-container--open .select2-selection--single { border-color: var(--us-accent); box-shadow: 0 0 0 3px var(--us-accent-soft); }
+        .select2-results__option { font-size: 12px; padding: 5px 8px; }
+        .select2-search--dropdown .select2-search__field { height: 26px; font-size: 12px; }
+        /* Sütun başlıkları kesilmesin: kelime kelime alt satıra geçer, harf aralığı ve yan boşluk dar; başlıklar alta hizalı */
+        body.us-page .ui-jqgrid .ui-jqgrid-htable th { vertical-align: bottom; letter-spacing: 0; padding-left: 5px !important; padding-right: 5px !important; }
+        body.us-page .ui-jqgrid .ui-jqgrid-htable th div { height: auto; white-space: normal; line-height: 1.25; }
+        /* Süzgeç ve durum kutuları sayfa kayarken üstte kalır */
+        .us-sticky { position: sticky; top: 0; z-index: 20; margin: 0 -18px 12px; padding: 8px 18px 2px;
+                     background: rgba(246, 248, 251, .88); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+                     border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+        .us-sticky.is-stuck { border-bottom-color: var(--us-line); box-shadow: 0 6px 14px -12px rgba(27, 36, 48, .35); }
+        .us-sticky .us-tiles { margin-bottom: 8px; }
+        @keyframes us-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes us-spin { to { transform: rotate(360deg); } }
+        @media (max-width: 900px) { .us-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .us-wrap { padding: 10px; } }
+        @media (prefers-reduced-motion: reduce) { .us-tile, .us-box { animation: none; } .us-tile, .us-tile-ico, .us-quick button { transition: none; } }
+        .us-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .us-tile[data-flag="WAIT"] { --tile: #3178c6; } .us-tile[data-flag="READY"] { --tile: #d98a0b; }
+        .us-tile[data-flag="MISSING"] { --tile: #d63a2a; } .us-tile[data-flag="DONE"] { --tile: #16a34a; }
+        .us-depot { width: 260px; }
+        .us-line-ok { color: #1f8a4c; } .us-left { color: #c4321f; font-weight: 600; }
+        .us-detail { margin-top: 12px; scroll-margin-top: 140px; }
+        .us-detail .us-box-head .us-close { margin-left: auto; }
+        .us-dl { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 12px; border-bottom: 1px solid var(--us-line); font-size: 12px; }
+        .us-dl span { color: var(--us-muted); }
+        .us-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .us-table th { padding: 6px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--us-muted);
+                       background: #f8fafc; border-bottom: 1px solid var(--us-line); text-align: left; vertical-align: bottom; }
+        .us-table td { padding: 6px 8px; border-bottom: 1px solid #eef1f5; vertical-align: middle; }
+        .us-table .r { text-align: right; white-space: nowrap; }
+        .us-scroll { overflow-x: auto; }
+        #jqGrid tr.jqgrow { cursor: pointer; }
+        #jqGrid tr.jqgrow.is-open td { background: var(--us-accent-soft); }
+        /* Tablet: süzgeçler alt alta, kutular 2'li */
+        @media (max-width: 1024px) { .us-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .us-depot, .us-search { flex: 1 1 100%; width: auto; } }
+        [hidden] { display: none !important; }
+        .us-tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 10px; background: #eaeef4; border-radius: var(--us-radius); }
+        .us-tabs button { padding: 5px 14px; border: 0; border-radius: 6px; background: transparent; color: var(--us-muted); font-size: 12px; font-weight: 600;
+                          cursor: pointer; transition: background .18s var(--us-ease), color .18s, box-shadow .18s; }
+        .us-tabs button.active { background: var(--us-surface); color: var(--us-accent); box-shadow: 0 1px 3px rgba(27, 36, 48, .12); }
+        .us-modal .modal-content { border: 1px solid var(--us-line); border-radius: 12px; box-shadow: 0 20px 50px -20px rgba(27, 36, 48, .35); }
+        .us-modal .modal-header { padding: 10px 16px; border-bottom: 1px solid var(--us-line); }
+        .us-modal .modal-title { font-size: 13.5px; font-weight: 650; }
+        .us-modal .modal-body { padding: 14px 16px; font-size: 12.5px; }
+        .us-modal .modal-footer { padding: 8px 16px; border-top: 1px solid var(--us-line); }
+        .us-modal label { margin-bottom: 2px; font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--us-muted); }
+        .us-modal .form-control { height: 30px; padding: 3px 8px; font-size: 12.5px; border-color: var(--us-line); border-radius: 6px; box-shadow: none; }
+        .us-modal textarea.form-control { height: auto; }
+        .us-modal .form-control:focus { border-color: var(--us-accent); box-shadow: 0 0 0 3px var(--us-accent-soft); }
+        .us-modal .btn { font-size: 12px; padding: 4px 12px; }
+        .us-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+        .us-facts div { padding: 6px 8px; background: var(--us-bg); border: 1px solid var(--us-line); border-radius: 6px; }
+        .us-facts div > span { display: block; font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--us-muted); }
+        .us-facts b { font-family: var(--us-mono); font-size: 12.5px; font-weight: 600; }
+        .us-hint { display: block; margin-top: 2px; font-size: 11px; color: var(--us-muted); }
+        .us-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .us-tile[data-flag="NOREQ"] { --tile: #be185d; }
+        .us-tile[data-flag="LOW"] { --tile: #d63a2a; } .us-tile[data-flag="OVER"] { --tile: #7c5cdb; } .us-tile[data-flag="EXPIRED"] { --tile: #64748b; }
+        .us-tile[data-flag="EXPIRING"] { --tile: #d98a0b; } .us-tile[data-flag="OK"] { --tile: #16a34a; }
+        .us-sugg { font-style: italic; color: var(--us-muted); }
+        .us-sec { margin: 14px 0 6px; font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--us-muted); }
+        .us-form { margin-top: 10px; padding: 10px 12px; background: var(--us-bg); border: 1px solid var(--us-line); border-radius: 8px; }
+        .us-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+        .us-link { padding: 4px 6px; border: 0; background: transparent; color: var(--us-accent); font-size: 11.5px; cursor: pointer; }
+        .us-link:hover { text-decoration: underline; } .us-link.is-danger { color: #c4321f; }
+        .us-count { width: 96px; height: 36px; padding: 4px 8px; text-align: right; font-family: var(--us-mono); font-size: 14px; border: 1px solid #c9d2de; border-radius: 6px; }
+        .us-count:focus { border-color: var(--us-accent); box-shadow: 0 0 0 3px var(--us-accent-soft); outline: 0; }
+        .us-actions { display: flex; gap: 8px; margin-left: auto; }
+        .us-print-head, .us-sign { display: none; }
+        @media (max-width: 1024px) { .us-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .us-cols { grid-template-columns: 1fr; } }
+        /* Kullanım girişi */
+        .us-entry { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; padding: 10px 12px; border-bottom: 1px solid var(--us-line); }
+        .us-entry .us-pick { flex: 1 1 280px; width: auto; }
+        .us-table select, .us-table .us-text { height: 36px; padding: 4px 8px; font-size: 12px; border: 1px solid #c9d2de; border-radius: 6px; background: #fff; }
+        .us-table .us-text { width: 100%; min-width: 120px; }
+        .us-table select:focus, .us-table .us-text:focus { border-color: var(--us-accent); box-shadow: 0 0 0 3px var(--us-accent-soft); outline: 0; }
+        #paneUSE .us-box + .us-box { margin-top: 12px; }
+        .us-off { text-decoration: line-through; opacity: .6; }
+        .us-users label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 6px 0; font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--us-ink); }
+        /* Dolap çizelgesi çıktısı */
+        @media print {
+            @page { size: A4; margin: 12mm; }
+            body.us-page { background: #fff; font-size: 11px; }
+            .us-lead, .us-sticky, .us-tabs, #paneMAT, #paneUSE, #paneCMP, .us-box-head, .us-foot, .us-noprint { display: none !important; }
+            .us-wrap { padding: 0; } .us-box { border: 0; animation: none; } .us-scroll { overflow: visible; }
+            .us-print-head { display: block; margin-bottom: 8px; } .us-print-head h2 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+            .us-table th, .us-table td { padding: 4px 6px; border: 1px solid #999; background: #fff; color: #000; }
+            .us-table tr { break-inside: avoid; }
+            .us-count { width: 70px; height: 20px; border: 0; font-size: 11px; } .us-count::placeholder { color: transparent; }
+            .us-sign { display: flex; justify-content: space-between; margin-top: 18px; }
+        }
+        [hidden] { display: none !important; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block us-page">
+<div class="autoheight">
+    <div class="container-fluid us-wrap">
+
+        <h1 class="sr-only" data-tr="PAGE_TITLE">Birim malzeme kullanım stok takibi</h1>
+        <p class="us-lead">Birimin elindeki malzemeler: hangi dolapta, kaç tane var, min-max'a göre durumu ve son kullanma tarihi. Netsis'te stok ancak ay
+            sonu sayımında düşer; burada birim kullandığını girdikçe kalan hemen düşer, sonra Netsis ile karşılaştırılır.</p>
+
+        <div class="us-tabs" id="tabs" role="group" aria-label="Görünüm">
+            <button type="button" data-tab="MAT">Malzemeler</button><button type="button" data-tab="USE">Kullanım gir</button><button type="button" data-tab="CNT">Dolap sayımı</button><button type="button" data-tab="CMP">Netsis karşılaştırma</button>
+        </div>
+
+        <div class="us-sticky js-sticky">
+        <div class="us-bar">
+            <div class="us-field us-depot">
+                <label for="F_DEPOT">Birim</label>
+                <select id="F_DEPOT" name="F_DEPOT" class="form-control" style="width:100%"></select>
+            </div>
+            <div class="us-field us-depot js-cabinet">
+                <label for="F_CABINET">Dolap</label>
+                <select id="F_CABINET" name="F_CABINET" class="form-control" style="width:100%"></select>
+            </div>
+            <button type="button" class="us-icon-btn js-cabinet" id="btnCabinets"><i class="fas fa-archive"></i> Dolaplar</button>
+            <div class="us-field us-depot js-period" hidden>
+                <label for="F_PERIOD">Dönem</label>
+                <select id="F_PERIOD" name="F_PERIOD" class="form-control" style="width:100%"></select>
+            </div>
+            <div class="us-field us-search">
+                <label for="F_Q">Ara</label>
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="F_Q" class="form-control" placeholder="Malzeme adı, stok kodu ya da dolap" autocomplete="off">
+            </div>
+            <button type="button" class="us-icon-btn" id="btnRefresh" title="Yeniden oku" aria-label="Yeniden oku"><i class="fas fa-sync-alt"></i></button>
+            <button type="button" class="us-icon-btn" id="btnUsers" hidden><i class="fas fa-user-cog"></i> Birim sorumluları</button>
+        </div>
+
+        <!-- Durum kutuları: FLAG süzgeci; sayılar resObject.counts'tan. Bir malzeme hem min altında hem SKT'si yakın olabilir -->
+        <div class="us-tiles" id="tiles" role="group" aria-label="Duruma göre süz">
+            <button type="button" class="us-tile" data-flag="LOW"><span class="us-tile-ico"><i class="fas fa-arrow-down" aria-hidden="true"></i></span><span class="us-tile-txt"><span class="us-tile-label">Min altında</span><b>—</b><small>kalan min'in altında</small></span></button>
+            <button type="button" class="us-tile" data-flag="NOREQ"><span class="us-tile-ico"><i class="fas fa-bell" aria-hidden="true"></i></span><span class="us-tile-txt"><span class="us-tile-label">Talebi yok</span><b>—</b><small>min altında, açık talebi yok</small></span></button>
+            <button type="button" class="us-tile" data-flag="OVER"><span class="us-tile-ico"><i class="fas fa-arrow-up" aria-hidden="true"></i></span><span class="us-tile-txt"><span class="us-tile-label">Max üstünde</span><b>—</b><small>kalan max'ın üstünde</small></span></button>
+            <button type="button" class="us-tile" data-flag="EXPIRED"><span class="us-tile-ico"><i class="fas fa-ban" aria-hidden="true"></i></span><span class="us-tile-txt"><span class="us-tile-label">SKT geçmiş</span><b>—</b><small>son kullanma tarihi geçmiş lot var</small></span></button>
+            <button type="button" class="us-tile" data-flag="EXPIRING"><span class="us-tile-ico"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span><span class="us-tile-txt"><span class="us-tile-label">SKT yakın</span><b>—</b><small>60 gün içinde dolacak lot var</small></span></button>
+            <button type="button" class="us-tile" data-flag="OK"><span class="us-tile-ico"><i class="fas fa-check-circle" aria-hidden="true"></i></span><span class="us-tile-txt"><span class="us-tile-label">Yeterli</span><b>—</b><small>min ile max arasında</small></span></button>
+        </div>
+        </div>
+
+        <!-- Malzemeler -->
+        <div id="paneMAT">
+            <section class="us-box">
+                <div class="us-box-head">
+                    <h3 id="listTitle">Tüm malzemeler</h3>
+                    <span class="us-sub" id="listSub"></span>
+                </div>
+                <!-- Liste: jqGrid (getGridList). Sıralama, sayfalama ve süzme sunucuda. -->
+                <table id="jqGrid"></table>
+                <div id="jqGridPager"></div>
+                <div id="gridMsg" class="us-msg" hidden></div>
+                <div class="us-foot">Kalan = son sayım + sonradan gelen − başka depoya giden − kullanım. <b>Kayıtlı</b>: kullanım birimin girişlerinden düşer.
+                    <b>Tahmini</b>: kullanım girilmiyor, son üç sayım aralığındaki kullanım hızıyla düşülür. <b>Kısmen tahmini</b>: son sayımdan ilk girişe kadarki günler tahmindir; malzeme sayılınca kesinleşir.
+                    <b>Açık talep</b>: malzemenin son 30 gündeki son talebinden henüz gönderilmeyen miktar (Netsis).
+                    Birden çok dolapta duran malzemede dolap sayımı, bütün dolapları sayılınca kullanılır. <i>İtalik</i> min ve max öneridir (min 1 haftalık, max 3 haftalık kullanım); satıra dokunup dolap ve min-max girilince onun yerini alır.
+                    SKT'si geçmiş görünen lot kullanılmış ama sayımda düşülmemiş olabilir; dolaptan kontrol edin.</div>
+            </section>
+        </div>
+
+        <!-- Kullanım gir: getMaterial / setUsage; kayıtlar getUsageList / cancelUsage -->
+        <div id="paneUSE" hidden>
+            <section class="us-box">
+                <div class="us-box-head">
+                    <h3>Kullanım gir</h3>
+                    <span class="us-sub" id="useSub"></span>
+                    <span class="us-actions"><button type="button" class="btn btn-primary btn-sm" id="btnUseSave" disabled><i class="fas fa-save"></i> Kullanımı kaydet</button></span>
+                </div>
+                <div class="us-entry">
+                    <div class="us-field"><label for="USE_DATE">Kullanıldığı gün</label><input type="date" id="USE_DATE" class="form-control"></div>
+                    <div class="us-field us-depot us-pick"><label for="USE_MATERIAL">Malzeme ekle</label><select id="USE_MATERIAL" class="form-control" style="width:100%"></select></div>
+                </div>
+                <div class="us-scroll" id="useBody"></div>
+                <div class="us-foot">Kit açıldığında ya da malzeme depodan alındığında girin. Giren kişi ve saat otomatik kaydedilir; hasta adı yazmayın.
+                    Başka birime verilen malzemeyi buraya girmeyin: Netsis transferiyle düşer.</div>
+            </section>
+            <section class="us-box">
+                <div class="us-box-head"><h3>Girilen kullanımlar</h3><span class="us-sub" id="useListSub"></span></div>
+                <table id="useGrid"></table>
+                <div id="useGridPager"></div>
+                <div id="useMsg" class="us-msg" hidden></div>
+                <div class="us-foot">Yanlış kayıt değiştirilmez; iptal edip yeniden girin. İptal edilen kayıt üstü çizili kalır.</div>
+            </section>
+        </div>
+
+        <!-- Netsis karşılaştırma: getPERIOD / getCompareList -->
+        <div id="paneCMP" hidden>
+            <section class="us-box">
+                <div class="us-box-head"><h3>Netsis karşılaştırma</h3><span class="us-sub" id="cmpSub"></span></div>
+                <table id="cmpGrid"></table>
+                <div id="cmpGridPager"></div>
+                <div id="cmpMsg" class="us-msg" hidden></div>
+                <div class="us-foot" id="cmpFoot"></div>
+            </section>
+        </div>
+
+        <!-- Dolap sayımı: getSheet / setCounts -->
+        <div id="paneCNT" hidden>
+            <section class="us-box">
+                <div class="us-box-head">
+                    <h3 id="sheetTitle">Dolap sayımı</h3>
+                    <span class="us-sub" id="sheetSub"></span>
+                    <span class="us-actions">
+                        <button type="button" class="us-icon-btn" id="btnPrint" disabled><i class="fas fa-print"></i> Yazdır</button>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnCountSave" disabled><i class="fas fa-save"></i> Sayımı kaydet</button>
+                    </span>
+                </div>
+                <div class="us-print-head"><h2 id="printTitle"></h2><div id="printSub"></div></div>
+                <div class="us-scroll" id="sheetBody"><div class="us-msg">Çizelgeyi açmak için yukarıdan dolap seçin.</div></div>
+                <div class="us-sign"><span>Sayan:</span><span>Tarih:</span><span>İmza:</span></div>
+                <div class="us-foot">Dolapta gördüğünüz miktarı yazın; saymadığınız satırı boş bırakın, hiç yoksa 0 yazın. Sayan kişi ve zaman otomatik kaydedilir.
+                    Sayım portalda tutulur, Netsis'e yazılmaz.</div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<!-- Malzeme: dolap kayıtları, lotlar, hareketler, sayım geçmişi -->
+<div class="modal fade us-modal" id="modalMat" tabindex="-1" role="dialog" aria-labelledby="modalMatTitle">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalMatTitle">Malzeme</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="us-facts" id="matFacts"></div>
+                <button type="button" class="btn btn-primary" id="btnMatUse"><i class="fas fa-minus-circle"></i> Kullanım gir</button>
+                <div class="us-sec">Dolaplar ve min-max <button type="button" class="us-link" id="btnItemNew"><i class="fas fa-plus"></i> Dolap ekle</button></div>
+                <div class="us-scroll" id="itemBody"></div>
+                <form class="us-form" id="itemForm" hidden autocomplete="off">
+                    <input type="hidden" id="ITEM_ID">
+                    <div class="form-row">
+                        <div class="form-group col-6 us-depot"><label for="CABINET">Dolap</label>
+                            <select id="CABINET" class="form-control" style="width:100%"></select>
+                            <span class="us-hint">Listede yoksa adını yazıp seçin; yeni dolap olarak tanımlanır.</span></div>
+                        <div class="form-group col-6"><label for="SHELF">Raf</label><input type="text" id="SHELF" class="form-control" maxlength="60"></div>
+                        <div class="form-group col-6"><label for="MIN_QTY">Min <span class="js-unit"></span></label><input type="text" id="MIN_QTY" class="form-control us-mono" inputmode="decimal"></div>
+                        <div class="form-group col-6"><label for="MAX_QTY">Max <span class="js-unit"></span></label><input type="text" id="MAX_QTY" class="form-control us-mono" inputmode="decimal"></div>
+                        <div class="form-group col-12"><label for="ITEM_NOTE">Not</label><input type="text" id="ITEM_NOTE" class="form-control" maxlength="500"></div>
+                    </div>
+                    <button type="submit" id="btnItemSave" class="btn btn-primary"><i class="fas fa-save"></i> Kaydet</button>
+                    <button type="button" id="btnItemCancel" class="btn btn-light">Vazgeç</button>
+                </form>
+                <div class="us-cols">
+                    <div><div class="us-sec">Lotlar ve son kullanma</div><div class="us-scroll" id="lotBody"></div></div>
+                    <div><div class="us-sec">Son giriş / çıkışlar (Netsis)</div><div class="us-scroll" id="moveBody"></div></div>
+                </div>
+                <div class="us-sec">Girilen kullanımlar</div>
+                <div class="us-scroll" id="usageBody"></div>
+                <div class="us-sec">Dolap sayımı geçmişi</div>
+                <div class="us-scroll" id="histBody"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sayım sonucu: beklenen ile sayılan, farkın açıklaması (setCountNotes) -->
+<div class="modal fade us-modal" id="modalDiff" tabindex="-1" role="dialog" aria-labelledby="modalDiffTitle">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalDiffTitle">Beklenen ile sayılan</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="us-scroll" id="diffBody"></div>
+                <span class="us-hint">Birden çok dolapta duran malzeme burada karşılaştırılmaz.</span>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Kapat</button>
+                <button type="button" class="btn btn-primary" id="btnDiffSave"><i class="fas fa-save"></i> Açıklamaları kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dolap tanımları: getCabinets / setCabinet / deleteCabinet -->
+<div class="modal fade us-modal" id="modalCab" tabindex="-1" role="dialog" aria-labelledby="modalCabTitle">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalCabTitle">Dolaplar</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <form class="us-form" id="cabForm" autocomplete="off">
+                    <input type="hidden" id="CABINET_ID">
+                    <div class="form-row">
+                        <div class="form-group col-6"><label for="CAB_NAME">Dolap adı / no</label><input type="text" id="CAB_NAME" class="form-control" maxlength="60" placeholder="ör. Buzdolabı 2"></div>
+                        <div class="form-group col-6"><label for="CAB_LOCATION">Bulunduğu yer</label><input type="text" id="CAB_LOCATION" class="form-control" maxlength="100" placeholder="isteğe bağlı"></div>
+                    </div>
+                    <button type="submit" id="btnCabSave" class="btn btn-primary"><i class="fas fa-plus"></i> <span>Dolap ekle</span></button>
+                    <button type="button" id="btnCabCancel" class="btn btn-light" hidden>Vazgeç</button>
+                </form>
+                <div class="us-scroll" id="cabBody"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Birim sorumluları (INV_MANAGER): getUsers / setUsers -->
+<div class="modal fade us-modal" id="modalUsers" tabindex="-1" role="dialog" aria-labelledby="modalUsersTitle">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalUsersTitle">Birim sorumluları</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="us-users" id="usersBody"></div>
+                <span class="us-hint">Listede "Birim stok sorumlusu" rolündeki kullanıcılar görünür; işaretlenenler yalnız kendilerine verilen birimleri görür ve kayıt girer.</span>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-primary" id="btnUsersSave"><i class="fas fa-save"></i> Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="js/unitStock-1.0.0.js?v=1.0.4"></script>
+</body>
+</html>

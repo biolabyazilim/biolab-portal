@@ -61,6 +61,7 @@ final class Nonconformities
     public const EV_VERIFY          = 'NC_VERIFY';
     public const EV_MONITOR         = 'NC_MONITOR';
     public const EV_NO_EVIDENCE     = 'NC_NO_EVIDENCE';
+    public const EV_ACTION_CHANGED  = 'NC_ACTION_CHANGED';
     public const EV_REOPENED        = 'NC_REOPENED';
     public const EV_CLOSED          = 'NC_CLOSED';
     public const EV_ACTION_REMINDER = 'NC_ACTION_REMINDER';
@@ -133,6 +134,7 @@ final class Nonconformities
             'users' => array_map(fn (array $u): array => ['id' => (int) $u['userId'], 'name' => $u['fullName']], $this->em->createQuery("
                 SELECT DISTINCT u.userId, u.fullName FROM QMS\MNG\UserCompany uc JOIN uc.user u
                  WHERE IDENTITY(uc.company) = :C AND uc.activeFl = 'Y' AND uc.recordFl > 0 AND u.activeFl = 'Y' AND u.recordFl > 0
+                   AND NOT EXISTS (SELECT sr.userRoleId FROM QMS\MNG\UserRole sr JOIN sr.role srr WHERE sr.user = u AND srr.roleCode = 'QMS_SYSTEM' AND sr.recordFl > 0)
                  ORDER BY u.fullName")->setParameter('C', $companyId)->getArrayResult()),
             'departments' => array_map(fn (array $d): array => ['id' => (int) $d['departmentId'], 'name' => $d['departmentName']], $this->em->createQuery("
                 SELECT d.departmentId, d.departmentName FROM QMS\ORG\Department d
@@ -162,7 +164,7 @@ final class Nonconformities
         }
         $q = $this->em->createQuery("
             SELECT n.ncId, n.ncNo, n.cAt, n.status FROM QMS\CAPA\Nonconformity n
-             WHERE IDENTITY(n.company) = :C AND IDENTITY(n.reporter) = :U AND IDENTITY(n.topic) = :T AND n.recordFl > 0 AND n.cAt >= :F"
+             WHERE IDENTITY(n.company) = :C AND IDENTITY(n.reporter) = :U AND IDENTITY(n.topic) = :T AND n.recordFl > 0 AND n.status <> 'REJECTED' AND n.cAt >= :F"
             . ($eventLocationId > 0 ? " AND COALESCE(IDENTITY(n.eventLocation), IDENTITY(n.location)) = :L" : "") . " ORDER BY n.cAt DESC")
             ->setParameters(['C' => $actor['company'], 'U' => $actor['id'], 'T' => $topicId, 'F' => $this->today->modify('-7 days')])->setMaxResults(5);
         if ($eventLocationId > 0) {
@@ -452,7 +454,9 @@ final class Nonconformities
         $reporterOrg = $this->reporterOrgText($nc);
         $log = array_values(array_filter($log, fn (array $l): bool => $full || !in_array($l['event'], self::QUALITY_ONLY_EVENTS, true)));
         if (!$showName) {   // bildirenin adı log satırlarında da görünmez
-            $log = array_map(fn (array $l): array => $l['userName'] === $nc->getReporter()->getFullName() ? ['userName' => $reporterOrg] + $l : $l, $log);
+            // Yalnızca bildiren / faaliyet tarafındaki satırlar şube-birim olur; kalite işlemleri (aynı kişi kalite hesabıyla yapmış olsa da) "Kalite" yazar
+            $orgSide = ['REPORTED', 'RESUBMITTED', 'ATTACH_ADDED', 'ATTACH_DELETED', 'ACTION_ADDED', 'ACTION_UPDATED', 'ACTION_REMOVED', 'ACTION_DONE', 'ANALYSIS', 'PLAN_SUBMITTED', 'PLAN_STARTED'];
+            $log = array_map(fn (array $l): array => $l['userName'] === $nc->getReporter()->getFullName() ? ['userName' => in_array($l['event'], $orgSide, true) ? $reporterOrg : 'Kalite'] + $l : $l, $log);
         }
         $attachments = array_map(fn (NcAttachment $a): array => [
             'id' => (int) $a->getAttachmentId(), 'name' => $a->getFileName(), 'size' => $a->getFileSize(), 'mime' => $a->getMimeType(),
@@ -605,6 +609,10 @@ final class Nonconformities
         $eventDepartment = $this->em->find(Department::class, (int) ($data['eventDepartmentId'] ?? 0));
         if ($eventDepartment === null || $eventDepartment->isDeleted() || (int) $eventDepartment->getCompany()?->getCompanyId() !== $actor['company']) {
             throw new \InvalidArgumentException('EVENT_DEPARTMENT');
+        }
+        $descr = trim((string) ($data['description'] ?? ''));
+        if (mb_strlen($descr) < self::MIN_TEXT || count(array_unique(mb_str_split(mb_strtolower($descr)))) < 4) {
+            throw new \InvalidArgumentException('DESCRIPTION_SHORT');   // kısa olay açıklaması en az 10 karakter ve anlamlı
         }
         // Birebir çift gönderim (çift tıklama / yeniden gönderme): aynı kişi, aynı tür, aynı açıklama, son 3 dakika içinde
         if ((int) $this->em->createQuery("
@@ -825,8 +833,8 @@ final class Nonconformities
         }
         $note = self::reasonText($data['note'] ?? '', 'RESUBMIT_NOTE');
         $description = trim((string) ($data['description'] ?? ''));
-        if ($description === '') {
-            throw new \InvalidArgumentException('DESCRIPTION');
+        if (mb_strlen($description) < self::MIN_TEXT || count(array_unique(mb_str_split(mb_strtolower($description)))) < 4) {
+            throw new \InvalidArgumentException('DESCRIPTION_SHORT');
         }
         $nc->setDescription($description)->setCorrection(trim((string) ($data['correction'] ?? '')) ?: null);
         $returnReason = $nc->getRejectReason();
@@ -976,8 +984,7 @@ final class Nonconformities
             $changeReason = self::reasonText($data['changeReason'] ?? '', 'CHANGE_REASON');
         }
         $wasStopped = $nc->isServiceStopped();
-        $snap = fn (Nonconformity $n): array => ['severity' => $n->getSeverity(), 'harm' => $n->getRiskHarm(), 'recurrence' => $n->getRiskRecurrence(), 'impactLevel' => $n->getRiskImpact(),
-            'stop' => $n->getStopAnalysisFl(), 'patientInformed' => $n->getPatientInformedFl(), 'processes' => $n->getAffectedProcesses(), 'measures' => $n->getMeasures()];
+        $snap = fn (Nonconformity $n): array => ['severity' => $n->getSeverity(), 'harm' => $n->getRiskHarm(), 'recurrence' => $n->getRiskRecurrence(), 'stop' => $n->getStopAnalysisFl(), 'patientInformed' => $n->getPatientInformedFl(), 'processes' => $n->getAffectedProcesses(), 'measures' => $n->getMeasures()];
         $before = ['severity' => $nc->getSeverity(), 'harm' => $nc->getRiskHarm(), 'recurrence' => $nc->getRiskRecurrence(), 'impact' => $nc->getRiskImpact()];
         $beforeSnap = $snap($nc);
         $hadRestart = $nc->getRestartAt() !== null;
@@ -1370,7 +1377,7 @@ final class Nonconformities
             || ($nc->getStatus() === Nonconformity::ST_RETURNED && (int) $nc->getReporter()->getUserId() === $actor['id'] && (int) $a->getCreatedBy()?->getUserId() === $actor['id']);
     }
 
-    public function deleteAttachment(array $actor, int $attachmentId): void
+    public function deleteAttachment(array $actor, int $attachmentId, ?string $reason = null): void
     {
         $a = $this->em->find(NcAttachment::class, $attachmentId);
         $nc = $a !== null && !$a->isDeleted() ? $this->find($actor['company'], (int) $a->getNc()->getNcId()) : null;
@@ -1383,9 +1390,11 @@ final class Nonconformities
         if (in_array($nc->getStatus(), [Nonconformity::ST_CLOSED, Nonconformity::ST_REJECTED], true)) {
             throw new \InvalidArgumentException('STATUS');
         }
+        // Bildirildi / iade aşamasında gerekçe istenmez; kabulden (Analiz ve sonrası) sonra gerekçe zorunludur. Her durumda zaman çizelgesine yazılır
+        $reason = in_array($nc->getStatus(), [Nonconformity::ST_REPORTED, Nonconformity::ST_RETURNED], true) ? (trim((string) $reason) ?: null) : self::reasonText($reason, 'CHANGE_REASON');
         $a->softDelete();
         $this->em->flush();
-        $this->record($nc, 'ATTACH_DELETED', $a->getFileName(), ['file' => $a->getFileName(), 'attachmentId' => $attachmentId], 'DELETE');
+        $this->record($nc, 'ATTACH_DELETED', $a->getFileName() . ($reason !== null ? ' · Gerekçe: ' . $reason : ''), ['file' => $a->getFileName(), 'attachmentId' => $attachmentId] + ($reason !== null ? ['reason' => $reason] : []), 'DELETE');
     }
 
     /**
@@ -1623,6 +1632,8 @@ final class Nonconformities
             + ($reason !== null ? ['reason' => $reason] : []), 'UPDATE', 'qms_nc_action', $actionId);
         if ($changedPerson && $nc->getStatus() === Nonconformity::ST_ACTION) {
             $this->notifyAction($nc, $action);
+        } elseif ($nc->getStatus() === Nonconformity::ST_ACTION) {
+            $this->notifyActionChanged($actor, $nc, $action, 'güncellendi', $reason);
         }
     }
 
@@ -1640,6 +1651,9 @@ final class Nonconformities
         $action->setActive(false);
         $this->em->flush();
         $this->record($nc, 'ACTION_REMOVED', $this->withReason($action->getDescription(), $reason), ['actionId' => $actionId] + ($reason !== null ? ['reason' => $reason] : []), 'DELETE', 'qms_nc_action', $actionId);
+        if ($nc->getStatus() === Nonconformity::ST_ACTION) {
+            $this->notifyActionChanged($actor, $nc, $action, 'kaldırıldı', $reason);
+        }
         // Faaliyet aşamasında son açık faaliyet silinirse doğrulamaya geçilmez (en az bir faaliyet kalmalı)
         if ($nc->getStatus() === Nonconformity::ST_ACTION && !$this->roundActions($nc)) {
             $nc->setStatus(Nonconformity::ST_ANALYSIS);
@@ -2280,6 +2294,19 @@ final class Nonconformities
     private function notifyQuality(Nonconformity $nc, string $event, string $title, string $body, string $status, string $severity = \QMS\LOG\Notification::SEV_ACTION): void
     {
         $this->notifyUsers($nc, $this->quality((int) $nc->getCompany()->getCompanyId()), $event, $title, $body, $severity);
+    }
+
+    /** Plan başladıktan sonra faaliyet değişince / silinince faaliyet sorumlusuna bildirim (değişikliği yapan kendisiyse gitmez). */
+    private function notifyActionChanged(array $actor, Nonconformity $nc, NcAction $a, string $what, ?string $reason): void
+    {
+        $rid = (int) $a->getResponsible()->getUserId();
+        if ($rid === (int) $actor['id']) {
+            return;
+        }
+        $n = (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM qms_nc_log WHERE NC_ID = ? AND EVENT IN ('ACTION_UPDATED', 'ACTION_REMOVED')", [$nc->getNcId()]);
+        $this->notifyUsers($nc, [$rid], self::EV_ACTION_CHANGED, 'Faaliyetiniz ' . $what . ': ' . $nc->getNcNo(),
+            $a->getDescription() . ' · Termin: ' . $a->getDueDate()->format('d.m.Y') . ($reason !== null ? ' · Gerekçe: ' . $reason : ''),
+            \QMS\LOG\Notification::SEV_WARNING, null, (int) $nc->getNcId() * 100 + min(99, $n));
     }
 
     private function notifyAction(Nonconformity $nc, NcAction $a): void

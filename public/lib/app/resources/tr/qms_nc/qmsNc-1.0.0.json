@@ -720,5 +720,15 @@
     "ERR_DONE_NOTE_NO_EVIDENCE": "Kanıt dosyası yoksa açıklamayı (nedenini de yazarak) en az 20 karakterle yazın.",
     "CONFIRM_NO_EVIDENCE": "Kanıt dosyası olmadan tamamlıyorsunuz. Emin misiniz?",
     "CONFIRM_NO_EVIDENCE_HIGH": "Bu kayıt yüksek riskli: kaliteye ve size uyarı gidecek.",
-    "EV_NO_EVIDENCE": "Faaliyet kanıtsız tamamlandı (yüksek risk)"
+    "EV_NO_EVIDENCE": "Faaliyet kanıtsız tamamlandı (yüksek risk)",
+    "ERR_DESCRIPTION_SHORT": "Kısa olay açıklaması en az 10 karakter olmalı ve anlamlı bir açıklama içermeli.",
+    "ATT_DELETE_TITLE": "Ek dosyayı kaldır",
+    "ATT_DELETE_HINT": "Kabulden sonra ek silmek için gerekçe yazın (en az 10 karakter). Gerekçe zaman çizelgesine yazılır.",
+    "BTN_ATT_DELETE_SAVE": "Eki kaldır",
+    "BTN_SAVE_ALL": "Risk ve değerlendirmeyi kaydet",
+    "EV_NC_ACTION_CHANGED": "Faaliyet değişikliği bildirildi",
+    "EVALUATED_REJECTED": "Kayıt geçersiz sayıldı.",
+    "EVALUATED_DUPLICATE": "Kayıt iptal edildi (mükerrer).",
+    "VERIFY_WAITING_NOTE_MONITOR": "Kalite, izlem sonucuna (sorun tekrar etti mi) karar verir. Hedef: %s",
+    "XL_OVERDUE": "Geciken"
 }

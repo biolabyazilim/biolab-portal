@@ -6,7 +6,7 @@
  * Netsis'ten (salt okunur) okunur, hiçbir şey yazılmaz. Hesap kuralları Biolab\Core\Inv\Requests'te.
  *
  *   getDEPOT    → talep eden depo süzgecinin seçenekleri (seçili dönemdeki depolar, talep sayısıyla).
- *   getGridList → jqGrid: DAYS (7 / 30 / 90), KIND (BRANCH / CUSTOMER / ''), DEPOT, LEVEL, Q, sidx / sord / page / rows.
+ *   getGridList → jqGrid: DAYS (0 = bugün / 7 / 30 / 90), KIND (BRANCH / CUSTOMER / ''), DEPOT, LEVEL, Q, sidx / sord / page / rows.
  *                 resObject.counts durum kutularını doldurur.
  *   getLines    → DOC_NO: talebin kalemleri (talep, gönderilen, kalan, transfer fişi, çıkış deposunun transfer sonrası ve bugünkü bakiyesi).
  */
@@ -84,7 +84,7 @@ switch ($query) {
 
 /* ---------- Yardımcılar ---------- */
 
-// Seçili dönem ve türdeki talepler (DAYS: 7 / 30 / 90, KIND: BRANCH / CUSTOMER / '')
+// Seçili dönem ve türdeki talepler (DAYS: 0 = bugün / 7 / 30 / 90, KIND: BRANCH / CUSTOMER / '')
 function rqList(): array
 {
     $reader = new NetsisReader();

@@ -720,5 +720,15 @@
     "ERR_DONE_NOTE_NO_EVIDENCE": "Without an evidence file, write the explanation (including the reason) with at least 20 characters.",
     "CONFIRM_NO_EVIDENCE": "You are completing without an evidence file. Are you sure?",
     "CONFIRM_NO_EVIDENCE_HIGH": "This record is high risk: quality and you will be notified.",
-    "EV_NO_EVIDENCE": "Action completed without evidence (high risk)"
+    "EV_NO_EVIDENCE": "Action completed without evidence (high risk)",
+    "ERR_DESCRIPTION_SHORT": "The short event description must have at least 10 characters and be meaningful.",
+    "ATT_DELETE_TITLE": "Remove attachment",
+    "ATT_DELETE_HINT": "After acceptance, write a reason to delete an attachment (at least 10 characters). It is written to the timeline.",
+    "BTN_ATT_DELETE_SAVE": "Remove attachment",
+    "BTN_SAVE_ALL": "Save risk and evaluation",
+    "EV_NC_ACTION_CHANGED": "Action change notified",
+    "EVALUATED_REJECTED": "The record was marked invalid.",
+    "EVALUATED_DUPLICATE": "The record was cancelled (duplicate).",
+    "VERIFY_WAITING_NOTE_MONITOR": "Quality decides on the monitoring result (did the problem recur). Target: %s",
+    "XL_OVERDUE": "Overdue"
 }

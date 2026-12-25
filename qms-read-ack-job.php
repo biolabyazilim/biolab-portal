@@ -54,6 +54,8 @@ foreach ($tasks->companyIds() as $companyId) {
         $s = $em->wrapInTransaction(fn () => $tasks->sync($companyId));
         $r = $em->wrapInTransaction(fn () => $tasks->runReminders($companyId));
         $nc = $em->wrapInTransaction(fn () => (new Nonconformities($em))->reminders($companyId));
+        $purged = $em->wrapInTransaction(fn () => (new \Biolab\Core\Qms\Notifier($em))->purgeRead($companyId, 30));
+        $log(sprintf('Şirket %d: 30 günü geçen okunmuş bildirim kaldırıldı: %d', $companyId, $purged));
         $log(sprintf('Şirket %d: uygunsuzluk hatırlatma %d, faaliyet gecikmesi %d, kayıt gecikmesi %d', $companyId, $nc['reminded'], $nc['actionsOverdue'], $nc['overdue']));
         $log(sprintf('Şirket %d: açılan %d, yeniden açılan %d, kapanan %d, yeni dağıtım bildirimi %d · hatırlatma %d, gecikme %d, kaliteye bildirilen %d',
             $companyId, $s['opened'], $s['reopened'], $s['closed'], $s['notified'], $r['reminded'], $r['overdue'], $r['escalated']));

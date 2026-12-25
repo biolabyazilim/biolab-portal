@@ -85,54 +85,59 @@ switch ($query){
 
     case "getGridListMenu":
         $execType = ET_JQGRID;
-        $whereClause = "
-           WHERE (
-                mt.menuName like :QUERY_MENU_NAME
-            )
-            AND mt.recordFl > 0
-        ";
-        $dql = "
-                SELECT COUNT(mt) RECORD_COUNT
-                  FROM BIO\MNG\Menu mt
-                  LEFT JOIN mt.parentMenu pat
-                  LEFT JOIN mt.form f 
-                  ";
+        try{
+            $whereClause = "
+               WHERE (
+                    mt.menuName like :QUERY_MENU_NAME
+                )
+                AND mt.recordFl > 0
+            ";
+            $dql = "
+                    SELECT COUNT(mt) RECORD_COUNT
+                      FROM BIO\MNG\Menu mt
+                      LEFT JOIN mt.parentMenu pat
+                      LEFT JOIN mt.form f 
+                      ";
 
-        $dql = $dql.$whereClause;
-        $dt = $db->createQuery($dql)
-            ->setParameter('QUERY_MENU_NAME',"%".$_POST["Q"]."%" )
-            ->getArrayResult();
-        $totalRecords = $dt[0]["RECORD_COUNT"];
+            $dql = $dql.$whereClause;
+            $dt = $db->createQuery($dql)
+                ->setParameter('QUERY_MENU_NAME',"%".($_POST["Q"] ?? "")."%" )
+                ->getArrayResult();
+            $totalRecords = $dt[0]["RECORD_COUNT"];
 
-        $dql= "
-            SELECT mt,pat,f
-             FROM BIO\MNG\Menu mt
-             LEFT JOIN mt.parentMenu pat
-             LEFT JOIN mt.form f 
-        ";
+            $dql= "
+                SELECT mt,pat,f
+                 FROM BIO\MNG\Menu mt
+                 LEFT JOIN mt.parentMenu pat
+                 LEFT JOIN mt.form f 
+            ";
 
-        $dql = $dql.$whereClause;
+            $dql = $dql.$whereClause;
 
-        $sortBy = $_POST["sidx"];
-        $direction = $_POST["sord"];
-        if(strlen($direction) == 0){
-            $direction = "ASC";
+            $sortBy = $_POST["sidx"];
+            $direction = $_POST["sord"];
+            if(strlen($direction) == 0){
+                $direction = "ASC";
+            }
+            $dql.= " order by ".$sortBy." ".$direction;
+
+            $dtResponse = $db->createQuery($dql)
+                ->setParameter("QUERY_MENU_NAME","%".($_POST["Q"] ?? "")."%" )
+                ->setMaxResults($_POST["rows"])
+                ->setFirstResult((($_POST["page"]-1)*$_POST["rows"]))
+                ->getScalarResult();
+            if (count($dtResponse) > 0) {
+                $resCode = 0;
+                $resMsg = "Ok";
+            } else {
+                $resCode = 21;
+                $resMsg = $lang["NO_RECORDS_FOUND"];
+            }
+        }catch(Throwable $exMain){
+            // Yakalanmazsa sunucuda (display_errors=Off) boş 500 döner, neden görünmez
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
         }
-        $dql.= " order by ".$sortBy." ".$direction;
-
-        $dtResponse = $db->createQuery($dql)
-            ->setParameter("QUERY_MENU_NAME","%".$_POST["Q"]."%" )
-            ->setMaxResults($_POST["rows"])
-            ->setFirstResult((($_POST["page"]-1)*$_POST["rows"]))
-            ->getScalarResult();
-        if (count($dtResponse) > 0) {
-            $resCode = 0;
-            $resMsg = "Ok";
-        } else {
-            $resCode = 21;
-            $resMsg = $lang["NO_RECORDS_FOUND"];
-        }
-
         break;
 
     case "getSelectedIdMenu":

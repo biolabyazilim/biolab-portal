@@ -18,7 +18,7 @@ namespace Biolab\Core\Inv;
  */
 final class Requests
 {
-    public const DAYS = array(7, 30, 90);
+    public const DAYS = array(0, 7, 30, 90);
     public const LEVELS = array('WAIT', 'READY', 'MISSING', 'DONE');
     private const LEVEL_ORDER = array('WAIT' => 0, 'READY' => 1, 'MISSING' => 2, 'DONE' => 3);
     private const SORTABLE = array('level', 'date', 'docNo', 'toDepot', 'fromDepot', 'user', 'lines', 'missing');
@@ -27,7 +27,7 @@ final class Requests
     public function __construct(private NetsisReader $reader, private string $database) {}
 
     /**
-     * Talepler (başlık + kalem özeti). $days: son kaç gün; $kind: BRANCH (iç depo) / CUSTOMER (müşteri) / '' hepsi.
+     * Talepler (başlık + kalem özeti). $days: son kaç gün (0 = bugün); $kind: BRANCH (iç depo) / CUSTOMER (müşteri) / '' hepsi.
      * level: WAIT bekliyor, READY eksik kalan kalemlerden en az biri şimdi çıkış deposunda var, MISSING eksik kalan var ama stok yok, DONE tamam.
      */
     public function list(int $days, string $kind = ''): array
@@ -97,6 +97,25 @@ final class Requests
         );
     }
 
+    /**
+     * Bir deponun açık talepleri, malzeme bazında (Birim stok takibi): KOD → docNo, date, qty, sent, left (1. birimde), readyFl.
+     * Malzemenin yalnız son talebine bakılır: eksik kalan eski talep yeniden istenmişse iki kez sayılmasın.
+     */
+    public function openByStock(int $depot, int $days = 30): array
+    {
+        $from = max(date('Y-m-d', strtotime('-' . $days . ' days')), $this->yearStart());
+        $last = array();
+        foreach ($this->lineRows(null, $from, false, $depot) as $l) {
+            $k = StockPolicy::key($l['stockCode']);
+            if (!isset($last[$k]) || [$l['date'], $l['docNo']] > [$last[$k]['date'], $last[$k]['docNo']]) { $last[$k] = $l; }
+        }
+        $out = array();
+        foreach ($last as $k => $l) {
+            if ($l['left'] > self::EPS) { $out[$k] = array_intersect_key($l, array_flip(array('docNo', 'date', 'qty', 'sent', 'left', 'readyFl'))); }
+        }
+        return $out;
+    }
+
     /** Ekran: süzgeç (LEVEL, DEPOT, Q), durum sayıları, sıralama, sayfa */
     public static function page(array $rows, string $level, string $depot, string $q, string $sidx, string $sord, int $page, int $perPage): array
     {
@@ -140,17 +159,18 @@ final class Requests
      * Talep kalemleri; miktarlar 1. birimde. $detail: transfer fişi ve çıkış deposunun transferden hemen sonraki bakiyesi de.
      * Çıkış deposunun bugünkü bakiyesi (TBLSTOKPH) her zaman: eksik kalan kalem "stokta var" mı.
      */
-    private function lineRows(?string $docNo, string $from, bool $detail = false): array
+    private function lineRows(?string $docNo, string $from, bool $detail = false, ?int $toDepot = null): array
     {
         $out = array();
         // Uzun BelgeNo IN (…) listesi yerine tarih süzgeci (Netsis'te dizinli): talepler ve transferleri aynı tarihten sonra
         $params = array('F' => $from, 'F2' => $from);
         $filter = 'u.Tarih >= :F2 AND ISNULL(u.IsDeleted, 0) = 0';
         if ($docNo !== null) { $filter .= ' AND u.BelgeNo = :B'; $params['B'] = $docNo; }
+        if ($toDepot !== null) { $filter .= ' AND TRY_CAST(u.TalepEdenDepo AS int) = :TD'; $params['TD'] = $toDepot; }
         $rows = $this->reader->fetchAll($this->database, "
             SELECT l.BelgeNo AS docNo, l.StokKodu AS stockCode, s.STOK_ADI AS stockName, s.OLCU_BR1 AS unit1, s.OLCU_BR2 AS unit2,
                    CASE WHEN s.PAY_1 > 0 AND s.OLCU_BR2 IS NOT NULL AND s.OLCU_BR2 <> s.OLCU_BR1 AND s.PAYDA_1 / s.PAY_1 > 1 THEN s.PAYDA_1 / s.PAY_1 END AS perUnit2,
-                   SUM(l.Miktar) AS qty, MAX(l.OlcuBr) AS unitNo, TRY_CAST(MAX(u.CikisDepo) AS int) AS fromDepot,
+                   SUM(l.Miktar) AS qty, MAX(l.OlcuBr) AS unitNo, TRY_CAST(MAX(u.CikisDepo) AS int) AS fromDepot, MAX(u.Tarih) AS date,
                    MAX(t.sent) AS sent, MAX(t.lastKey) AS lastKey, MAX(t.docs) AS docs, MAX(t.lastDate) AS lastDate
               FROM DeppoTb_DepoMalzemeTalep_Kalemler l
               JOIN DeppoTb_DepoMalzemeTalep_Ust u ON u.BelgeNo = l.BelgeNo
@@ -176,7 +196,7 @@ final class Requests
                 'qty' => $qty, 'sent' => $sent, 'left' => $left, 'sourceNow' => $cur,
                 'readyFl' => $left > self::EPS && $cur >= $left - self::EPS,
                 'docs' => $r['docs'], 'lastDate' => $r['lastDate'], 'lastKey' => $r['lastKey'] !== null ? (int) $r['lastKey'] : null,
-                'fromDepot' => (int) $r['fromDepot'], 'sourceAfter' => null,
+                'fromDepot' => (int) $r['fromDepot'], 'date' => substr((string) $r['date'], 0, 10), 'sourceAfter' => null,
             );
         }
         if ($detail) { $this->addAfter($out); }
