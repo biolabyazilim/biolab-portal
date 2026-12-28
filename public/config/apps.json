@@ -68,6 +68,15 @@
       "target": "_blank"
     },
     {
+      "code": "BIO_CRM",
+      "name": "Bio CRM",
+      "description": "Satış ve saha takip",
+      "icon": "fa-handshake",
+      "url": "./apps/biolab-crm/login.html",
+      "status": "active",
+      "target": "_blank"
+    },
+    {
       "code": "DEFINITIONS",
       "name": "Biolab Yönetim",
       "description": "Kullanıcı, şirket, rol ve yetki tanımları",

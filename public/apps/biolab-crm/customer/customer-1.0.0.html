@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Müşteriler · Bio CRM</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/datetimepicker-4.17.47/css/bootstrap-datetimepicker.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <!--[if lt IE 9]>
+    <script src="../../../lib/plugins/html5shiv-3.7.3/html5shiv.min.js"></script>
+    <script src="../../../lib/plugins/respond-1.4.2/respond.min.js"></script>
+    <![endif]-->
+
+    <style>
+        body.crm-page { background: var(--hb-bg); color: var(--hb-text); font-family: var(--hb-font); font-size: 14px; -webkit-font-smoothing: antialiased; }
+        .crm-wrap { max-width: 100%; padding: 20px 24px 32px; }
+        .crm-filter-bar, .crm-card { background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+        .crm-filter-bar { margin: 0 0 14px; padding: 12px 8px; row-gap: 8px; align-items: center; }
+        .crm-filter-bar .btn { flex: 1; white-space: nowrap; }
+        .crm-filter-bar .btn[hidden] { display: none; }
+        .crm-card { overflow: hidden; }
+
+        /* Alanlar ve select2: aynı yükseklik, aynı köşe */
+        .crm-page .form-control, .crm-page .select2-container .select2-selection--single { height: 36px; border: 1px solid #d5dce6; border-radius: 8px; box-shadow: none; }
+        .crm-page .select2-container .select2-selection--single .select2-selection__rendered { line-height: 34px; padding-left: 12px; }
+        .crm-page .select2-container .select2-selection--single .select2-selection__arrow { height: 34px; }
+        .crm-page .form-control:focus, .crm-page .select2-container--open .select2-selection--single { border-color: var(--hb-navy); box-shadow: 0 0 0 3px rgba(31, 78, 121, .12); }
+        .crm-page .btn { height: 36px; border-radius: 8px; font-weight: 600; }
+        .crm-page .btn-link { height: auto; }
+
+        /* Liste */
+        .crm-card .ui-jqgrid, .crm-card .ui-jqgrid-view { border: 0; }
+        .crm-card .ui-jqgrid .ui-jqgrid-htable th { height: 38px; background: #f8fafc; border-color: #e9edf3; color: #5b6b7f; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .crm-card .ui-jqgrid tr.jqgrow td { padding: 9px 10px; vertical-align: middle; white-space: normal; font-size: 13px; border-color: #eef1f5; background: transparent; }
+        .crm-card .ui-jqgrid tr.jqgrow { cursor: pointer; background: #fff; }
+        .crm-card .ui-jqgrid tr.jqgrow:hover { background: #f4f8fd; }
+        .crm-card .ui-jqgrid tr.jqgrow.ui-state-highlight, .crm-card .ui-jqgrid tr.jqgrow.ui-state-highlight td { background: #e8f1fb; color: var(--hb-text); }
+        .crm-sub { color: var(--hb-muted); font-size: 12px; }
+        .crm-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e8f1f9; color: #1d4f7c; white-space: nowrap; }
+
+        /* Form */
+        #modalCustomer .modal-content, #modalImport .modal-content { border: 0; border-radius: 14px; box-shadow: 0 20px 48px rgba(16, 24, 40, .22); }
+        #modalCustomer .modal-body { background: #f5f7fa; }
+        .crm-panel { margin-bottom: 12px; padding: 14px 16px 2px; background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; }
+        .crm-panel-title { margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--hb-navy); }
+        .crm-panel-title i { width: 18px; }
+        .crm-panel label:not(.custom-control-label) { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #5b6b7f; }
+        .crm-contacts { width: 100%; font-size: 13px; margin-bottom: 12px; }
+        .crm-contacts th, .crm-contacts td { padding: 7px 8px; border-bottom: 1px solid #eef1f5; }
+        .crm-contacts th { color: #5b6b7f; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+        .crm-contacts .btn-link { padding: 0 4px; }
+        @media (max-width: 767px) { .crm-wrap { padding: 12px; } }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block crm-page">
+<div class="autoheight">
+    <div class="container-fluid crm-wrap">
+        <h1 class="sr-only" data-tr="PAGE_TITLE">Müşteriler</h1>
+
+        <div class="crm-filter-bar form-row">
+            <div class="col-sm-6 col-lg-3">
+                <input type="search" id="SEARCH" class="form-control" placeholder="Firma no, müşteri, hekim veya şehir" autocomplete="off" aria-label="Firma no, müşteri, hekim veya şehir ara">
+            </div>
+            <div class="col-sm-6 col-lg"><select id="F_CUSTOMER_TYPE" name="F_CUSTOMER_TYPE" class="form-control" aria-label="Tür filtresi"></select></div>
+            <div class="col-sm-6 col-lg"><select id="F_ARRIVAL_TYPE" name="F_ARRIVAL_TYPE" class="form-control" aria-label="Geliş tipi filtresi"></select></div>
+            <div class="col-sm-6 col-lg"><select id="F_REP_USER_ID" name="F_REP_USER_ID" class="form-control" aria-label="Temsilci filtresi"></select></div>
+            <div class="col-sm-12 col-lg-3 d-flex" style="gap:6px">
+                <button type="button" id="btnImport" class="btn btn-outline-success" title="Excel'den aktar" hidden><i class="fas fa-upload"></i> Yükle</button>
+                <button type="button" id="btnExport" class="btn btn-outline-success" title="Listeyi Excel'e aktar (ekrandaki filtrelerle)" hidden><i class="fas fa-file-excel"></i> İndir</button>
+                <button type="button" id="btnNewCustomer" class="btn btn-primary"><i class="fas fa-plus"></i> <span data-tr="BTN_NEW_CUSTOMER">Yeni müşteri</span></button>
+            </div>
+        </div>
+
+        <div class="crm-card">
+            <table id="jqGrid"></table>
+            <div id="jqGridPager"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalImport" tabindex="-1" role="dialog" aria-labelledby="modalImportTitle">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalImportTitle">Excel'den aktar</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="crm-sub">Ritma'dan alınan <strong>Firmalar</strong> ya da <strong>KontakListesi</strong> dosyasını (.xlsx) seçin. Önce firmaları yükleyin.
+                    Önce ön izleme gösterilir; "Aktar" demeden hiçbir şey kaydedilmez.</p>
+                <input type="file" id="IMPORT_FILE" accept=".xlsx" class="form-control-file">
+                <div id="importPreview" class="mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Kapat</button>
+                <button type="button" id="btnImportRun" class="btn btn-primary" disabled><i class="fas fa-upload"></i> Aktar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCustomer" tabindex="-1" role="dialog" aria-labelledby="modalCustomerTitle">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalCustomerTitle">Müşteri</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="CUSTOMER_ID">
+                <section class="crm-panel">
+                    <h6 class="crm-panel-title"><i class="fas fa-building"></i> Genel</h6>
+                    <div class="form-row">
+                    <div class="form-group col-md-9">
+                        <label for="CUSTOMER_NAME">Müşteri adı</label>
+                        <input type="text" id="CUSTOMER_NAME" class="form-control" maxlength="200">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="CUSTOMER_CODE">Firma No</label>
+                        <input type="text" id="CUSTOMER_CODE" class="form-control" maxlength="20">
+                    </div>
+                    <div class="form-group col-md-12">
+                        <label for="OFFICIAL_TITLE">Resmi unvan</label>
+                        <input type="text" id="OFFICIAL_TITLE" class="form-control" maxlength="250">
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="CUSTOMER_TYPE">Tür</label>
+                        <select id="CUSTOMER_TYPE" name="CUSTOMER_TYPE" class="form-control" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="BRANCH_NAME">Branş</label>
+                        <input type="text" id="BRANCH_NAME" class="form-control" maxlength="100">
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="CUSTOMER_GROUP">Grup</label>
+                        <input type="text" id="CUSTOMER_GROUP" class="form-control" maxlength="50">
+                    </div>
+                    <div class="form-group col-md-6">
+                        <label for="REP_USER_ID">Satış temsilcisi</label>
+                        <select id="REP_USER_ID" name="REP_USER_ID" class="form-control" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="ARRIVAL_TYPE">Geliş tipi</label>
+                        <input type="text" id="ARRIVAL_TYPE" class="form-control" maxlength="30">
+                    </div>
+                    <div class="form-group col-md-2 d-flex align-items-end">
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="ACTIVE_FL">
+                            <label class="custom-control-label" for="ACTIVE_FL">Aktif</label>
+                        </div>
+                    </div>
+                    </div>
+                </section>
+
+                <section class="crm-panel">
+                    <h6 class="crm-panel-title"><i class="fas fa-phone"></i> İletişim</h6>
+                    <div class="form-row">
+                    <div class="form-group col-md-3">
+                        <label for="PHONE">Telefon</label>
+                        <input type="text" id="PHONE" class="form-control" maxlength="20">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="MOBILE_PHONE">GSM</label>
+                        <input type="text" id="MOBILE_PHONE" class="form-control" maxlength="20">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="EMAIL">E-posta</label>
+                        <input type="text" id="EMAIL" class="form-control" maxlength="150">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="SOCIAL_MEDIA">Sosyal medya</label>
+                        <input type="text" id="SOCIAL_MEDIA" class="form-control" maxlength="100">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="AUTHORIZED_NAME">Yetkili adı</label>
+                        <input type="text" id="AUTHORIZED_NAME" class="form-control" maxlength="150">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="COUNTRY">Ülke</label>
+                        <input type="text" id="COUNTRY" class="form-control" maxlength="50">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="CITY">Şehir</label>
+                        <input type="text" id="CITY" class="form-control" maxlength="50">
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="DISTRICT">İlçe</label>
+                        <input type="text" id="DISTRICT" class="form-control" maxlength="50">
+                    </div>
+                    <div class="form-group col-md-12">
+                        <label for="ADDRESS">Adres</label>
+                        <input type="text" id="ADDRESS" class="form-control" maxlength="500">
+                    </div>
+                    </div>
+                </section>
+
+                <section class="crm-panel">
+                    <h6 class="crm-panel-title"><i class="fas fa-file-invoice"></i> Ticari</h6>
+                    <div class="form-row">
+                    <div class="form-group col-md-4">
+                        <label for="TARIFF_NAME">Tarife</label>
+                        <input type="text" id="TARIFF_NAME" class="form-control" maxlength="200">
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="TAX_NO">Vergi no</label>
+                        <input type="text" id="TAX_NO" class="form-control" maxlength="20">
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="DISCOUNT_RATE">İskonto %</label>
+                        <input type="text" id="DISCOUNT_RATE" class="form-control" maxlength="15">
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="CREDIT_LIMIT">Borç limiti</label>
+                        <input type="text" id="CREDIT_LIMIT" class="form-control" maxlength="15">
+                    </div>
+                    </div>
+                </section>
+
+                <section class="crm-panel">
+                    <h6 class="crm-panel-title"><i class="fas fa-history"></i> Ritma geçmişi</h6>
+                    <div class="form-row">
+                    <div class="form-group col-6 col-md-2">
+                        <label for="HAS_STAFF">Personel var</label>
+                        <select id="HAS_STAFF" name="HAS_STAFF" class="form-control js-flag" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="HAS_OFFER">Teklif verildi</label>
+                        <select id="HAS_OFFER" name="HAS_OFFER" class="form-control js-flag" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="HAS_SALE">Satış yapıldı</label>
+                        <select id="HAS_SALE" name="HAS_SALE" class="form-control js-flag" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="HAS_CONTRACT">Sözleşme</label>
+                        <select id="HAS_CONTRACT" name="HAS_CONTRACT" class="form-control js-flag" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="HAS_PRODUCT">Ürün</label>
+                        <select id="HAS_PRODUCT" name="HAS_PRODUCT" class="form-control js-flag" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-6 col-md-2">
+                        <label for="BLACKLISTED">Kara liste</label>
+                        <select id="BLACKLISTED" name="BLACKLISTED" class="form-control js-flag" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-md-12 mb-0"><small class="crm-sub" id="ritmaInfo"></small></div>
+                    </div>
+                </section>
+
+                <section class="crm-panel">
+                    <h6 class="crm-panel-title"><i class="fas fa-sticky-note"></i> Not</h6>
+                    <div class="form-row">
+                    <div class="form-group col-md-12">
+                        <label for="NOTE">Not</label>
+                        <input type="text" id="NOTE" class="form-control" maxlength="500">
+                    </div>
+                    </div>
+                </section>
+
+                <!-- Hekim ve kişiler: müşteri kaydedildikten sonra açılır; her satır hemen kaydedilir -->
+                <div id="contactSection" class="crm-panel" hidden>
+                    <h6 class="crm-panel-title"><i class="fas fa-user-md"></i> Hekim ve kişiler</h6>
+                    <div class="table-responsive"><table class="crm-contacts">
+                        <thead><tr><th>Ad soyad</th><th>Cinsiyet</th><th>İş ünvanı</th><th>Branş / görev</th><th>Telefon</th><th>Ülke</th><th>Geliş tipi</th><th>Kayıt tarihi</th><th>Durum</th><th></th></tr></thead>
+                        <tbody id="contactRows"></tbody>
+                    </table></div>
+                    <input type="hidden" id="CONTACT_ID">
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><input type="text" id="CONTACT_NAME" class="form-control" maxlength="150" placeholder="Ad soyad" aria-label="Ad soyad"></div>
+                        <div class="form-group col-md-2"><input type="text" id="GENDER" class="form-control" maxlength="10" placeholder="Cinsiyet" aria-label="Cinsiyet"></div>
+                        <div class="form-group col-md-3"><input type="text" id="JOB_TITLE" class="form-control" maxlength="100" placeholder="İş ünvanı" aria-label="İş ünvanı"></div>
+                        <div class="form-group col-md-3"><input type="text" id="BRANCH" class="form-control" maxlength="100" placeholder="Branş / görev" aria-label="Branş / görev"></div>
+                        <div class="form-group col-md-2"><input type="text" id="CONTACT_PHONE" class="form-control" maxlength="20" placeholder="Telefon" aria-label="Kişi telefonu"></div>
+                        <div class="form-group col-md-2"><input type="text" id="CONTACT_COUNTRY" class="form-control" maxlength="50" placeholder="Ülke" aria-label="Kişi ülkesi"></div>
+                        <div class="form-group col-md-2"><input type="text" id="CONTACT_ARRIVAL_TYPE" class="form-control" maxlength="30" placeholder="Geliş tipi" aria-label="Kişi geliş tipi"></div>
+                        <div class="form-group col-md-1"><button type="button" id="btnContactSave" class="btn btn-outline-primary btn-block" title="Kişiyi kaydet"><i class="fas fa-check"></i></button></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btnCustomerDelete" class="btn btn-outline-danger mr-auto"><i class="fas fa-trash"></i> Sil</button>
+                <button type="button" class="btn btn-light" data-dismiss="modal">Kapat</button>
+                <button type="button" id="btnCustomerSave" class="btn btn-primary"><i class="fas fa-save"></i> Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="js/customer-1.0.0.js?v=1.9.0"></script>
+</body>
+</html>
