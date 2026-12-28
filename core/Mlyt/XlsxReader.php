@@ -58,7 +58,8 @@ final class XlsxReader
                 $col = self::columnIndex((string) $c['r']);
                 $type = (string) $c['t'];
                 if ($type === 's') {
-                    $val = $this->shared[(int) $c->v] ?? '';
+                    // Bazı dışa aktarımlar (Ritma) boş hücreyi t="s" ve <v> olmadan yazar: 0. ortak metin sanılmasın
+                    $val = isset($c->v) ? ($this->shared[(int) $c->v] ?? '') : '';
                 } elseif ($type === 'inlineStr') {
                     $val = self::text($c->is);
                 } else {

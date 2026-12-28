@@ -18,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final class FormAccess
 {
-    public const ENFORCED_APPS = ['biolab-maliyet', 'hb-elektroforez', 'biolab-kvkk', 'biolab-saha-takip', 'biolab-inventory-management'];
+    public const ENFORCED_APPS = ['biolab-maliyet', 'hb-elektroforez', 'biolab-kvkk', 'biolab-saha-takip', 'biolab-inventory-management', 'biolab-crm'];
 
     public function __construct(private EntityManagerInterface $em) {}
 
