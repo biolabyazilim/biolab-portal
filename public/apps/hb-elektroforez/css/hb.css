@@ -130,6 +130,31 @@ body {
 .hb-main-frame { flex: 1; width: 100%; border: 0; background: var(--hb-bg); }
 .hb-app-page { height: 100vh; }
 
+/* Ekran genişliği (Pano, Numune kabul, İş listesi, Onay, Raporlar): kenarlar üst bardaki logoyla aynı hizada */
+.hb-wrap { max-width: 1800px; margin: 0; padding: 20px 32px 32px; }
+@media (max-width: 767px) { .hb-wrap { padding: 12px; } }
+
 /* Çerçeve içinde açılan ekranlar */
 .hb-frame-page { min-height: 100%; padding: 24px 32px; background: var(--hb-bg); }
 @media (max-width: 575px) { .hb-frame-page { padding: 16px; } }
+
+/* Hemogram ve demir değerleri (js/labValues.js) */
+.hb-lab { container-type: inline-size; }
+.hb-lab-group + .hb-lab-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hb-border); }
+.hb-lab-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.hb-lab-title { margin-right: auto; font-size: 13px; font-weight: 700; color: var(--hb-navy); }
+.hb-lab-head label { margin: 0; font-size: 12px; font-weight: 400; color: var(--hb-muted); }
+.hb-lab .hb-lab-head .hb-lab-date { width: 112px; }
+.hb-lab-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@container (max-width: 419px) { .hb-lab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hb-lab-grid label { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.hb-lab-unit { font-weight: 400; color: var(--hb-muted); }
+.hb-lab .form-control.form-control-sm { height: 34px; font-size: 13px; }
+.hb-lab-cell { position: relative; }
+.hb-lab-calc { height: 34px; padding: 0 8px; border-radius: 6px; background: var(--hb-bg); font-size: 13px; font-weight: 600; line-height: 34px; }
+.hb-lab-flag { font-size: 11px; font-weight: 600; color: var(--hb-danger); }
+.hb-lab-cell .hb-lab-flag { position: absolute; right: 8px; top: 0; line-height: 34px; }
+.hb-lab-cell.is-flagged .form-control { padding-right: 54px; border-color: var(--hb-danger); }
+.hb-lab-view { font-size: 13px; }
+.hb-lab-view th { padding: 6px 0 2px; font-size: 12px; color: var(--hb-navy); }
+.hb-lab-view td { padding: 2px 8px 2px 0; }

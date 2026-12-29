@@ -14,11 +14,10 @@
     <link rel="stylesheet" href="../../../lib/plugins/datetimepicker-4.17.47/css/bootstrap-datetimepicker.min.css">
     <link rel="stylesheet" href="../../../lib/plugins/dataTables-1.10.20/DataTables-1.10.20/css/dataTables.bootstrap4.min.css">
     <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
-    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.4">
 
     <style>
         body.rp-page { background: var(--hb-bg); color: var(--hb-text); font-family: var(--hb-font); font-size: 14px; }
-        .rp-wrap { max-width: 1320px; padding: 20px 24px 32px; }
         .rp-mono { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; }
         .rp-sub { color: var(--hb-muted); font-size: 12px; }
 
@@ -33,10 +32,17 @@
         .rp-filters .rp-date { width: 150px; flex-wrap: nowrap; }
         .rp-filters .datepickerbutton { cursor: pointer; }
         .rp-filters .rp-block { width: 220px; }
-        .rp-filters .form-control, .rp-filters .input-group-text { height: 34px; font-size: 13px; }
+        .rp-filters .form-control, .rp-filters .rp-date .form-control, .rp-filters .input-group-text { height: 34px; font-size: 13px; }
+        .rp-filters .btn { height: 34px; }
         .rp-info { margin: -6px 0 10px; }
 
         .rp-card { background: #fff; border: 1px solid var(--hb-border); border-radius: 10px; overflow: hidden; }
+        /* Sayfa değil tablo kayar: başlık ve filtre yerinde, sütun adları üstte sabit kalır */
+        .rp-page .hb-wrap { display: flex; flex-direction: column; height: 100vh; padding-bottom: 20px; }
+        .rp-page .hb-wrap > * { flex: none; }
+        .rp-page .hb-wrap > .rp-card { flex: 0 1 auto; display: flex; min-height: 260px; }
+        .rp-card .table-responsive { overflow: auto; }
+        .rp-table thead th { position: sticky; top: -1px; z-index: 2; box-shadow: inset 0 -1px 0 var(--hb-border); }
         .rp-table { width: 100%; margin: 0; font-size: 13px; }
         .rp-table thead th { padding: 10px 10px; border-bottom: 1px solid var(--hb-border); background: #fafbfc; color: var(--hb-muted);
                              font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
@@ -61,14 +67,14 @@
         .rp-rev-table td { padding: 5px 8px; border-top: 1px solid #e6eaf0; }
         .rp-rev-table tr.is-current td { font-weight: 600; }
 
-        @media (max-width: 767px) { .rp-wrap { padding: 12px; } .rp-hide-sm { display: none; } .rp-filters .rp-q { width: 100%; } }
+        @media (max-width: 767px) { .rp-hide-sm { display: none; } .rp-filters .rp-q { width: 100%; } }
     </style>
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
 </head>
 
 <body class="frame-block rp-page">
 <div class="autoheight">
-    <div class="container-fluid rp-wrap">
+    <div class="container-fluid hb-wrap">
 
         <div class="rp-head">
             <h1 class="rp-title" data-tr="PAGE_TITLE">Raporlar</h1>
@@ -180,6 +186,6 @@
 <script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
-<script src="js/report-1.0.0.js?v=1.0.1"></script>
+<script src="js/report-1.0.0.js?v=1.0.3"></script>
 </body>
 </html>

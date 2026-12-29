@@ -178,8 +178,8 @@ Uzman onaylamadan önce kurallar sunucuda yeniden çalıştırılır.
 | Test | Aralık | Açıklama |
 |---|---|---|
 | HbA | 95.8 – 98.0 | < 1 yaşta yazılmaz |
-| HbA2 | 2.0 – 3.5 | 3.5 ve üstü ▲ (kurallarla aynı sınır) |
-| HbF | 0.0 – 2.0 | ≥ 6 yaşta; daha küçüklerde yaşa göre tablo |
+| HbA2 | 2.0 – 3.5 | 3.5'in üstü ▲; 3.5 referans içi (29.12.2026'da algoritmayla eşitlendi) |
+| HbF | 0.0 – 2.0 | 6 yaş + 1 günden itibaren; daha küçüklerde yaşa göre tablo (bölüm 9). Üst sınıra eşit değer referans içi |
 
 - Aralık dışı değerler ▲ / ▼ ile işaretlenir.
 - Numune türü: Tam Kan (EDTA).
@@ -204,6 +204,31 @@ Uzman onaylamadan önce kurallar sunucuda yeniden çalıştırılır.
 - Ancak kurum kodu olmadığı için kullanılamıyor.
 - Hasta bilgileri numune kabulde elle girilmeye devam eder.
 
+## 14. Hemogram ve demir değerleri (29.12.2026)
+
+Uzman isteği: hemogram, demir, demir bağlama ve ferritin sonucu olan hastalarda bu değerlere yönelik yorum yapılabilmesi.
+**Yapılan:** değerlerin girişi, saklanması ve işaretlenmesi. **Yapılmayan:** değerlere göre yorum cümlesi ve rapor PDF'inde gösterim (uzman cevabı bekleniyor).
+
+- **Alanlar:** Hb, RBC, MCV, MCH, hemogram tarihi; serum demir, TDBK, ferritin, demir tarihi. Hepsi isteğe bağlı. TSAT = serum demir / TDBK × 100, elle girilmez.
+- **Giriş yerleri:** numune kabul (isteğe bağlı bölüm), iş listesi ("Hemogram · demir" sütunu), uzman onay ekranı. Aynı kayıt (`sample_lab_value`, numune başına bir).
+- **Onay:** Boş alan onayı engellemez. Ekrandaki değerler onayla birlikte kaydedilir; raporda kopyası saklanır (`sample_report.LAB_VALUES_JSON`).
+- **Onaydan sonra:** Değer yalnızca "Düzeltme yap" ile değişir (yeni revizyon). Eski revizyon kendi değerlerini korur.
+- **Aynı anda düzenleme:** Değerler başka ekranda değiştiyse kayıt reddedilir, üzerine yazılmaz.
+- **Düşük / yüksek işareti** (blok metinlerindeki sınırlar):
+
+| | B grubu | C grubu |
+|---|---|---|
+| Hb (g/dL) | < 11 | 6–11 yaş < 11,5; 12–14 yaş < 12; 15 yaş ve üstü kadın < 12, erkek < 13 |
+| MCV (fL) | < 75 | 6–11 yaş < 77; 12 yaş ve üstü < 80 |
+| MCH (pg) | < 25 | 6–17 yaş < 25; 18 yaş ve üstü < 27 |
+| Serum demir (µg/dL) | < 50 | < 60 |
+| Ferritin (ng/mL) | < 12 | < 15 |
+| TDBK (µg/dL) | > 400 | > 400 |
+| TSAT (%) | < 16 | < 16 |
+
+- A grubu ve RBC için belgede sınır yok, işaret konmaz.
+- Kod: `core/Hb/HbLabValues.php`, ortak form `public/apps/hb-elektroforez/js/labValues.js`, migration `Version20261229100000`.
+
 ## Açık sorular (uzmana sorulacak)
 
 26.11.2026'da cevaplandı:
@@ -212,4 +237,11 @@ Uzman onaylamadan önce kurallar sunucuda yeniden çalıştırılır.
 3. **A4 uyarısı:** Yalnızca uzman ekranında uyarı notu; rapora girmez (bölüm 5).
 4. **VN:** A bloğunun yerine geçmez; uzman uygun görürse açıklama olarak eklenir (bölüm 4).
 
-Şu an açık soru yok.
+Hemogram / demir (bölüm 14) için sorulacaklar:
+1. Değerlere göre hangi yorum cümleleri yazılsın?
+2. Bu yorum bloktaki genel hemogram / demir paragrafının yerine mi geçsin, sonuna mı eklensin?
+3. 1 yaş altı (A grubu) için hangi sınırlar kullanılsın?
+4. C9 metninde MCV < 70 ve MCH < 23, diğer C bloklarında farklı sınırlar var. Bilerek mi?
+5. "Demir bağlama" TDBK mı, UIBC (SDBK) mi?
+6. Hemogram ile Hb elektroforezi arasında en fazla kaç gün olabilir?
+7. Değerler rapor PDF'inde tablo olarak görünsün mü?

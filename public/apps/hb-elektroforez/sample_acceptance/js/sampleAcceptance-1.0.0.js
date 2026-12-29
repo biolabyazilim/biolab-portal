@@ -40,12 +40,11 @@ $.DLNFrame = {
         scannerMaxAvgMs: 35,
         scannerMinLength: 6,
         dateFormat: 'DD.MM.YYYY',
-        // Yaşa göre algoritma grubu. Büyükten küçüğe sıralı; ilk uyan grup seçilir.
-        // Sınırlar algoritma belgesinden (hplcalgoson01.06): A < 1 yaş, B 1–6 yaş, C ≥ 6 yaş. Sunucuda: HbReportRules::ageGroup
+        // Algoritma grubu (sunucudaki HbReportRules::ageGroup ile aynı): A 12 ay 0 güne, B 6 yaş 0 güne kadar (dahil)
         algorithmGroups: [
-            { code: 'C', minMonths: 72, label: 'C (≥ 6 yaş)' },
-            { code: 'B', minMonths: 12, label: 'B (1–6 yaş)' },
-            { code: 'A', minMonths: 0,  label: 'A (< 1 yaş)' }
+            { maxMonths: 12, label: 'A grubu' },
+            { maxMonths: 72, label: 'B grubu' },
+            { maxMonths: null, label: 'C grubu' }
         ],
         // Numune red nedenleri. TODO: laboratuvarın kendi listesi netleşince güncellenecek.
         rejectReasons: ['Hemolizli', 'Pıhtılı', 'Yetersiz miktar', 'Yanlış tüp', 'Etiket / barkod hatalı', 'Diğer']
@@ -58,6 +57,7 @@ $.DLNFrame = {
         $t.setEventBarcode();
         // D.Sys düzeni: dil dosyaları yüklenince 'langLoaded' tetiklenir, grid orada kurulur (setEvent)
       //  $.DLN.LangManager.loadLanguageResource(['general.json', 'sample_acceptance/sampleAcceptance-1.0.0.json']);
+        HbLab.render($('#labFields'));
         $t.setValidation();
         $t.loadUser();
        // $t.renderTodayList();
@@ -115,6 +115,10 @@ $.DLNFrame = {
 
         $('#btnSave').click($t.clickSave);
         $('#btnReject').click($t.clickReject);
+        $('#btnNew').click($t.clearEditForm);
+
+        // Form kartı uzayıp kısaldıkça (barkod bilgisi, hemogram bölümü, hata satırları) liste de ona uyar
+        if (window.ResizeObserver) { new ResizeObserver($t.fitGrid).observe(document.getElementById('saFormCard')); }
         $('#btnRejectConfirm').click($t.clickRejectConfirm);
 
     },
@@ -262,9 +266,9 @@ $.DLNFrame = {
             ],
             pager: '#jqGridPager',
             fluidHeight:false,
-            height:'143',
-            rowNum: 5,
-            rowList: [5,10, 20, 30, 40, 50],
+            height: 300,   // asıl yükseklik fitGrid'de: form kartıyla aynı hizada biter
+            rowNum: 20,
+            rowList: [10, 20, 30, 40, 50],
             postData:{
               //  PATIENT_ID:$d.clientId
             },
@@ -275,6 +279,8 @@ $.DLNFrame = {
                 $t.getSelectedId();
             },
             gridComplete: function () {
+                $('.js-today-count').text($(this).jqGrid('getGridParam', 'records') || 0);
+                $t.fitGrid();
                 // const $this = $(this);
                 // $this.find(".btnSel").click(function () {
                 //     const selectedRow = $this.jqGrid().getRowData($(this).attr("data-id"));
@@ -300,6 +306,16 @@ $.DLNFrame = {
 
         })
     },
+    // Liste kartı form kartıyla aynı yükseklikte biter; dar ekranda (alt alta) sabit yükseklik
+    fitGrid: function () {
+        const $body = $('#gbox_jqGrid .ui-jqgrid-bdiv');
+        if (!$body.length) { return; }
+        const sideBySide = $('#saListCard').offset().left > $('#saFormCard').offset().left + 10;
+        const rest = $('#saListCard').outerHeight() - $body.outerHeight();
+        const height = sideBySide ? Math.max(300, $('#saFormCard').outerHeight() - rest) : 300;
+        if (Math.abs(height - $body.outerHeight()) > 1) { $('#jqGrid').jqGrid('setGridHeight', height); }
+    },
+
     clickQGrid: function() {
         const $t = $.DLNFrame;
         const $d = $t.data;
@@ -379,10 +395,38 @@ $.DLNFrame = {
             ? moment(data['mt_birthDate'], 'YYYY-MM-DD HH:mm:ss').format($t.opt.dateFormat)
             : '');
         $t.updateAge();
+        $t.loadLabValues(data['mt_sampleAcceptanceId']);
+
+        $('#saFormTitle').text('Numune düzenle');
+        $('#btnNew').prop('hidden', false);
 
         // Red düğmesi: sadece reddedilebilir durumda (sonuç bekleniyor / onay bekliyor / tekrar çalışma)
         $t.data.selectedStatus = data['mt_status'];
         $('#btnReject').prop('hidden', ['WAITING', 'RESULTED', 'RERUN'].indexOf(data['mt_status']) === -1);
+    },
+
+    // Kayıtlı numunenin hemogram / demir değerleri; onaylı ya da reddedilmiş numunede salt okunur
+    loadLabValues: function (id) {
+        const $box = $('#labFields');
+        HbLab.fill($box, null);
+        HbLab.enable($box, false);   // değerler gelmeden yazılmasın
+        $.ajaxq('frame', {
+            url: proxyPath + modulePath + 'getLabValues',
+            type: 'POST',
+            dataType: 'json',
+            data: { SAMPLE_ACCEPTANCE_ID: id },
+            success: function (result) {
+                if (String($('#SAMPLE_ACCEPTANCE_ID').val()) !== String(id)) { return; }   // bu arada başka kayıt seçildi
+                if (!result || result['resCode'] !== 0) {
+                    $.fn.ntyi({ type: 'error', layout: 'topRight', text: (result && result['resMsg']) || 'Hemogram / demir değerleri alınamadı.' });
+                    return;
+                }
+                const lab = result['records'];
+                HbLab.fill($box, lab);
+                HbLab.enable($box, lab.canEdit);
+                $('#labSection').prop('open', HbLab.hasAny(lab));
+            }
+        });
     },
 
     /* ---------- Numune reddi ---------- */
@@ -455,7 +499,7 @@ $.DLNFrame = {
                 PATIENT_NAME: 'Ad soyad girin.',
                 FILE_NO: 'Dosya no girin.',
                 GENDER_ID: 'Cinsiyet seçin.',
-           //     BIRTH_DATE: { required: 'Doğum tarihi girin.' }
+                BIRTH_DATE: { required: 'Doğum tarihi girin.' }
             },
             submitHandler: function () {
                 $t.save();
@@ -539,10 +583,12 @@ $.DLNFrame = {
         const months = totalMonths % 12;
         const ageText = years > 0 ? years + ' yıl ' + months + ' ay' : months + ' ay';
 
-        const group = $t.opt.algorithmGroups.find(function (g) { return totalMonths >= g.minMonths; });
+        const group = $t.opt.algorithmGroups.find(function (g) {
+            return g.maxMonths === null || !moment().isAfter(birth.clone().add(g.maxMonths, 'months'), 'day');
+        });
 
         $('#ageInfo .js-age').text(ageText);
-        $('#ageInfo .js-algorithm').text(group ? group.label : 'tanımlı değil');
+        $('#ageInfo .js-algorithm').text(group.label);
         $('#ageInfo').prop('hidden', false);
     },
 
@@ -693,11 +739,16 @@ $.DLNFrame = {
         $($o.editFormSA +' input:hidden').val(null);
         $($o.editFormSA +' select').val(null).change();
         $($o.editFormSA).find('.valid').removeClass('valid').closest('.form-group').removeClass('has-error has-success');
+        HbLab.fill($('#labFields'), null);
+        HbLab.enable($('#labFields'), true);
+        $('#labSection').prop('open', false);
         $('#jqGrid').jqGrid('resetSelection');
         $('#BARCODE_MANUAL_FL').val('N');
         $t.resetBarcodeState();
         $('#ageInfo').prop('hidden', true);
         $('#btnReject').prop('hidden', true);
+        $('#saFormTitle').text('Yeni numune');
+        $('#btnNew').prop('hidden', true);
         $t.data.selectedStatus = null;
         $('#BARCODE').trigger('focus');
 

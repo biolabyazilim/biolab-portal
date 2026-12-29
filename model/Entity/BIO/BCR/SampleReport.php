@@ -94,6 +94,9 @@ class SampleReport
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $warningsJson = null;          // WARNINGS_JSON (onayda gösterilen uyarılar)
 
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $labValuesJson = null;         // LAB_VALUES_JSON (onay anındaki hemogram / demir değerleri; girilmediyse NULL)
+
     #[ORM\ManyToOne(targetEntity: AppUser::class)]
     #[ORM\JoinColumn(name: 'APPROVED_BY', referencedColumnName: 'USER_ID', nullable: true)]
     private ?AppUser $approvedBy = null;           // APPROVED_BY → mng_user
@@ -178,6 +181,10 @@ class SampleReport
 
     public function getWarnings(): array                    { return $this->warningsJson ? (json_decode($this->warningsJson, true) ?: []) : []; }
     public function setWarnings(array $w): self             { $this->warningsJson = json_encode($w, JSON_UNESCAPED_UNICODE); return $this; }
+
+    // HbLabValues::toArray() kopyası; değer girilmeden onaylandıysa null
+    public function getLabValues(): ?array                 { return $this->labValuesJson ? (json_decode($this->labValuesJson, true) ?: null) : null; }
+    public function setLabValues(?array $v): self          { $this->labValuesJson = $v === null ? null : json_encode($v, JSON_UNESCAPED_UNICODE); return $this; }
 
     public function getApprovedBy(): ?AppUser               { return $this->approvedBy; }
     public function getApprovedAt(): \DateTimeImmutable     { return $this->approvedAt; }

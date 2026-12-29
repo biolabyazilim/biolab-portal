@@ -92,6 +92,9 @@ $.DLNFrame = {
             $t.updateEditedState();
         });
 
+        HbLab.render($('#labFields'));
+        $('#btnLabSave').on('click', $t.saveLab);
+
         $('#btnApprove').on('click', $t.clickApprove);
         $('#btnPreview').on('click', $t.previewPdf);
         $('#rrView').on('click', '.btnReportPdf', function (e) { e.preventDefault(); $t.openReportPdf(Number($(this).data('id')), false); });
@@ -138,6 +141,7 @@ $.DLNFrame = {
                 $d.review = result['records'];
                 $('#EXPERT_NOTE').val('');   // düzeltmede geçerli revizyondan, yeni onayda boş gelir
                 $t.renderPatient();
+                HbLab.fill($('#labFields'), $d.review.labValues);
 
                 const current = $t.currentReport();
                 if (current) {
@@ -173,6 +177,10 @@ $.DLNFrame = {
             $t.renderView(current);
         } else {
             const revising = !!current;
+            // Onaylı numunede değer yalnız düzeltmeyle birlikte kaydedilir
+            HbLab.fill($('#labFields'), $d.review.labValues);
+            $('#btnLabSave').prop('hidden', revising);
+            $('#rrLabHint').text((revising ? 'Düzeltmeyle birlikte kaydedilir. ' : 'Onayda rapor kaydına da yazılır. ') + 'Yorum metnine otomatik eklenmez.');
             $('#rrRevisionWrap').prop('hidden', !revising);
             $('#btnCancelRevision').prop('hidden', !revising);
             $('#btnRerun').prop('hidden', revising || !s.canRerun);
@@ -631,7 +639,7 @@ $.DLNFrame = {
             url: proxyPath + modulePath + 'setApprove',
             type: 'POST',
             dataType: 'json',
-            data: {
+            data: $.extend(HbLab.data($('#labFields')), {
                 ID: $d.id,
                 DEVICE_RESULT_ID: $d.runId,
                 HBA: $('#HBA').length ? $('#HBA').val() : '',
@@ -644,7 +652,7 @@ $.DLNFrame = {
                 CONFIRMED: $('#CONFIRMED').prop('checked') ? 1 : 0,
                 REVISION_REASON: $('#REVISION_REASON').val(),
                 PEAK_MARKS: $t.peakMarksText()
-            },
+            }),
             beforeSend: function () { $('#btnApprove').prop('disabled', true); $('#rrMsg').prop('hidden', true); },
             success: function (result) {
                 if (result && result['resCode'] === 0) {
@@ -657,6 +665,29 @@ $.DLNFrame = {
                 }
             },
             error: function () { $('#btnApprove').prop('disabled', false); }
+        });
+    },
+
+    // Hemogram / demir: onaylamadan da kaydedilebilir (onayda ekrandaki değerler zaten kaydedilir)
+    saveLab: function () {
+        const $t = $.DLNFrame;
+        const $d = $t.data;
+        $.ajaxq('frame', {
+            url: proxyPath + modulePath + 'setLabValues',
+            type: 'POST',
+            dataType: 'json',
+            data: $.extend({ ID: $d.id }, HbLab.data($('#labFields'))),
+            beforeSend: function () { $('#btnLabSave').prop('disabled', true); },
+            success: function (result) {
+                const ok = result && result['resCode'] === 0;
+                $.fn.ntyi({ type: ok ? 'information' : 'error', layout: 'topRight', text: (result && result['resMsg']) || 'Kaydedilemedi.' });
+                if (ok) {
+                    $d.review.labValues = result['resObject'];
+                    HbLab.fill($('#labFields'), $d.review.labValues);
+                }
+            },
+            error: function () { $.fn.ntyi({ type: 'error', layout: 'topRight', text: 'Kaydedilemedi.' }); },
+            complete: function () { $('#btnLabSave').prop('disabled', false); }
         });
     },
 
@@ -706,6 +737,8 @@ $.DLNFrame = {
             '<tr><td class="rr-label">Bloklar</td><td>' + esc(rp.selectedBlocks) +
                 (rp.suggestedBlocks !== rp.selectedBlocks ? ' <span class="rr-sub">(öneri: ' + esc(rp.suggestedBlocks) + ')</span>' : '') + '</td></tr>' +
             '</table></div></div>' +
+            (HbLab.hasAny(rp.labValues) ? '<div class="rr-card"><div class="rr-card-head"><span>Hemogram ve demir</span><span class="rr-sub">onay anındaki değerler</span></div>' +
+                '<div class="rr-card-body">' + HbLab.viewHtml(rp.labValues) + '</div></div>' : '') +
             '<div class="rr-card"><div class="rr-card-head"><span>Algoritma yorumu</span>' +
                 (rp.commentEdited ? '<span class="rr-badge rr-badge-warn">Blok metni düzenlendi</span>' : '') +
             '</div><div class="rr-card-body rr-comment-view">' + esc(rp.comment) + '</div></div>' +
