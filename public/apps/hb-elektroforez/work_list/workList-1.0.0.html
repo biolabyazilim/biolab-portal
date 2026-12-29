@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="../../../lib/plugins/datetimepicker-4.17.47/css/bootstrap-datetimepicker.min.css">
     <link rel="stylesheet" href="../../../lib/plugins/dataTables-1.10.20/DataTables-1.10.20/css/dataTables.bootstrap4.min.css">
     <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
-    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.4">
     <!--[if lt IE 9]>
     <script src="../../../lib/plugins/html5shiv-3.7.3/html5shiv.min.js"></script>
     <script src="../../../lib/plugins/respond-1.4.2/respond.min.js"></script>
@@ -22,7 +22,6 @@
 
     <style>
         body.wl-page { background: var(--hb-bg); color: var(--hb-text); font-family: var(--hb-font); font-size: 14px; }
-        .wl-wrap { max-width: 1240px; padding: 20px 24px 32px; }
 
         /* Başlık + tarih + çekme */
         .wl-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
@@ -82,7 +81,7 @@
                    border: 1px solid var(--hb-border); border-radius: 8px; background: #fff; font-size: 13px; }
         .wl-match-result { padding: 10px 12px; border-radius: 6px; background: var(--bl-warning-bg); }
 
-        @media (max-width: 767px) { .wl-wrap { padding: 12px; } .wl-hide-sm { display: none; } }
+        @media (max-width: 767px) { .wl-hide-sm { display: none; } }
     </style>
     <!-- Biolab ortak tema: en son yüklenir (bootstrap düğme rengini kurumsal renge çeker) -->
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -90,7 +89,7 @@
 
 <body class="frame-block wl-page">
 <div class="autoheight">
-    <div class="container-fluid wl-wrap">
+    <div class="container-fluid hb-wrap">
 
         <div class="wl-head">
             <h1 class="wl-title" data-tr="PAGE_TITLE">İş listesi</h1>
@@ -159,7 +158,7 @@
     <tr>
         {{#if selectable}}<th class="wl-check"><input type="checkbox" id="wlCheckAll" title="Tümünü seç"></th>{{/if}}
         <th>Barkod</th><th>Hasta · yaş</th><th class="wl-hide-sm">Dosya no</th><th>Kabul</th>
-        <th>HbA2</th><th>HbF</th><th>A1c</th><th>Blok</th><th>Dikkat</th><th>Durum</th><th></th>
+        <th>HbA2</th><th>HbF</th><th>A1c</th><th>Blok</th><th>Hemogram · demir</th><th>Dikkat</th><th>Durum</th><th></th>
     </tr>
 </script>
 <script id="wlSampleRows-template" type="text/x-handlebars-template">
@@ -174,6 +173,7 @@
         <td class="wl-mono {{#if fHigh}}wl-val-high{{/if}}">{{fText}}</td>
         <td class="wl-mono">{{a1cText}}</td>
         <td>{{#if blockText}}<span class="wl-badge {{blockCls}}">{{blockText}}</span>{{/if}}</td>
+        <td class="text-nowrap">{{#if hasHemogram}}<span class="wl-badge wl-badge-ok">Hemogram</span>{{/if}}{{#if hasIron}}<span class="wl-badge wl-badge-ok">Demir</span>{{/if}}{{#if canEditLab}}<button type="button" class="btn btn-sm btn-link p-0 btnLab" data-id="{{sampleAcceptanceId}}" title="Hemogram ve demir değerlerini gir">{{labText}}</button>{{/if}}</td>
         <td>{{#each flags}}<span class="wl-badge {{cls}}" title="{{title}}">{{text}}</span>{{/each}}</td>
         <td><span class="wl-badge {{statusCls}}">{{statusText}}</span></td>
         <td class="text-right">{{#if canReview}}<button type="button" class="btn btn-sm btn-primary wl-btn-row btnReview" data-id="{{sampleAcceptanceId}}">{{reviewText}}</button>{{/if}}</td>
@@ -233,6 +233,23 @@
     {{/each}}
 </script>
 
+<!-- Hemogram ve demir değerleri (alanlar: ../js/labValues.js) -->
+<div class="modal fade" id="modalLab" tabindex="-1" role="dialog" aria-labelledby="modalLabTitle">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalLabTitle">Hemogram ve demir · <span class="js-lab-sample"></span></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body"><div id="labFields"></div></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Vazgeç</button>
+                <button type="button" id="btnLabSave" class="btn btn-primary">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Kabulü olmayan sonucu bir kabule elle bağlama -->
 <div class="modal fade" id="modalMatch" tabindex="-1" role="dialog" aria-labelledby="modalMatchTitle">
     <div class="modal-dialog modal-dialog-centered" role="document">
@@ -278,6 +295,7 @@
 <script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
 <script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
-<script src="js/workList-1.0.0.js?v=1.0.13"></script>
+<script src="../js/labValues.js?v=1.0.1"></script>
+<script src="js/workList-1.0.0.js?v=1.0.15"></script>
 </body>
 </html>

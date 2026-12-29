@@ -37,7 +37,7 @@ $.DLNFrame = {
         autoFetchMs: 5 * 60 * 1000,
         reportBatch: 30,    // bir turda en fazla bu kadar rapor istenir (cihazı yormamak için); kalanı sonraki turda
         dateFormat: 'DD.MM.YYYY',
-        // Tabloda kırmızı gösterim eşikleri. Yalnızca görsel uyarıdır; klinik eşikleri uzmanlar belirleyecek.
+        // Tabloda kırmızı gösterim: bu değerlerin üstü (eşit değer referans içi). Yalnızca görsel uyarıdır.
         a2High: 3.5,
         fHigh: 2.0
     },
@@ -111,6 +111,55 @@ $.DLNFrame = {
         $('#wlBody').on('click', '.btnMatch', function () { $t.clickMatch(Number($(this).data('id'))); });
         $('#wlBody').on('click', '.btnNewAcceptance', function () { $t.openNewAcceptance(String($(this).data('sample-id'))); });
         $('#btnMatchConfirm').on('click', $t.clickMatchConfirm);
+
+        // Hemogram / demir girişi (onaydan önce)
+        HbLab.render($('#labFields'));
+        $('#wlBody').on('click', '.btnLab', function () { $t.openLab(Number($(this).data('id'))); });
+        $('#btnLabSave').on('click', $t.saveLab);
+    },
+
+    /* ---------- Hemogram ve demir ---------- */
+
+    openLab: function (id) {
+        const $t = $.DLNFrame;
+        const s = ($t.data.list.samples || []).filter(function (x) { return x.sampleAcceptanceId === id; })[0];
+        if (!s) { return; }
+        $.ajaxq('frame', {
+            url: proxyPath + modulePath + 'getLabValues',
+            type: 'POST',
+            dataType: 'json',
+            data: { ID: id },
+            success: function (result) {
+                if (!result || result['resCode'] !== 0) {
+                    $.fn.ntyi({ type: 'error', layout: 'topRight', text: (result && result['resMsg']) || 'Değerler alınamadı.' });
+                    return;
+                }
+                $t.data.labId = id;
+                $('.js-lab-sample').text(s.barcode + ' ' + s.patientName);
+                HbLab.fill($('#labFields'), result['records']);
+                HbLab.enable($('#labFields'), result['records'].canEdit);
+                $('#btnLabSave').prop('disabled', !result['records'].canEdit);
+                $('#modalLab').modal('show');
+            }
+        });
+    },
+
+    saveLab: function () {
+        const $t = $.DLNFrame;
+        $.ajaxq('frame', {
+            url: proxyPath + modulePath + 'setLabValues',
+            type: 'POST',
+            dataType: 'json',
+            data: $.extend({ ID: $t.data.labId }, HbLab.data($('#labFields'))),
+            beforeSend: function () { $('#btnLabSave').prop('disabled', true); },
+            success: function (result) {
+                const ok = result && result['resCode'] === 0;
+                $.fn.ntyi({ type: ok ? 'information' : 'error', layout: 'topRight', text: (result && result['resMsg']) || 'Kaydedilemedi.' });
+                if (ok) { $('#modalLab').modal('hide'); $t.loadList(); }
+            },
+            error: function () { $.fn.ntyi({ type: 'error', layout: 'topRight', text: 'Kaydedilemedi.' }); },
+            complete: function () { $('#btnLabSave').prop('disabled', false); }
+        });
     },
 
     /* ---------- Kabulü olmayan sonuç ---------- */
@@ -416,7 +465,7 @@ $.DLNFrame = {
         }
 
         $('#wlHead').html(headTpl({ selectable: selectable }));
-        $('#wlBody').html(rows.length ? rowsTpl(rows) : '<tr class="wl-empty"><td colspan="' + (selectable ? 12 : 11) + '">Bu sekmede kayıt yok.</td></tr>');
+        $('#wlBody').html(rows.length ? rowsTpl(rows) : '<tr class="wl-empty"><td colspan="' + (selectable ? 13 : 12) + '">Bu sekmede kayıt yok.</td></tr>');
         $('#wlBulk').prop('hidden', !selectable || !rows.length);
         $t.updateBulkBar();
     },
@@ -498,8 +547,8 @@ $.DLNFrame = {
             .forEach(function (c) { flags.push({ cls: 'wl-badge-warn', text: c }); });
         $t.reportFlags(s.runs || []).forEach(function (f) { flags.push(f); });
 
-        const a2High = $t.toNumber(run.a2) !== null && $t.toNumber(run.a2) >= $t.opt.a2High;
-        const fHigh  = $t.toNumber(run.f)  !== null && $t.toNumber(run.f)  >= $t.opt.fHigh;
+        const a2High = $t.toNumber(run.a2) !== null && $t.toNumber(run.a2) > $t.opt.a2High;
+        const fHigh  = $t.toNumber(run.f)  !== null && $t.toNumber(run.f)  > $t.opt.fHigh;
 
         return $.extend({}, s, {
             ageText: s.ageYears > 0 ? s.ageYears + ' y' : (s.ageMonths + ' ay'),
@@ -512,6 +561,7 @@ $.DLNFrame = {
             fHigh: fHigh,
             flags: flags,
             attention: flags.length > 0 || a2High || fHigh ? 1 : 0,
+            labText: s.hasHemogram || s.hasIron ? 'düzenle' : '+ gir',
             statusText: ($d.lang && $d.lang['STATUS_' + s.status]) || s.status,
             statusCls: s.status === 'WAITING' ? 'wl-badge-wait' : s.status === 'RESULTED' ? 'wl-badge-info' : 'wl-badge-ok',
             // Onay bekleyen: "İncele"; onaylı/raporlu: "Görüntüle" (düzeltme oradan yapılır)

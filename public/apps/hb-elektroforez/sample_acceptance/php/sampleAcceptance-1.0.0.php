@@ -14,6 +14,7 @@ global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $dateF
 //global $dbm, $db, $lm, $lang, $accessType, $query, $dateFormat, $dateTimeFormat, $resourceFile;
 
 use BIO\BCR\SampleAcceptance;
+use Biolab\Core\Hb\HbLabValues;
 
 
 $db = $dbm->getDB();
@@ -107,6 +108,28 @@ switch ($query) {
                 $resObject = array("SAMPLE_ACCEPTANCE_ID" => $sa->getSampleAcceptanceId(), "status" => $sa->getStatus());
                 $resMsg = "Numune reddedildi: " . $sa->getBarcode();
                 $resCode = 0;
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;//Console Log Error
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    // Seçilen numunenin hemogram / demir değerleri
+    case "getLabValues":
+        $execType = ET_DEFAULT;
+        try{
+            $sa = $db->getRepository("BIO\BCR\SampleAcceptance")->findOneBy(array(
+                "sampleAcceptanceId" => (int) ($_POST["SAMPLE_ACCEPTANCE_ID"] ?? 0),
+                "company"            => $_SESSION["COMPANY_ID"],
+            ));
+            if ($sa === null) {
+                $resCode = 1;
+                $resMsg = "Numune bulunamadı.";
+            } else {
+                $dtResponse = HbLabValues::toArray($sa, HbLabValues::find($db, $sa));
+                $resCode = 0;
+                $resMsg = "Ok";
             }
         }catch(Exception $exMain){
             $resCode = 100;//Console Log Error
@@ -300,6 +323,14 @@ switch ($query) {
                         $newEntity = new SampleAcceptance($barcode, $patientName, $fileNo, $gender, $birthDate, $barcodeManual);
                         $newEntity->setInstitution($institution !== "" ? $institution : null);
 
+                        // Hemogram / demir (isteğe bağlı): değer hatalıysa kabul de kaydedilmez
+                        $labError = HbLabValues::applyPost($db, $newEntity, $_POST);
+                        if ($labError !== null) {
+                            $resCode = 1;
+                            $resMsg = $labError;
+                            break;
+                        }
+
                         $db->persist($newEntity);
                         $db->flush();
 
@@ -338,6 +369,9 @@ switch ($query) {
                             // Barkod cihaz sonucuyla eşleşmenin anahtarı; kabulden sonra değiştirilmez
                             $resCode = 3;
                             $resMsg = "Kabul edilmiş numunenin barkodu değiştirilemez.";
+                        } elseif (($labError = HbLabValues::applyPost($db, $value, $_POST)) !== null) {
+                            $resCode = 1;
+                            $resMsg = $labError;
                         } else {
                             $value->setPatientNameSurname($patientName);
                             $value->setFileNo($fileNo);

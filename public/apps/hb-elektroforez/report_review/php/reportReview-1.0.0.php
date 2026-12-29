@@ -15,6 +15,7 @@
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi (global $resourceFile) onu görmez
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $resourceFile;
 
+use Biolab\Core\Hb\HbLabValues;
 use Biolab\Core\Hb\HbReportPdf;
 use Biolab\Core\Hb\HbReportRules;
 use BIO\BCR\DeviceResult;
@@ -89,6 +90,7 @@ switch ($query) {
 
             $dtResponse = array(
                 "sample"  => rrSampleToArray($sa),
+                "labValues" => HbLabValues::toArray($sa, HbLabValues::find($db, $sa)),
                 "runs"    => $runRows,
                 "reports" => array_map("rrReportToArray", $reports),
                 "blocks"  => array_map(fn(HbCommentBlock $b) => array(
@@ -307,6 +309,14 @@ switch ($query) {
                 break;
             }
 
+            // Ekrandaki hemogram / demir değerleri onayla birlikte kaydedilir; rapor kopyasını saklar
+            $error = HbLabValues::applyPost($db, $sa, $_POST, $isRevision);
+            if ($error !== null) {
+                $resCode = 1;
+                $resMsg = $error;
+                break;
+            }
+
             $user = $db->getReference("BIO\MNG\AppUser", (int) $_SESSION["USER_ID"]);
             $report = new SampleReport($sa, $run, $isRevision ? $current->getRevisionNo() + 1 : 1, $user);
             $report->setAge($ev["ageGroup"], $ev["ageMonths"])
@@ -345,11 +355,37 @@ switch ($query) {
                 $db->persist($report);
                 $db->persist($pdfFile);
                 $db->flush();
+                $lab = HbLabValues::toArray($sa, HbLabValues::find($db, $sa));
+                if ($lab["hasHemogram"] || $lab["hasIron"]) {
+                    $report->setLabValues($lab);
+                    $db->flush();
+                }
             });
 
             $resObject = array("sampleReportId" => $report->getSampleReportId(), "revisionNo" => $report->getRevisionNo(), "status" => $sa->getStatus());
             $resMsg = ($isRevision ? "Düzeltme kaydedildi (revizyon " . $report->getRevisionNo() . ")" : "Onaylandı: " . $sa->getBarcode()) . " · rapor PDF'i oluşturuldu.";
             $resCode = 0;
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    // Hemogram / demir değerlerini onaylamadan kaydet
+    case "setLabValues":
+        $execType = ET_SAVE;
+        try{
+            $sa = rrFindSample($db, (int) ($_POST["ID"] ?? 0));
+            $error = $sa === null ? "Numune bulunamadı." : HbLabValues::applyPost($db, $sa, $_POST);
+            if ($error !== null) {
+                $resCode = 1;
+                $resMsg = $error;
+            } else {
+                $db->flush();
+                $resObject = HbLabValues::toArray($sa, HbLabValues::find($db, $sa));
+                $resCode = 0;
+                $resMsg = "Hemogram / demir değerleri kaydedildi: " . $sa->getBarcode();
+            }
         }catch(Exception $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
@@ -595,7 +631,7 @@ function rrDeviceFile($db, DeviceResult $run, string $type): ?string
 
 /**
  * HbReportPdf::render() verisi. Değerler kurallardan ($ev) gelir; onayda da önizlemede de aynı yol kullanılır.
- * Referans aralıkları şimdilik algoritma belgesinden: HbA2 < 3.5; HbF ≥ 6 yaşta < 2.0, altında yaşa göre tablo.
+ * Referans aralıkları (iki uç dahil): HbA, HbA2 ve C grubunda HbF config.php → hb_report.refs; A/B grubunda HbF yaşa göre tablo.
  */
 function rrPdfData($db, SampleAcceptance $sa, DeviceResult $run, array $ev, string $hbsHbd, string $comment, ?string $expertNote,
                    int $revisionNo, ?string $revisionNote, ?string $approver, ?string $approvedAt): array
@@ -603,26 +639,23 @@ function rrPdfData($db, SampleAcceptance $sa, DeviceResult $run, array $ev, stri
     $lab = (require __DIR__ . "/../../../../../config.php")["hb_report"];
     $fmt = fn(?float $v) => $v === null ? null : number_format($v, 1, ".", "");
     $range = fn(array $r) => number_format($r[0], 1, ".", "") . " – " . number_format($r[1], 1, ".", "");
-    // Bayrak: H = üst sınır ve üstü, L = alt sınırın altı (HbA2 3.5 sınırı kurallarla aynı: 3.5 "yüksek" sayılır)
-    $flag = fn(?float $v, ?float $lo, ?float $hi, bool $hiInclusive) => $v === null ? null
-        : (($hi !== null && ($hiInclusive ? $v >= $hi : $v > $hi)) ? "H" : (($lo !== null && $v < $lo) ? "L" : null));
+    // Bayrak: H = üst sınırdan büyük, L = alt sınırdan küçük. Sınıra eşit değer referans içidir (algoritma 24.11.2026: HbA2 3.5 normal)
+    $flag = fn(?float $v, ?float $lo, ?float $hi) => $v === null ? null
+        : (($hi !== null && $v > $hi) ? "H" : (($lo !== null && $v < $lo) ? "L" : null));
     $peaks = rrPeaks($db, array($run))[$run->getDeviceResultId()] ?? array();
 
     // HbA: < 1 yaşta yazılmaz (fizyolojik olarak düşük)
     $hbaRef  = $ev["ageGroup"] === "A" ? "—" : $range($lab["refs"]["hba"]);
-    $hbaFlag = $ev["ageGroup"] === "A" ? null : $flag($ev["hba"], $lab["refs"]["hba"][0], $lab["refs"]["hba"][1], false);
-    $hba2Flag = $flag($ev["a2"], $lab["refs"]["hba2"][0], $lab["refs"]["hba2"][1], true);
+    $hbaFlag = $ev["ageGroup"] === "A" ? null : $flag($ev["hba"], $lab["refs"]["hba"][0], $lab["refs"]["hba"][1]);
+    $hba2Flag = $flag($ev["a2"], $lab["refs"]["hba2"][0], $lab["refs"]["hba2"][1]);
     // HbF: ≥ 6 yaşta laboratuvar aralığı; altında yaşa göre tablo
     $ref = $ev["hbfRef"];
     if ($ev["ageGroup"] === "C") {
         $hbfRef  = $range($lab["refs"]["hbf"]);
-        $hbfFlag = $flag($ev["f"], null, $lab["refs"]["hbf"][1], true);
-    } elseif ($ev["ageGroup"] === "B" || $ref["lower"] === null) {
-        $hbfRef  = "< " . number_format($ref["upper"], 1, ".", "");
-        $hbfFlag = $flag($ev["f"], null, $ref["upper"], true);
+        $hbfFlag = $flag($ev["f"], null, $lab["refs"]["hbf"][1]);
     } else {
         $hbfRef  = $range(array($ref["lower"], $ref["upper"]));
-        $hbfFlag = $flag($ev["f"], $ref["lower"], $ref["upper"], false);
+        $hbfFlag = $flag($ev["f"], $ref["lower"], $ref["upper"]);
     }
     $sample = rrSampleToArray($sa);
     $injectedAt = $run->getInjectedAt();
@@ -736,6 +769,7 @@ function rrReportToArray(SampleReport $rp): array
         "commentEdited"   => $rp->isCommentEdited(),
         "expertNote"      => $rp->getExpertNote(),
         "warnings"        => $rp->getWarnings(),
+        "labValues"       => $rp->getLabValues(),
         "approvedBy"      => $by ? $by->getFullName() : null,
         "approvedAt"      => $rp->getApprovedAt()->format("Y-m-d H:i"),
     );

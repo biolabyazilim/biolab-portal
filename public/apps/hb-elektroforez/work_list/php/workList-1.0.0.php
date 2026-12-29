@@ -6,6 +6,7 @@
  *   setFetchDeviceList  → diaweb.cgi sonuç listesini okur, yeni çalışmaları device_result'a yazar,
  *                         barkodu kabulde olanları bağlar ve numuneyi "Sonuç geldi" yapar
  *   getWorkList         → sekmelerin verisi (onay bekleyen / kabulü olmayan sonuç / sonucu gelmeyen / onaylanan)
+ *   getLabValues / setLabValues → numunenin hemogram ve demir değerleri (onaydan önce girilir)
  *   getReportDownload   → onaylananlardan seçilenlerin rapor PDF'leri (tek → PDF, çok → ZIP)
  *
  * Ekran cihaza doğrudan bağlanmaz; çekme kısa adımlarla bu case'ler üzerinden yapılır (cihaz çok yavaş).
@@ -14,6 +15,7 @@
 // Proxy bu dosyayı bir metodun içinde require eder: $resourceFile global olmazsa dil yükleyicisi (global $resourceFile) onu görmez
 global $db, $dbm, $lm, $query, $execType, $resCode, $resMsg, $dtResponse, $resObject, $resourceFile;
 
+use Biolab\Core\Hb\HbLabValues;
 use Biolab\Core\Hb\HbReportRules;
 use BIO\BCR\DeviceFetchLog;
 use BIO\BCR\DeviceResult;
@@ -391,6 +393,43 @@ switch ($query) {
         }
         break;
 
+    case "getLabValues":
+        $execType = ET_DEFAULT;
+        try{
+            $sa = wlFindSample($db, (int) ($_POST["ID"] ?? 0));
+            if ($sa === null) {
+                $resCode = 1;
+                $resMsg = "Numune bulunamadı.";
+            } else {
+                $dtResponse = HbLabValues::toArray($sa, HbLabValues::find($db, $sa));
+                $resCode = 0;
+                $resMsg = "Ok";
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setLabValues":
+        $execType = ET_SAVE;
+        try{
+            $sa = wlFindSample($db, (int) ($_POST["ID"] ?? 0));
+            $error = $sa === null ? "Numune bulunamadı." : HbLabValues::applyPost($db, $sa, $_POST);
+            if ($error !== null) {
+                $resCode = 1;
+                $resMsg = $error;
+            } else {
+                $db->flush();
+                $resCode = 0;
+                $resMsg = "Hemogram / demir değerleri kaydedildi: " . $sa->getBarcode();
+            }
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     case "getWorkList":
         $execType = ET_DEFAULT;
         try{
@@ -425,6 +464,7 @@ switch ($query) {
                 }
             }
             $reportBlocks = wlCurrentReportBlocks($db, $samples);
+            $labMap = wlLabMap($db, $samples);
 
             $rows = array();
             foreach ($samples as $s) {
@@ -451,6 +491,9 @@ switch ($query) {
                     "lastRun"            => $runs ? end($runs) : null,
                     "runs"               => $runs,
                     "block"              => $block,
+                    "hasHemogram"        => $labMap[$s->getSampleAcceptanceId()]["hemogram"] ?? false,
+                    "hasIron"            => $labMap[$s->getSampleAcceptanceId()]["iron"] ?? false,
+                    "canEditLab"         => HbLabValues::canEdit($s),
                 );
             }
 
@@ -527,6 +570,31 @@ switch ($query) {
 /* ------------------------------------------------------------------ */
 
 // Son çekme bitmemişse ve çok eski değilse "sürüyor" sayılır
+function wlFindSample($db, int $id): ?SampleAcceptance
+{
+    return $id > 0 ? $db->getRepository(SampleAcceptance::class)->findOneBy(array(
+        "sampleAcceptanceId" => $id,
+        "company"            => (int) $_SESSION["COMPANY_ID"],
+    )) : null;
+}
+
+// Hangi numunede hemogram / demir değeri girilmiş (liste rozeti)
+function wlLabMap($db, array $samples): array
+{
+    if (!$samples) return array();
+    $rows = $db->createQuery("SELECT v FROM BIO\BCR\SampleLabValue v WHERE v.sampleAcceptance IN (:SAMPLES)")
+        ->setParameter("SAMPLES", $samples)->getResult();
+    $map = array();
+    foreach ($rows as $v) {
+        $values = $v->getValues();
+        $map[$v->getSampleAcceptance()->getSampleAcceptanceId()] = array(
+            "hemogram" => HbLabValues::has($values, "HEMOGRAM"),
+            "iron"     => HbLabValues::has($values, "IRON"),
+        );
+    }
+    return $map;
+}
+
 function wlIsRunning(?DeviceFetchLog $last, array $d10): bool
 {
     return $last !== null

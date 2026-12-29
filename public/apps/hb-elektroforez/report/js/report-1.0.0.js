@@ -120,6 +120,7 @@ $.DLNFrame = {
                 const r = result['records'] || {};
                 $d.rows = r.rows || [];
                 $t.render();
+                $('.rp-card .table-responsive').scrollTop(0);   // yeni arama en üstten başlar
                 $('#rpInfo').text($d.rows.length + ' rapor' +
                     (r.dateUsed ? ' · onay tarihi ' + r.dateFrom + ' – ' + r.dateTo : ' · arama tüm tarihlerde yapıldı') +
                     (r.limited ? ' · ilk 500 gösteriliyor, aramayı daraltın' : ''));
@@ -134,7 +135,7 @@ $.DLNFrame = {
         const rows = $d.rows.map(function (r) {
             return $.extend({}, r, {
                 approvedText: moment(r.approvedAt, 'YYYY-MM-DD HH:mm').format('DD.MM.YYYY HH:mm'),
-                a2High: parseFloat(r.hba2) >= 3.5,
+                a2High: parseFloat(r.hba2) > 3.5,   // 3.5 referans içi
                 multiRevision: r.revisionCount > 1
             });
         });
