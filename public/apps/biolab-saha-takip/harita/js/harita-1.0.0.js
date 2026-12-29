@@ -9,7 +9,7 @@
  *        Sol liste Müsait / Görevde / Müsait değil gruplu. Firmaya tıklayınca altta firma kartı:
  *        açık görevleri ve en yakın müsait personel (müsait = mesaide + konum taze + üstünde Yolda/Firmada görev yok).
  *        Firmalar 30 sn'de bir yenilenir (getCustomers).
- *        Görünüm: Bugün (varsayılan: bugünün / gecikmiş görevi olan + personelin bulunduğu firmalar) · Açık görevler ·
+ *        Görünüm: Bugün (varsayılan: bugünün görevi olan + personelin bulunduğu firmalar) · Açık görevler ·
  *        Tümü (görevsiz firmalar sayılı yuvarlaklarda gruplanır: Leaflet.markercluster; görevli firmalar gruplanmaz).
  *        Firma arama kutusu: ad / semt / SGK no → seçince harita oraya gider ve atama penceresi açılır.
  * Harita: Leaflet + OpenStreetMap. Konum verisi portal üzerinden Traccar'dan gelir (php/harita-1.0.0.php).
@@ -445,7 +445,7 @@ $.DLNFrame = {
     /**
      * Firma görünümde mi ve nerede: 'layer' (tek tek), 'cluster' (Tümü'nde görevsiz firma, gruplanır) ya da null (gizli).
      * Seçili firma her görünümde tek tek görünür (aramadan seçilen görevsiz firma da).
-     *   Bugün: bugünün / gecikmiş / saatsiz bitmemiş görevi olan ya da personelin bulunduğu firma
+     *   Bugün: bugünün / saatsiz bitmemiş görevi olan ya da personelin bulunduğu firma (geçmiş günlerde açık kalanlar yalnız Açık görevler'de)
      *   Açık görevler: bitmemiş görevi olan firma
      */
     firmPlace: function (c) {
@@ -485,11 +485,11 @@ $.DLNFrame = {
         $t.planSummary();
     },
 
-    /** Bugünün işi: yürütülen (Yolda / Firmada), bugünkü, gecikmiş ya da günü olmayan açık görevler */
+    /** Bugünün işi: yürütülen (Yolda / Firmada), bugünkü ya da günü olmayan açık görevler. Geçmiş günlerden kalan açık görevler burada sayılmaz (Açık görevler görünümünde) */
     dueTasks: function (c) {
         const today = moment().format('YYYY-MM-DD');
         return $.DLNFrame.visTasks(c).filter(function (k) {
-            return k.status === 'ON_THE_WAY' || k.status === 'ON_SITE' || !k.plannedAt || k.plannedAt.substr(0, 10) <= today;
+            return k.status === 'ON_THE_WAY' || k.status === 'ON_SITE' || !k.plannedAt || k.plannedAt.substr(0, 10) === today;
         });
     },
 
@@ -506,7 +506,8 @@ $.DLNFrame = {
         const $t = $.DLNFrame;
         const L_ = $t.data.lang;
         const esc = function (s) { return $('<div>').text(s == null ? '' : String(s)).html(); };
-        const late = k.plannedAt && k.plannedAt.substr(0, 10) < moment().format('YYYY-MM-DD');
+        const late = k.plannedAt && k.plannedAt.substr(0, 10) < moment().format('YYYY-MM-DD')
+            && ['NEW', 'ASSIGNED', 'ON_THE_WAY'].indexOf(k.status) >= 0;   // biten / firmada olan görev gecikmiş sayılmaz
         return '<div class="fp-task st-' + k.status + '">'
             + '<span class="fp-t-time">' + esc($t.taskTime(k)) + (late ? ' <i class="fas fa-exclamation-circle" title="' + esc(L_['POP_LATE']) + '"></i>' : '') + '</span>'
             + '<span class="fp-t-who' + (k.personel ? '' : ' none') + '">' + esc(k.personel || L_['UNASSIGNED']) + '</span>'

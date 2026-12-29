@@ -35,6 +35,8 @@
     "H_DAY_CLOSE_ON":"When on, at the closing time: a visit left on site without \"Done\" is closed automatically (end = planned end), a task never reached becomes \"Missed\". Manager and staff are notified; a make-up task can be opened from Tasks.",
     "S_DAY_CLOSE_AT":"Day-end closing time",
     "H_DAY_CLOSE_AT":"After this time the day's tasks are closed. Open tasks left from earlier days are closed at the first scan.",
+    "S_ALERT_HOME_M":"Mesai başlangıcı ev uzaklığı (m)",
+    "H_ALERT_HOME_M":"Personelin \"Mesaiyi bitir\" bastığı nokta onun ev konumu sayılır. Sonraki mesaiye bu noktadan bu kadar metreden uzakta başlarsa (ya da başlangıç konumu alınamazsa) yöneticilere bildirim düşer. Aynı uzaklık, mesaiyi başladığı yerden bu kadar uzakta bitirenler için de geçerlidir.",
     "S_ALERT_NOLOC_MIN":"Konum gelmiyor uyarısı",
     "H_ALERT_NOLOC_MIN":"Mesai açıkken bu kadar süre telefondan konum gelmezse bildirim düşer (telefon kapalı, konum izni kapalı ya da internet yok).",
 

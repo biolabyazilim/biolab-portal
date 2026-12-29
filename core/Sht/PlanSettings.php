@@ -62,6 +62,7 @@ final class PlanSettings
         // Yönetici bildirimleri (web paneli zili; core/Sht/AlertService)
         'ALERT_LATE_MIN'     => ['ALERT', 'int', '30', 5, 240, 'dk'],
         'ALERT_NOLOC_MIN'    => ['ALERT', 'int', '20', 5, 240, 'dk'],
+        'ALERT_HOME_M'       => ['ALERT', 'int', '1000', 100, 20000, 'm'],
         // Gün sonu (core/Sht/DayClose): kapanış saatinde açık ziyaret kapanır, varılmayan görev "Yapılmadı" olur. 1 = açık
         'DAY_CLOSE_ON'       => ['ALERT', 'int', '0', 0, 1, ''],
         'DAY_CLOSE_AT'       => ['ALERT', 'time', '18:00', null, null, ''],

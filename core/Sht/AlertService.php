@@ -19,6 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *   REQUEST  personel telefondan değişiklik talebi açtı (bekleyen talep)          → Değişiklik talepleri ekranı
  *   LATE     görevin başlangıcından ALERT_LATE_MIN dk geçti, personel varmadı      → haritada personel
  *            (yalnız o gün mesaiye başlamış personel: uygulamayı hiç açmayan için her görevde uyarı yağmasın)
+ *   HOMEAWAY mesaiye, önceki mesaiyi bitirdiği noktadan (ev) ALERT_HOME_M m'den uzakta ya da konumsuz başladı → haritada personel
  *   NOLOC    mesai açık, ALERT_NOLOC_MIN dk'dır telefondan konum gelmiyor          → haritada personel
  *            (konum tekrar gelip yine kesilirse yeni bildirim). Personelin telefonuna da otomatik hatırlatma gider
  *            (data.type = loc_reminder: uygulama açılınca konum servisi yeniden başlar)
@@ -67,10 +68,12 @@ final class AlertService
         }
         $in = implode(',', array_fill(0, count($types), '?'));
         $rows = $this->db->fetchAllAssociative("
-            SELECT TOP " . self::LIST_MAX . " ALERT_ID, ALERT_TYPE, TITLE, BODY, CREATED_AT, PERSONEL_ID, TASK_ID, REQUEST_ID
-              FROM sht_alert
-             WHERE COMPANY_ID = ? AND CREATED_AT >= ? AND ALERT_TYPE IN ($in)
-             ORDER BY ALERT_ID DESC", array_merge([$this->companyId, $since->format('Y-m-d H:i:s')], $types));
+            SELECT TOP " . self::LIST_MAX . " a.ALERT_ID, a.ALERT_TYPE, a.TITLE, a.BODY, a.CREATED_AT, a.PERSONEL_ID, a.TASK_ID, a.REQUEST_ID,
+                   t.STATUS AS TASK_STATUS
+              FROM sht_alert a
+              LEFT JOIN sht_task t ON t.TASK_ID = a.TASK_ID
+             WHERE a.COMPANY_ID = ? AND a.CREATED_AT >= ? AND a.ALERT_TYPE IN ($in)
+             ORDER BY a.ALERT_ID DESC", array_merge([$this->companyId, $since->format('Y-m-d H:i:s')], $types));
         $unread = (int) $this->db->fetchOne("
             SELECT COUNT(*) FROM sht_alert
              WHERE COMPANY_ID = ? AND CREATED_AT >= ? AND ALERT_ID > ? AND ALERT_TYPE IN ($in)",
@@ -84,6 +87,9 @@ final class AlertService
             'personelId' => $r['PERSONEL_ID'] !== null ? (int) $r['PERSONEL_ID'] : null,
             'taskId'     => $r['TASK_ID'] !== null ? (int) $r['TASK_ID'] : null,
             'requestId'  => $r['REQUEST_ID'] !== null ? (int) $r['REQUEST_ID'] : null,
+            // Geç kalma bildirimi: görev artık yola çıkılmış/varılmış/bitmiş/iptal ise "giderildi" (liste geçmiş olayı gösterir, uyarı kalmaz)
+            'resolved'   => $r['ALERT_TYPE'] === Alert::LATE && $r['TASK_STATUS'] !== null
+                            && !in_array($r['TASK_STATUS'], ['NEW', 'ASSIGNED', 'ON_THE_WAY'], true),
         ], $rows);
         return ['items' => $items, 'unread' => $unread, 'lastReadId' => $lastRead, 'muted' => $muted];
     }
@@ -132,7 +138,9 @@ final class AlertService
                + $this->scanOffsite($now)
                + $this->scanUnplanned($now)
                + $this->scanPlan($now)
-               + $this->scanLate($now, (int) $set['ALERT_LATE_MIN']);
+               + $this->scanLate($now, (int) $set['ALERT_LATE_MIN'])
+               + $this->scanHomeStart($now, (int) ($set['ALERT_HOME_M'] ?? 1000))
+               + $this->scanShiftEnd($now, (int) ($set['ALERT_HOME_M'] ?? 1000));
             try {   // A7: öneri kutusu taraması (kendi aralığı 5 dk; Öneriler kapalıysa çalışmaz). Zil bildirimini SuggestScan yazar
                 $n += count((new SuggestScan($this->em, $this->companyId))->scan()['opened'] ?? []);
             } catch (\Throwable $e) {
@@ -252,6 +260,72 @@ final class AlertService
                 'Geç kalındı: ' . $r['FULL_NAME'],
                 $r['CUSTOMER_NAME'] . ' · başlangıç ' . $at->format('H:i') . ', ' . $this->dur($late) . ' geçti · ' . $state,
                 (int) $r['PERSONEL_ID'], (int) $r['TASK_ID'], null);
+        }
+        return $n;
+    }
+
+    /**
+     * Mesai başlangıcı "ev" kontrolü: personelin önceki mesaisini bitirdiği nokta (son MANUAL bitiş) ev sayılır.
+     * Yeni mesai bu noktadan $maxM metreden uzakta başladıysa ya da başlangıç konumu yoksa bildirim (mesai başına bir kez).
+     * Önceki bitiş konumu yoksa (ilk mesai) karşılaştırma yapılmaz. Son 2 gün taranır.
+     */
+    private function scanHomeStart(\DateTimeImmutable $now, int $maxM): int
+    {
+        $n = 0;
+        foreach ($this->db->fetchAllAssociative("
+            SELECT s.SHIFT_ID, s.PERSONEL_ID, s.STARTED_AT, s.START_LAT, s.START_LON, u.FULL_NAME,
+                   h.END_LAT AS HOME_LAT, h.END_LON AS HOME_LON, h.ENDED_AT AS HOME_AT
+              FROM sht_shift s
+              JOIN sht_personel p ON p.PERSONEL_ID = s.PERSONEL_ID
+              JOIN mng_user u ON u.USER_ID = p.USER_ID
+              CROSS APPLY (SELECT TOP 1 x.END_LAT, x.END_LON, x.ENDED_AT FROM sht_shift x
+                            WHERE x.PERSONEL_ID = s.PERSONEL_ID AND x.RECORD_FL > 0 AND x.STARTED_AT < s.STARTED_AT
+                              AND x.END_REASON = 'MANUAL' AND x.END_LAT IS NOT NULL AND x.END_LON IS NOT NULL
+                            ORDER BY x.STARTED_AT DESC) h
+             WHERE s.COMPANY_ID = ? AND s.RECORD_FL > 0 AND s.STARTED_AT >= ?",
+            [$this->companyId, $now->modify('-2 days')->format('Y-m-d H:i:s')]) as $r) {
+            $at = new \DateTimeImmutable((string) $r['STARTED_AT'], $now->getTimezone());
+            $when = $at->format('H:i');
+            if ($r['START_LAT'] === null || $r['START_LON'] === null) {
+                $n += $this->add(Alert::HOMEAWAY, 'HOME:' . $r['SHIFT_ID'], $now,
+                    'Mesai konumu alınamadı: ' . $r['FULL_NAME'],
+                    'Mesaiye ' . $when . "'de başladı; başlangıç konumu gelmedi (konum izni / GPS kapalı olabilir), evden başlayıp başlamadığı doğrulanamıyor",
+                    (int) $r['PERSONEL_ID'], null, null);
+                continue;
+            }
+            $m = (int) round(OffsiteArrival::distanceM((float) $r['START_LAT'], (float) $r['START_LON'], (float) $r['HOME_LAT'], (float) $r['HOME_LON']));
+            if ($m <= $maxM) { continue; }
+            $n += $this->add(Alert::HOMEAWAY, 'HOME:' . $r['SHIFT_ID'], $now,
+                'Mesaiye evden başlamadı: ' . $r['FULL_NAME'],
+                'Mesaiye ' . $when . "'de başladı · önceki mesaiyi bitirdiği noktadan (ev) " . OffsiteArrival::km($m) . ' uzakta',
+                (int) $r['PERSONEL_ID'], null, null);
+        }
+        return $n;
+    }
+
+    /**
+     * Mesaiyi başladığı noktadan $maxM metreden uzakta bitirdi (personel elle bitirdi; iki konum da var).
+     * Mesai başına bir kez; son 2 gün. Yöneticilerin telefonuna da push gider (add → pushAlert).
+     */
+    private function scanShiftEnd(\DateTimeImmutable $now, int $maxM): int
+    {
+        $n = 0;
+        foreach ($this->db->fetchAllAssociative("
+            SELECT s.SHIFT_ID, s.PERSONEL_ID, s.STARTED_AT, s.ENDED_AT, s.START_LAT, s.START_LON, s.END_LAT, s.END_LON, u.FULL_NAME
+              FROM sht_shift s
+              JOIN sht_personel p ON p.PERSONEL_ID = s.PERSONEL_ID
+              JOIN mng_user u ON u.USER_ID = p.USER_ID
+             WHERE s.COMPANY_ID = ? AND s.RECORD_FL > 0 AND s.END_REASON = 'MANUAL' AND s.ENDED_AT >= ?
+               AND s.START_LAT IS NOT NULL AND s.START_LON IS NOT NULL AND s.END_LAT IS NOT NULL AND s.END_LON IS NOT NULL",
+            [$this->companyId, $now->modify('-2 days')->format('Y-m-d H:i:s')]) as $r) {
+            $m = (int) round(OffsiteArrival::distanceM((float) $r['START_LAT'], (float) $r['START_LON'], (float) $r['END_LAT'], (float) $r['END_LON']));
+            if ($m <= $maxM) { continue; }
+            $s = new \DateTimeImmutable((string) $r['STARTED_AT'], $now->getTimezone());
+            $e = new \DateTimeImmutable((string) $r['ENDED_AT'], $now->getTimezone());
+            $n += $this->add(Alert::SHIFTFAR, 'SFAR:' . $r['SHIFT_ID'], $now,
+                'Mesaiyi uzakta bitirdi: ' . $r['FULL_NAME'],
+                'Mesai ' . $s->format('H:i') . '–' . $e->format('H:i') . ' · bitirdiği nokta başladığı yerden ' . OffsiteArrival::km($m) . ' uzakta',
+                (int) $r['PERSONEL_ID'], null, null);
         }
         return $n;
     }

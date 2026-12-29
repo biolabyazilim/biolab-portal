@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Malzeme tanımları · Bio CRM</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/select2-4.0.12/css/select2-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/datetimepicker-4.17.47/css/bootstrap-datetimepicker.min.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.css">
+    <link rel="stylesheet" href="../../../lib/plugins/jqGrid-4.6.0/css/ui.jqgrid.bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.0.0">
+    <!--[if lt IE 9]>
+    <script src="../../../lib/plugins/html5shiv-3.7.3/html5shiv.min.js"></script>
+    <script src="../../../lib/plugins/respond-1.4.2/respond.min.js"></script>
+    <![endif]-->
+
+    <style>
+        body.crm-page { background: var(--hb-bg); color: var(--hb-text); font-family: var(--hb-font); font-size: 14px; -webkit-font-smoothing: antialiased; }
+        .crm-wrap { max-width: 100%; padding: 20px 24px 32px; }
+        .crm-filter-bar, .crm-card { background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+        .crm-filter-bar { margin: 0 0 14px; padding: 12px 8px; row-gap: 8px; align-items: center; }
+        .crm-filter-bar .btn { flex: 1; white-space: nowrap; }
+        .crm-filter-bar .btn[hidden] { display: none; }
+        .crm-card { overflow: hidden; }
+
+        /* Alanlar ve select2: aynı yükseklik, aynı köşe */
+        .crm-page .form-control, .crm-page .select2-container .select2-selection--single { height: 36px; border: 1px solid #d5dce6; border-radius: 8px; box-shadow: none; }
+        .crm-page .select2-container .select2-selection--single .select2-selection__rendered { line-height: 34px; padding-left: 12px; }
+        .crm-page .select2-container .select2-selection--single .select2-selection__arrow { height: 34px; }
+        .crm-page .form-control:focus, .crm-page .select2-container--open .select2-selection--single { border-color: var(--hb-navy); box-shadow: 0 0 0 3px rgba(31, 78, 121, .12); }
+        .crm-page .btn { height: 36px; border-radius: 8px; font-weight: 600; }
+        .crm-page .btn-link { height: auto; }
+
+        /* Liste */
+        .crm-card .ui-jqgrid, .crm-card .ui-jqgrid-view { border: 0; }
+        .crm-card .ui-jqgrid .ui-jqgrid-htable th { height: 38px; background: #f8fafc; border-color: #e9edf3; color: #5b6b7f; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .crm-card .ui-jqgrid tr.jqgrow td { padding: 9px 10px; vertical-align: middle; white-space: normal; font-size: 13px; border-color: #eef1f5; background: transparent; }
+        .crm-card .ui-jqgrid tr.jqgrow { cursor: pointer; background: #fff; }
+        .crm-card .ui-jqgrid tr.jqgrow:hover { background: #f4f8fd; }
+        .crm-card .ui-jqgrid tr.jqgrow.ui-state-highlight, .crm-card .ui-jqgrid tr.jqgrow.ui-state-highlight td { background: #e8f1fb; color: var(--hb-text); }
+        .crm-sub { color: var(--hb-muted); font-size: 12px; }
+        .crm-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e8f1f9; color: #1d4f7c; white-space: nowrap; }
+
+        /* Form */
+        #modalAgreement .modal-content, #modalImport .modal-content { border: 0; border-radius: 14px; box-shadow: 0 20px 48px rgba(16, 24, 40, .22); }
+        #modalAgreement .modal-body { background: #f5f7fa; }
+        .crm-panel { margin-bottom: 12px; padding: 14px 16px 2px; background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; }
+        .crm-panel-title { margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--hb-navy); }
+        .crm-panel-title i { width: 18px; }
+        .crm-panel label:not(.custom-control-label) { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #5b6b7f; }
+        .crm-contacts { width: 100%; font-size: 13px; margin-bottom: 12px; }
+        .crm-contacts th, .crm-contacts td { padding: 7px 8px; border-bottom: 1px solid #eef1f5; }
+        .crm-contacts th { color: #5b6b7f; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+        .crm-contacts .btn-link { padding: 0 4px; }
+        @media (max-width: 767px) { .crm-wrap { padding: 12px; } }
+        .crm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+        .crm-stat { padding: 12px 16px; background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; }
+        .crm-stat b { display: block; font-size: 24px; line-height: 1.2; color: var(--hb-navy); }
+        .crm-stat span { font-size: 12px; color: var(--hb-muted); }
+        .crm-page textarea.form-control { height: auto; }
+        .crm-filter-bar > [class*="col"] { min-width: 150px; }
+        @media (max-width: 767px) { .crm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .crm-page .crm-manager[hidden] { display: none; }
+        .h-SLEEPING, .h-LOST { background: #fdecec; color: #a12626; }
+        .h-DROPPING { background: #fff2e0; color: #9a5800; }
+        .h-GROWING, .h-NEW { background: #e7f6ec; color: #1f7a3f; }
+        .h-NO_DATA { background: #eef1f5; color: #5b6b7f; }
+        .crm-down { color: #a12626; font-weight: 600; }
+        .crm-up { color: #1f7a3f; font-weight: 600; }
+        .crm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+        .crm-tools .form-control { width: 76px; }
+        .crm-tools label { margin: 0; font-size: 12px; color: var(--hb-muted); }
+        .crm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
+        .crm-tabs button.active { background: var(--hb-navy); border-color: var(--hb-navy); color: #fff; }
+        .crm-month { width: 190px; margin-left: auto; }
+        .crm-table { overflow-x: auto; }
+        .crm-table table { margin: 0; }
+        .crm-table td, .crm-table th { white-space: nowrap; }
+        #teamRows tr { cursor: pointer; }
+        #teamRows tr:hover { background: #f4f8fd; }
+        .crm-score { font-size: 56px; font-weight: 700; line-height: 1; color: var(--hb-navy); }
+        .crm-bar { height: 8px; border-radius: 4px; background: #e9edf3; overflow: hidden; }
+        .crm-bar i { display: block; height: 100%; background: var(--hb-navy); }
+        .crm-chart { position: relative; height: 260px; margin-bottom: 12px; }
+        .crm-qty { width: 96px; }
+        .crm-page .crm-manager[hidden] { display: none; }
+        #sentRows td { white-space: normal; }
+    </style>
+    <!-- Biolab ortak tema: en son yüklenir -->
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+</head>
+
+<body class="frame-block crm-page">
+<div class="autoheight">
+<div class="container-fluid crm-wrap">
+<h1 class="sr-only" data-tr="PAGE_TITLE">Malzeme tanımları</h1>
+<div class="crm-tabs">
+    <button type="button" class="btn btn-light border active" data-tab="catalog">Malzeme ve birimler</button>
+    <button type="button" class="btn btn-light border" data-tab="sent">Gönderilenler</button>
+</div>
+<div id="tab-sent" class="crm-tab" hidden>
+<section class="crm-panel">
+    <h6 class="crm-panel-title"><i class="fas fa-history"></i> Son 100 talep</h6>
+    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Tarih</th><th>Müşteri</th><th>Malzemeler</th><th>Sonuç</th><th>Gönderen</th></tr></thead><tbody id="sentRows"></tbody></table></div>
+    <p id="sentEmpty" class="crm-sub" hidden>Gönderilmiş talep yok.</p>
+</section>
+</div>
+<div id="tab-catalog" class="crm-tab">
+<section class="crm-panel">
+    <h6 class="crm-panel-title"><i class="fas fa-building"></i> Birimler</h6>
+    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Birim</th><th>E-posta</th><th></th></tr></thead><tbody id="unitRows"></tbody></table></div>
+    <div class="form-row mt-3 crm-manager" hidden><input type="hidden" id="UNIT_ID">
+        <div class="form-group col-md-4"><label for="UNIT_NAME">Birim adı</label><input type="text" id="UNIT_NAME" class="form-control" maxlength="100"></div>
+        <div class="form-group col-md-8"><label for="EMAIL">E-posta (birden fazlaysa ; ile)</label><input type="text" id="EMAIL" class="form-control" maxlength="400"></div>
+        <div class="form-group col-md-12 d-flex justify-content-end" style="gap:8px"><button type="button" id="btnUnitClear" class="btn btn-light">Temizle</button><button type="button" id="btnUnitSave" class="btn btn-primary"><i class="fas fa-save"></i> Kaydet</button></div>
+    </div>
+</section>
+<section class="crm-panel">
+    <h6 class="crm-panel-title"><i class="fas fa-boxes"></i> Malzemeler</h6>
+    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Malzeme</th><th>Varsayılan miktar</th><th>Birim</th><th>Branş</th><th></th></tr></thead><tbody id="materialRows"></tbody></table></div>
+    <div class="form-row mt-3 crm-manager" hidden><input type="hidden" id="MATERIAL_ID">
+        <div class="form-group col-md-6"><label for="MATERIAL_NAME">Malzeme adı</label><input type="text" id="MATERIAL_NAME" class="form-control" maxlength="200"></div>
+        <div class="form-group col-md-2"><label for="DEFAULT_QTY">Miktar</label><input type="number" id="DEFAULT_QTY" class="form-control" min="1" value="1"></div>
+        <div class="form-group col-md-2"><label for="MEASURE">Ölçü (adet, kutu)</label><input type="text" id="MEASURE" class="form-control" maxlength="30"></div>
+        <div class="form-group col-md-2"><label for="SUPPLY_UNIT_ID">Gideceği birim</label><select id="SUPPLY_UNIT_ID" class="form-control"></select></div>
+        <div class="form-group col-md-12"><label for="BRANCHES">Branşlar (boşsa her müşteride işaretli gelir)</label><select id="BRANCHES" name="BRANCHES" class="form-control" multiple style="width:100%"></select></div>
+        <div class="form-group col-md-12 d-flex justify-content-end" style="gap:8px"><button type="button" id="btnMaterialClear" class="btn btn-light">Temizle</button><button type="button" id="btnMaterialSave" class="btn btn-primary"><i class="fas fa-save"></i> Kaydet</button></div>
+    </div>
+</section>
+</div>
+</div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.8"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="js/request-1.0.0.js?v=1.1.0"></script>
+</body>
+</html>

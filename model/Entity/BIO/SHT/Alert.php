@@ -37,8 +37,10 @@ class Alert
     public const ARRIVE  = 'ARRIVE';
     public const FINISH  = 'FINISH';
     public const SHIFT   = 'SHIFT';
+    public const SHIFTFAR = 'SHIFTFAR'; // mesaiyi, başladığı yerden çok uzakta bitirdi
+    public const HOMEAWAY = 'HOMEAWAY'; // mesaiye "ev" noktasından (son mesai bitişi) uzakta başladı / başlangıç konumu yok
     public const TYPES   = [self::REQUEST, self::LATE, self::NOLOC, self::OFFSITE, self::UNPLANNED, self::PLAN, self::SUGGEST, self::EARLY, self::AUTOCLOSE, self::MISSED,
-                            self::WAY, self::ARRIVE, self::FINISH, self::SHIFT];
+                            self::WAY, self::ARRIVE, self::FINISH, self::SHIFT, self::HOMEAWAY, self::SHIFTFAR];
 
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'IDENTITY')]

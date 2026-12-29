@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title data-tr="PAGE_TITLE">Haftalık çizelge</title>
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="../../../lib/plugins/bootstrap/css/bootstrap-theme.css">
+    <link rel="stylesheet" href="../../../lib/plugins/font-awesome-5.10.2/css/all.min.css">
+    <link rel="stylesheet" href="../../../lib/app/css/plugins.css">
+    <link rel="stylesheet" href="../css/hb.css?v=1.3.1">
+    <style>
+        .wk-intro { font-size: 12.5px; color: #475467; margin-bottom: 12px; }
+        .wk-layout { display: grid; grid-template-columns: 340px 1fr; gap: 14px; align-items: start; }
+        .wk-box { border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; padding: 12px; }
+        .wk-box h5 { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
+        .wk-staff { max-height: 70vh; overflow-y: auto; }
+        .wk-st { border: 1px solid #eaecf0; border-radius: 8px; padding: 7px 9px; margin-bottom: 6px; font-size: 12.5px; }
+        .wk-st .nm { font-weight: 700; }
+        .wk-st .sub { color: #667085; font-size: 11.5px; }
+        .wk-st .none { color: #b54708; font-size: 11.5px; }
+        .wk-st .btns { margin-top: 4px; display: flex; gap: 6px; }
+        .wk-drop { border: 2px dashed #b2c5dd; border-radius: 10px; background: #f5f8ff; padding: 18px; text-align: center; cursor: pointer; font-size: 13px; color: #344054; }
+        .wk-drop.over { background: #eaf2fb; border-color: #1f6f9f; }
+        .wk-drop small { display: block; color: #667085; margin-top: 4px; }
+        .wk-row2 { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin: 10px 0; }
+        .wk-row2 label { margin: 0; font-size: 12px; font-weight: 600; color: #475467; }
+        .wk-row2 label select, .wk-row2 label input { display: block; min-width: 190px; }
+        .wk-warn { background: #fffaeb; border: 1px solid #fedf89; color: #93370d; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; margin: 8px 0; }
+        .wk-tbl { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+        .wk-tbl th { text-align: left; font-size: 11.5px; color: #667085; padding: 4px 6px; border-bottom: 1px solid #e4e7ec; }
+        .wk-tbl td { padding: 4px 6px; border-bottom: 1px solid #f2f4f7; vertical-align: middle; }
+        .wk-tbl tr.need td { background: #fffaeb; }
+        .wk-tbl select { width: 100%; max-width: 420px; }
+        .wk-tbl .srch { width: 130px; margin-left: 6px; }
+        .wk-b { font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 0 6px; }
+        .wk-b.ALIAS, .wk-b.AUTO { background: #ecfdf3; color: #067647; }
+        .wk-b.CHOOSE { background: #fffaeb; color: #b54708; }
+        .wk-b.IGNORE { background: #f2f4f7; color: #475467; }
+        .wk-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+        .wk-grid.d7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        .wk-day { border: 1px solid #e4e7ec; border-radius: 8px; background: #fafbfc; padding: 6px; min-width: 0; }
+        .wk-day h6 { font-size: 12px; font-weight: 700; margin: 0 0 6px; color: #101828; }
+        .wk-v { background: #fff; border: 1px solid #d0d5dd; border-left: 3px solid #1f6f9f; border-radius: 6px; padding: 3px 6px; margin-bottom: 4px; font-size: 11.5px; }
+        .wk-v .tm { color: #667085; font-size: 11px; }
+        .wk-v.miss { border-left-color: #f04438; background: #fef3f2; }
+        .wk-v.skip { opacity: .45; text-decoration: line-through; }
+        .wk-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+        .wk-foot .info { font-size: 12px; color: #475467; }
+        .wk-empty { color: #98a2b3; text-align: center; padding: 24px 10px; font-size: 13px; }
+        @media (max-width: 991px){ .wk-layout { grid-template-columns: 1fr; } .wk-grid, .wk-grid.d7 { grid-template-columns: 1fr; } }
+    </style>
+    <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
+    <!-- Modern görünüm katmanı (yalnız tasarım): en son yüklenir -->
+    <link rel="stylesheet" href="../common/sht-modern.css?v=1.2.3">
+</head>
+
+<body class="frame-block">
+<input type="hidden" id="clientId" name="clientId"/>
+<div class="autoheight">
+    <div class="container-fluid pt-3">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title" data-tr="PAGE_TITLE"></h3>
+                <button type="button" class="btn btn-xs btn-default ml-auto" id="btnRefresh"><i class="fas fa-sync-alt"></i> <span data-tr="BTN_REFRESH"></span></button>
+            </div>
+            <div class="card-body">
+                <div class="wk-intro" data-tr="INTRO"></div>
+                <div class="wk-layout">
+                    <div class="wk-box">
+                        <h5 data-tr="STAFF_TITLE"></h5>
+                        <div class="wk-staff" id="staffList"></div>
+                    </div>
+                    <div>
+                        <div class="wk-box" id="uploadBox">
+                            <h5 data-tr="UP_TITLE"></h5>
+                            <div class="wk-drop" id="drop">
+                                <i class="fas fa-file-excel"></i> <span data-tr="UP_DROP"></span>
+                                <small data-tr="UP_HINT"></small>
+                            </div>
+                            <input type="file" id="file" accept=".xlsx" hidden>
+                            <div id="review" hidden>
+                                <div class="wk-row2">
+                                    <label><span data-tr="RV_STAFF"></span><select id="rvStaff" class="form-control form-control-sm"></select></label>
+                                    <label><span data-tr="RV_FROM"></span><input type="date" id="rvFrom" class="form-control form-control-sm"></label>
+                                </div>
+                                <div class="wk-warn" id="rvWarn" hidden></div>
+                                <table class="wk-tbl" id="rvTbl"></table>
+                                <div class="wk-grid" id="rvGrid"></div>
+                                <div class="wk-foot">
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnApply"><i class="fas fa-check"></i> <span data-tr="BTN_APPLY"></span></button>
+                                    <button type="button" class="btn btn-sm btn-default" id="btnCancel"><span data-tr="BTN_CANCEL"></span></button>
+                                    <span class="info" id="rvInfo"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="wk-box mt-3" id="viewBox" hidden>
+                            <h5 id="viewTitle"></h5>
+                            <div class="wk-grid" id="viewGrid"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../../../lib/plugins/jquery-3.1.1/jquery-3.1.1.min.js"></script>
+<script src="../../../lib/plugins/jquery-ui-1.12.1/jquery-ui.min.js"></script>
+<script src="../../../lib/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/moment.min.js"></script>
+<script src="../../../lib/plugins/moment-2.24.0/min/locales.min.js"></script>
+<script src="../../../lib/plugins/datetimepicker-4.17.47/js/bootstrap-datetimepicker.min.js"></script>
+<script src="../../../lib/plugins/select2-4.0.12/js/select2.full.js"></script>
+<script src="../../../lib/plugins/dataTables-1.10.20/datatables.min.js"></script>
+<script src="../../../lib/plugins/jquery-validation-1.19.1/js/jquery.validate.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-en.js"></script>
+<script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
+<script src="../../../lib/plugins/noty-2.4.0/jquery.noty.packaged.js"></script>
+<script src="../../../lib/app/js/lib.js?v=1.1.5"></script>
+<script src="../../../lib/app/js/zippedPlugins.js"></script>
+<script src="../common/sht-common.js?v=1.0.0"></script>
+<script src="js/planCizelge-1.0.0.js?v=1.0.0"></script>
+</body>
+</html>

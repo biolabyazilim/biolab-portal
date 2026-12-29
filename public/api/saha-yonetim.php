@@ -80,7 +80,7 @@ const SHT_ALERT_LABELS = [
     Alert::LATE => 'Geç kalma', Alert::NOLOC => 'Konum gelmiyor', Alert::OFFSITE => 'Konum dışı varış', Alert::UNPLANNED => 'Plan dışı ziyaret',
     Alert::REQUEST => 'Değişiklik talebi', Alert::EARLY => 'Erken / kısa ziyaret', Alert::MISSED => 'Yapılmayan görev',
     Alert::AUTOCLOSE => 'Otomatik kapanan', Alert::WAY => 'Yola çıktı', Alert::ARRIVE => 'Vardı', Alert::FINISH => 'Tamamladı',
-    Alert::SHIFT => 'Mesai başladı / bitti', Alert::SUGGEST => 'Öneriler', Alert::PLAN => 'Plan onayı / yayını',
+    Alert::SHIFT => 'Mesai başladı / bitti', Alert::HOMEAWAY => 'Mesai konumu (ev dışı)', Alert::SHIFTFAR => 'Mesai bitiş konumu (uzak)', Alert::SUGGEST => 'Öneriler', Alert::PLAN => 'Plan onayı / yayını',
 ];
 
 $action = $_GET['action'] ?? '';

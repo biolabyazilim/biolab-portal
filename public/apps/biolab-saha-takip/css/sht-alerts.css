@@ -28,6 +28,8 @@
     border: 0; border-bottom: 1px solid #f2f4f7; background: #fff; cursor: pointer; font: inherit; color: inherit;
 }
 .sa-item:hover { background: #f6f9fc; }
+.sa-item.resolved { opacity: .6; }
+.sa-item.resolved .sa-ico { color: #16a34a !important; }
 .sa-item.unread { background: #eef5fd; }
 .sa-item.unread:hover { background: #e3eefb; }
 .sa-ico { flex: 0 0 18px; margin-top: 3px; text-align: center; }

@@ -36,6 +36,18 @@ $onlyRep   = $isManager ? null : $userId;
 
 switch ($query) {
 
+    case "getTARIFF_NAME":
+        $execType = ET_DEFAULT;
+        try{
+            $dtResponse = $db->createQuery("SELECT t.tariffName, t.activeFl FROM BIO\CRM\Tariff t WHERE t.recordFl > 0 ORDER BY t.tariffName")->getArrayResult();
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     case "getSTATUS":
     case "getFEEDBACK_TYPE":
     case "getVISIT_TYPE":

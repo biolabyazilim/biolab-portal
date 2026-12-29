@@ -118,7 +118,7 @@
     "VIEW_TODAY":"Bugün",
     "VIEW_OPEN":"Açık görevler",
     "VIEW_ALL":"Tümü",
-    "VIEW_TODAY_TIP":"Bugünün ve gecikmiş görevleri olan firmalar + personelin şu an bulunduğu firmalar",
+    "VIEW_TODAY_TIP":"Bugünün görevleri olan firmalar + personelin şu an bulunduğu firmalar (geçmiş günlerde açık kalanlar için Açık görevler)",
     "VIEW_OPEN_TIP":"Tarihi ne olursa olsun bitmemiş görevi olan firmalar",
     "VIEW_ALL_TIP":"Bütün firmalar; yakın olanlar sayılı yuvarlakta toplanır, tıklayınca açılır",
     "ACC_ONLY":"Staff with accounts",

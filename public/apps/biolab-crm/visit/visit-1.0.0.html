@@ -178,11 +178,11 @@
                         </div>
                         <div class="form-group col-md-6">
                             <label for="TARIFF_NAME">Konuşulan tarife</label>
-                            <input type="text" id="TARIFF_NAME" class="form-control" maxlength="200">
+                            <select id="TARIFF_NAME" name="TARIFF_NAME" class="form-control" style="width:100%"></select>
                         </div>
                         <div class="form-group col-md-12">
                             <label for="NOTE">Açıklama</label>
-                            <textarea id="NOTE" class="form-control" maxlength="2000" rows="3"></textarea>
+                            <textarea id="NOTE" class="form-control js-speech" maxlength="2000" rows="3"></textarea>
                         </div>
                         <div class="form-group col-md-6">
                             <label for="THEIR_ATTENDEES">Firmadan katılımcılar</label>
@@ -203,11 +203,11 @@
                         </div>
                         <div class="form-group col-md-8">
                             <label for="FEEDBACK_NOTE">Geri dönüş</label>
-                            <input type="text" id="FEEDBACK_NOTE" class="form-control" maxlength="1000">
+                            <input type="text" id="FEEDBACK_NOTE" class="form-control js-speech" maxlength="1000">
                         </div>
                         <div class="form-group col-md-8">
                             <label for="NEXT_STEP">Sonraki adım</label>
-                            <input type="text" id="NEXT_STEP" class="form-control" maxlength="100">
+                            <input type="text" id="NEXT_STEP" class="form-control js-speech" maxlength="100">
                         </div>
                         <div class="form-group col-md-4">
                             <label for="REMINDER_DATE">Hatırlatma tarihi</label>
@@ -238,6 +238,7 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
-<script src="js/visit-1.0.0.js?v=1.0.1"></script>
+<script src="js/visit-1.0.0.js?v=1.1.0"></script>
+<script src="../js/speech-1.0.0.js?v=1.0.1"></script>
 </body>
 </html>

@@ -871,6 +871,7 @@ $.DLNFrame = {
             $ul.append($('<li class="d-flex align-items-center mb-1">').append(
                 $('<i class="fas mr-2">').addClass(icon).css('color', '#98a2b3'),
                 $('<a href="#" class="js-get-att">').attr('data-id', a.id).text(a.name),
+                a.actionText ? $('<span class="nc-badge ml-2">').attr('title', a.actionText).text(L['ATTACH_FOR_ACTION'] + ': ' + (a.actionText.length > 40 ? a.actionText.substr(0, 40) + '…' : a.actionText)) : null,
                 $('<span class="nc-hint ml-2">').text($t.fmtSize(a.size) + (a.byName ? ' · ' + a.byName : '') + (a.at ? ' · ' + a.at : '')),
                 a.canDelete ? $('<button type="button" class="btn btn-xs btn-link text-danger js-del-att ml-auto">').attr({ 'data-id': a.id, title: L['ATTACH_DELETE'] }).append('<i class="fas fa-trash">') : null));
         });
@@ -1069,6 +1070,7 @@ $.DLNFrame = {
         const L = $t.data.lang;
         const accept = $t.data.evalMode === 'accept';
         const data = { NC_ID: $t.data.currentId, ACCEPT: accept ? 'Y' : 'N', OWNER_ID: $('#EV_OWNER').val(), DUE_DATE: $('#EV_DUE').val(), REASON: $.trim($('#EV_REASON').val()) };
+        if (accept && !$t.data.d.decision) { $t.warn(L['ERR_EVAL_FIRST']); return; }
         if (accept && (!data.OWNER_ID || !data.DUE_DATE)) { $t.warn(L['ERR_EVAL_INPUT']); return; }
         if (!accept && data.REASON.length < 10) { $t.warn(L['ERR_REJECT_REASON']); return; }
         if (!accept) {
@@ -1687,6 +1689,20 @@ $.DLNFrame = {
             if (data.RESTART_AT && data.RESTART_AT > now) { $t.warn(L['ERR_RESTART_FUTURE']); return; }
             if (data.RESTART_AT && data.STOPPED_AT && data.RESTART_AT < data.STOPPED_AT) { $t.warn(L['ERR_RESTART_BEFORE_STOP']); return; }
         }
+        if ($t.data.d.status !== 'REPORTED') {   // kabulden sonra: değişiklik yoksa gerekçe / çelişki sorulmaz
+            $t.request('setAssessment', $.extend({ DRY_RUN: 'Y' }, data), function (res) {
+                if (res.resObject && res.resObject.changed) { $t.continueAssessment(data); return; }
+                if (!$t.data.chainEval) { $.fn.ntyi({ type: 'information', layout: 'topRight', text: L['NO_CHANGE'] }); }
+                $t.afterAssessment();
+            });
+            return;
+        }
+        $t.continueAssessment(data);
+    },
+
+    continueAssessment: function (data) {
+        const $t = $.DLNFrame;
+        const L = $t.data.lang;
         // Çelişki: hasta zararı ya da tekrar riski Yüksek iken kritiklik A (Düşük): gerekçe zorunlu
         if (data.SEVERITY === 'MINOR' && (data.RISK_HARM === 'HIGH' || data.RISK_RECURRENCE === 'HIGH') && !data.CONTRADICTION_REASON) {
             $t.data.pendingChange = data;
@@ -1770,7 +1786,7 @@ $.DLNFrame = {
         const val = function (n) { return $.trim($f.find('[data-name="' + n + '"]').val() || ''); };
         const data = { NC_ID: $t.data.currentId, IMPACT: seg('impact'), IMPACT_NOTE: val('impactNote'), CORRECTION_OK: seg('correctionOk'),
             DECISION: seg('decision'), DECISION_NOTE: val('decisionNote'), QUALITY_NOTE: val('qualityNote'), SCOPE: seg('scope'), SCOPE_NOTE: val('scopeNote') };
-        if (data.IMPACT && data.IMPACT_NOTE.length < 10) { $t.warn(L['ERR_IMPACT_NOTE_REQUIRED']); return; }
+        if (data.IMPACT && data.IMPACT !== 'NONE' && data.IMPACT_NOTE.length < 10) { $t.warn(L['ERR_IMPACT_NOTE_REQUIRED']); return; }
         if (data.DECISION && data.DECISION_NOTE.length < 10) { $t.warn(L['ERR_DECISION_NOTE_REQUIRED']); return; }
         if (!data.IMPACT || !data.CORRECTION_OK || !data.DECISION) { $t.warn(L['ERR_EVAL_INCOMPLETE']); return; }
         if (data.DECISION === 'ENOUGH' && data.CORRECTION_OK !== 'Y') { $t.warn(L['ERR_ENOUGH_NEEDS_VERIFIED']); return; }
@@ -1801,10 +1817,10 @@ $.DLNFrame = {
     // Değerlendirmeyi gönderir: kabulden sonraysa önce gerekçeli yeniden değerlendirme penceresi
     sendEvaluation: function (data) {
         const $t = $.DLNFrame;
-        if ($t.data.d.status !== 'REPORTED' && $t.data.chainReason) {   // tek Kaydet: risk için yazılan gerekçe değerlendirme için de geçerli
+        if ($t.data.d.status !== 'REPORTED' && $t.data.d.evaluatedBy && $t.data.chainReason) {   // tek Kaydet: risk için yazılan gerekçe değerlendirme için de geçerli
             data = $.extend({}, data, { CHANGE_REASON: $t.data.chainReason });
             $t.data.chainReason = null;
-        } else if ($t.data.d.status !== 'REPORTED') { $t.data.pendingChange = data; $t.openReason('REEVAL'); return; }
+        } else if ($t.data.d.status !== 'REPORTED' && $t.data.d.evaluatedBy) { $t.data.pendingChange = data; $t.openReason('REEVAL'); return; }   // ilk değerlendirme gerekçesiz
         $t.request('setEvaluation', data, function (result) {
             $.fn.ntyi({ type: 'information', layout: 'topRight', text: result['resMsg'] });
             $t.reload();
@@ -2063,9 +2079,9 @@ $.DLNFrame = {
             url: proxyPath + modulePath + query, type: 'POST', dataType: 'json', data: fd, processData: false, contentType: false,
             beforeSend: function () { $('.frame-block').blk(); },
             success: function (result) {
-                if (result != null && result['resCode'] === 0) { onSuccess(result); } else { $t.showError(result ? result['resMsg'] : ''); }
+                if (result != null && result['resCode'] === 0) { onSuccess(result); } else { $t.failed(result); }
             },
-            error: function (xhr) { $t.showError(xhr && xhr.status ? xhr.status + ' ' + (xhr.statusText || '') : ''); },
+            error: function (xhr) { $t.showNetworkError(xhr); },
             complete: function () { $('.frame-block').ublk(); }
         });
     },
@@ -2082,12 +2098,35 @@ $.DLNFrame = {
                 if (result != null && result['resCode'] === 0) {
                     onSuccess(result);
                 } else {
-                    $t.showError(result ? result['resMsg'] : '');
+                    $t.failed(result);
                 }
             },
             complete: function () { if (!quiet) { $('.frame-block').ublk(); } },
-            error: function (xhr) { $t.showError(xhr && xhr.status ? xhr.status + ' ' + (xhr.statusText || '') : ''); }
+            error: function (xhr) { $t.showNetworkError(xhr); }
         });
+    },
+
+    // Sunucudan yanıt alınamadı (bağlantı koptu / 5xx): işlem kaydedilmiş olabilir; Tamam'da ekran yenilenip güncel hâli gösterilir
+    showNetworkError: function (xhr) {
+        const $t = $.DLNFrame;
+        const L = ($t.data && $t.data.lang) || {};
+        const code = xhr && xhr.status ? ' (HTTP ' + xhr.status + ')' : '';
+        $.fn.ntyp({
+            type: 'error', modal: true,
+            text: $('<span>').text((L['ERR_NO_RESPONSE'] || 'Sunucudan yanıt alınamadı.') + code).html(),
+            buttons: [{ addClass: 'btn btn-sm btn-danger', text: L['BTN_OK_TEXT'] || 'OK', onClick: function ($noty) { $noty.close(); if ($t.data && $t.data.currentId) { $t.reload(); } } }]
+        });
+    },
+
+    // Başarısız yanıt: oturum süresi dolduysa (sTimeout) giriş sayfasına yönlendirir, değilse sunucu mesajını gösterir
+    failed: function (result) {
+        const $t = $.DLNFrame;
+        const L = ($t.data && $t.data.lang) || {};
+        if (result && result['s'] && result['s']['sTimeout'] === true && !result['resMsg']) {
+            window.top.location.replace(new URL('../login.html', window.location.href).href);   // işlem yapılmaz, doğrudan çıkış
+            return;
+        }
+        $t.showError(result ? result['resMsg'] : '');
     },
 
     showError: function (text) {

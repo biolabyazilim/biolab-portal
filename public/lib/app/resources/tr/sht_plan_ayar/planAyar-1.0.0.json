@@ -35,6 +35,8 @@
     "H_DAY_CLOSE_ON":"Açıkken kapanış saatinde: firmada kalıp \"Tamamladım\" basılmayan ziyaret kendiliğinden kapanır (bitiş = planlanan bitiş), hiç varılmayan görev \"Yapılmadı\" olur. Yöneticiye ve personele bildirim gider; yapılmayan görev için Görevler'den telafi görevi açılır.",
     "S_DAY_CLOSE_AT":"Gün sonu kapanış saati",
     "H_DAY_CLOSE_AT":"Bu saatten sonra o günün görevleri kapanır. Önceki günlerden kalan açık görevler ilk taramada kapanır.",
+    "S_ALERT_HOME_M":"Mesai başlangıcı ev uzaklığı (m)",
+    "H_ALERT_HOME_M":"Personelin \"Mesaiyi bitir\" bastığı nokta onun ev konumu sayılır. Sonraki mesaiye bu noktadan bu kadar metreden uzakta başlarsa (ya da başlangıç konumu alınamazsa) yöneticilere bildirim düşer. Aynı uzaklık, mesaiyi başladığı yerden bu kadar uzakta bitirenler için de geçerlidir.",
     "S_ALERT_NOLOC_MIN":"Konum gelmiyor uyarısı",
     "H_ALERT_NOLOC_MIN":"Mesai açıkken bu kadar süre telefondan konum gelmezse bildirim düşer (telefon kapalı, konum izni kapalı ya da internet yok).",
 

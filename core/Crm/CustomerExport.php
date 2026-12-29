@@ -16,7 +16,7 @@ final class CustomerExport
         'Firma No' => 12, 'Firma Adı' => 45, 'Tür' => 15, 'Resmi Unvan' => 45, 'Ülke' => 12, 'Şehir' => 14, 'İlçe' => 16,
         'Adres' => 50, 'Telefon' => 18, 'GSM' => 18, 'E-Mail' => 30, 'Branş' => 24, 'Fiyat Listesi' => 20, 'Geliş Tipi' => 18,
         'Firma Temsilcisi' => 24, 'Tarih' => 12, 'Kayıt Sahibi' => 22, 'Son Görüşme Tarihi' => 18, 'Not' => 50,
-        'Sosyal Medya' => 22, 'Vergi No' => 22, 'Yetkili 1 Adı' => 22, 'Maksimum Borç Limiti' => 22, 'İskonto Oranı' => 22, 'Grup' => 22, 'Müşteri Personeli Var Mı?' => 16, 'Müşteriye Satış Yapıldı Mı?' => 16, 'Müşteriye Teklif Verildi Mi?' => 16, 'Sözleşmesi Var Mı?' => 16, 'Müşteri Ürünü Var Mı?' => 16, 'Kara Listede' => 16, 'Durum' => 9,
+        'Sosyal Medya' => 22, 'Vergi No' => 22, 'Vergi Dairesi' => 22, 'Yetkili 1 Adı' => 22, 'Maksimum Borç Limiti' => 22, 'İskonto Oranı' => 22, 'Grup' => 22, 'Müşteri Personeli Var Mı?' => 16, 'Müşteriye Satış Yapıldı Mı?' => 16, 'Müşteriye Teklif Verildi Mi?' => 16, 'Sözleşmesi Var Mı?' => 16, 'Müşteri Ürünü Var Mı?' => 16, 'Kara Listede' => 16, 'Durum' => 9,
     ];
 
     private const CONTACT_COLUMNS = [
@@ -45,10 +45,10 @@ final class CustomerExport
         $this->sheet($w, 'Firmalar', self::CUSTOMER_COLUMNS, array_map(static fn (Customer $c): array => [
             $c->getCustomerCode(), $c->getCustomerName(), $typeNames[$c->getCustomerType()] ?? $c->getCustomerType(),
             $c->getOfficialTitle(), $c->getCountry(), $c->getCity(), $c->getDistrict(), $c->getAddress(), $c->getPhone(),
-            $c->getMobilePhone(), $c->getEmail(), $c->getBranch(), $c->getTariffName(), $c->getArrivalType(),
+            $c->getMobilePhone(), $c->getEmail(), $c->getBranch(), TariffText::label($c->getTariffName(), $c->getTariffFactor()), $c->getArrivalType(),
             $c->getRepUser()?->getFullName(), $c->getRegisterDate()?->format('d.m.Y'), $c->getRegisteredBy(),
             $c->getLastVisitDate()?->format('d.m.Y'), $c->getNote(),
-            $c->getSocialMedia(), $c->getTaxNo(), $c->getAuthorizedName(), $c->getCreditLimit(), $c->getDiscountRate(), $c->getCustomerGroup(), self::yesNo($c->getHasStaff()), self::yesNo($c->getHasSale()), self::yesNo($c->getHasOffer()), self::yesNo($c->getHasContract()), self::yesNo($c->getHasProduct()), self::yesNo($c->getBlacklisted()),
+            $c->getSocialMedia(), $c->getTaxNo(), $c->getTaxOffice(), $c->getAuthorizedName(), $c->getCreditLimit(), $c->getDiscountRate(), $c->getCustomerGroup(), self::yesNo($c->getHasStaff()), self::yesNo($c->getHasSale()), self::yesNo($c->getHasOffer()), self::yesNo($c->getHasContract()), self::yesNo($c->getHasProduct()), self::yesNo($c->getBlacklisted()),
             $c->isActive() ? 'Aktif' : 'Pasif',
         ], $customers));
         $this->sheet($w, 'Hekim ve kişiler', self::CONTACT_COLUMNS, array_map(static fn (Contact $k): array => [
