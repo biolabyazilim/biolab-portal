@@ -92,6 +92,18 @@ function crmListFilter($companyId, $onlyRep)
 
 switch ($query) {
 
+    case "getTARIFF_NAME":
+        $execType = ET_DEFAULT;
+        try{
+            $dtResponse = $db->createQuery("SELECT t.tariffName, t.activeFl FROM BIO\CRM\Tariff t WHERE t.recordFl > 0 ORDER BY t.tariffName")->getArrayResult();
+            $resCode = 0;
+            $resMsg = "Ok";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
     case "getCUSTOMER_TYPE":
         $execType = ET_DEFAULT;
         $dtResponse = array();
@@ -161,7 +173,7 @@ switch ($query) {
 
             // Sıralama alanı istemciden gelir; izin listesiyle kontrol edilir
             $sortable  = array("c.customerName", "c.customerCode", "c.customerType", "c.city", "c.branch", "c.tariffName", "c.arrivalType", "c.lastVisitDate", "u.fullName",
-                               "c.officialTitle", "c.country", "c.address", "c.email", "c.note", "c.district", "c.registeredBy", "c.registerDate", "c.socialMedia", "c.taxNo", "c.authorizedName", "c.creditLimit", "c.discountRate", "c.customerGroup", "c.hasStaff", "c.hasSale", "c.hasOffer", "c.hasContract", "c.hasProduct", "c.blacklisted", "c.mobilePhone", "c.phone");
+                               "c.officialTitle", "c.country", "c.address", "c.email", "c.note", "c.district", "c.registeredBy", "c.registerDate", "c.socialMedia", "c.taxNo", "c.taxOffice", "c.authorizedName", "c.creditLimit", "c.discountRate", "c.customerGroup", "c.hasStaff", "c.hasSale", "c.hasOffer", "c.hasContract", "c.hasProduct", "c.blacklisted", "c.mobilePhone", "c.phone");
             $sortBy    = in_array($_POST["sidx"] ?? "", $sortable, true) ? $_POST["sidx"] : "c.customerName";
             $direction = strtoupper($_POST["sord"] ?? "") === "DESC" ? "DESC" : "ASC";
             $rows = max(1, (int) ($_POST["rows"] ?? 25));
@@ -171,8 +183,8 @@ switch ($query) {
                 SELECT c.customerId AS c_customerId, c.customerName AS c_customerName, c.customerCode AS c_customerCode,
                        c.customerType AS c_customerType, c.city AS c_city, c.district AS c_district,
                        c.activeFl AS c_activeFl, u.fullName AS u_fullName, c.phone AS c_phone, c.mobilePhone AS c_mobilePhone,
-                       c.branch AS c_branch, c.tariffName AS c_tariffName, c.arrivalType AS c_arrivalType, c.lastVisitDate AS c_lastVisitDate,
-                       c.officialTitle AS c_officialTitle, c.country AS c_country, c.address AS c_address, c.email AS c_email, c.note AS c_note, c.registeredBy AS c_registeredBy, c.registerDate AS c_registerDate, c.socialMedia AS c_socialMedia, c.taxNo AS c_taxNo, c.authorizedName AS c_authorizedName, c.creditLimit AS c_creditLimit, c.discountRate AS c_discountRate, c.customerGroup AS c_customerGroup, c.hasStaff AS c_hasStaff, c.hasSale AS c_hasSale, c.hasOffer AS c_hasOffer, c.hasContract AS c_hasContract, c.hasProduct AS c_hasProduct, c.blacklisted AS c_blacklisted,
+                       c.branch AS c_branch, c.tariffName AS c_tariffName, c.tariffFactor AS c_tariffFactor, c.arrivalType AS c_arrivalType, c.lastVisitDate AS c_lastVisitDate,
+                       c.officialTitle AS c_officialTitle, c.country AS c_country, c.address AS c_address, c.email AS c_email, c.note AS c_note, c.registeredBy AS c_registeredBy, c.registerDate AS c_registerDate, c.socialMedia AS c_socialMedia, c.taxNo AS c_taxNo, c.taxOffice AS c_taxOffice, c.authorizedName AS c_authorizedName, c.creditLimit AS c_creditLimit, c.discountRate AS c_discountRate, c.customerGroup AS c_customerGroup, c.hasStaff AS c_hasStaff, c.hasSale AS c_hasSale, c.hasOffer AS c_hasOffer, c.hasContract AS c_hasContract, c.hasProduct AS c_hasProduct, c.blacklisted AS c_blacklisted,
                        (SELECT COUNT(x.contactId) FROM BIO\CRM\Contact x WHERE x.customer = c AND x.recordFl > 0) AS contactCount
             " . $fromWhere . " ORDER BY " . $sortBy . " " . $direction . ", c.customerId ASC")
                 ->setParameters($params)
@@ -222,12 +234,12 @@ switch ($query) {
             if ($c === null) { $resCode = 20; $resMsg = "Müşteri bulunamadı."; break; }
             $dtResponse = array(
                 "customerId" => $c->getCustomerId(), "customerName" => $c->getCustomerName(), "customerCode" => $c->getCustomerCode(),
-                "branch" => $c->getBranch(), "tariffName" => $c->getTariffName(),
+                "branch" => $c->getBranch(), "tariffName" => $c->getTariffName(), "tariffFactor" => \Biolab\Core\Crm\TariffText::factor($c->getTariffFactor()),
                 "officialTitle" => $c->getOfficialTitle(), "mobilePhone" => $c->getMobilePhone(), "country" => $c->getCountry(),
                 "arrivalType" => $c->getArrivalType(), "registeredBy" => $c->getRegisteredBy(),
                 "registerDate" => $c->getRegisterDate()?->format("d.m.Y"), "lastVisitDate" => $c->getLastVisitDate()?->format("d.m.Y"),
                 "socialMedia" => $c->getSocialMedia(),
-                "taxNo" => $c->getTaxNo(),
+                "taxNo" => $c->getTaxNo(), "taxOffice" => $c->getTaxOffice(),
                 "authorizedName" => $c->getAuthorizedName(),
                 "creditLimit" => $c->getCreditLimit(),
                 "discountRate" => $c->getDiscountRate(),
@@ -300,9 +312,13 @@ switch ($query) {
                 $c->setRepUser($db->getReference(AppUser::class, $userId));
             }
 
+            $factor = str_replace(",", ".", trim((string) ($_POST["TARIFF_FACTOR"] ?? "")));
+            if ($factor !== "" && (!is_numeric($factor) || $factor <= 0 || $factor >= 100)) { $resCode = 10; $resMsg = "Katsayı 0 ile 100 arasında olmalı."; break; }
+
             $c->setCustomerCode(crmText("CUSTOMER_CODE", 20))
               ->setBranch(crmText("BRANCH_NAME", 100))
               ->setTariffName(crmText("TARIFF_NAME", 200))
+              ->setTariffFactor($factor === "" ? null : $factor)
               ->setOfficialTitle(crmText("OFFICIAL_TITLE", 250))
               ->setMobilePhone(crmText("MOBILE_PHONE", 20))
               ->setCountry(crmText("COUNTRY", 50))
@@ -315,6 +331,7 @@ switch ($query) {
               ->setNote(crmText("NOTE", 500))
               ->setSocialMedia(crmText("SOCIAL_MEDIA", 100))
               ->setTaxNo(crmText("TAX_NO", 20))
+              ->setTaxOffice(crmText("TAX_OFFICE", 100))
               ->setAuthorizedName(crmText("AUTHORIZED_NAME", 150))
               ->setCreditLimit(crmNumber("CREDIT_LIMIT"))
               ->setDiscountRate(crmNumber("DISCOUNT_RATE"))

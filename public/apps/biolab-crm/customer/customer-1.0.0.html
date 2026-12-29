@@ -212,11 +212,19 @@
                     <div class="form-row">
                     <div class="form-group col-md-4">
                         <label for="TARIFF_NAME">Tarife</label>
-                        <input type="text" id="TARIFF_NAME" class="form-control" maxlength="200">
+                        <select id="TARIFF_NAME" name="TARIFF_NAME" class="form-control" style="width:100%"></select>
+                    </div>
+                    <div class="form-group col-md-2">
+                        <label for="TARIFF_FACTOR">Katsayı</label>
+                        <input type="number" id="TARIFF_FACTOR" class="form-control" min="0" max="99" step="0.01" placeholder="1">
                     </div>
                     <div class="form-group col-md-4">
                         <label for="TAX_NO">Vergi no</label>
                         <input type="text" id="TAX_NO" class="form-control" maxlength="20">
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="TAX_OFFICE">Vergi dairesi</label>
+                        <input type="text" id="TAX_OFFICE" class="form-control" maxlength="100">
                     </div>
                     <div class="form-group col-6 col-md-2">
                         <label for="DISCOUNT_RATE">İskonto %</label>
@@ -265,7 +273,7 @@
                     <div class="form-row">
                     <div class="form-group col-md-12">
                         <label for="NOTE">Not</label>
-                        <input type="text" id="NOTE" class="form-control" maxlength="500">
+                        <input type="text" id="NOTE" class="form-control js-speech" maxlength="500">
                     </div>
                     </div>
                 </section>
@@ -312,6 +320,7 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
-<script src="js/customer-1.0.0.js?v=1.9.0"></script>
+<script src="js/customer-1.0.0.js?v=2.1.0"></script>
+<script src="../js/speech-1.0.0.js?v=1.0.1"></script>
 </body>
 </html>

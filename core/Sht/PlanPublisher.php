@@ -75,8 +75,13 @@ final class PlanPublisher
                    AND NOT EXISTS (SELECT 1 FROM sht_task x WHERE x.PLAN_VISIT_ID = v.VISIT_ID)
                    AND NOT EXISTS (SELECT 1 FROM sht_task x JOIN sht_plan_visit xv ON xv.VISIT_ID = x.PLAN_VISIT_ID
                                     WHERE xv.STAFF_ID = v.STAFF_ID AND xv.CUSTOMER_ID = v.CUSTOMER_ID AND xv.VISIT_DATE = v.VISIT_DATE
-                                      AND x.STATUS NOT IN ('NEW', 'ASSIGNED'))",
-                [$now, $this->companyId, $userId, $plan->getPlanId(), $f, $t]);
+                                      AND x.STATUS NOT IN ('NEW', 'ASSIGNED'))
+                   AND NOT EXISTS (SELECT 1 FROM sht_weekly_program w WHERE w.COMPANY_ID = ? AND w.STAFF_ID = v.STAFF_ID
+                                      AND w.RECORD_FL > 0 AND w.VALID_FROM <= v.VISIT_DATE)",
+                [$now, $this->companyId, $userId, $plan->getPlanId(), $f, $t, $this->companyId]);
+
+            // 2b. Kendi haftalık çizelgesi olan personelin günleri plandan değil çizelgesinden yazılır (core/Sht/WeeklyProgram)
+            $fromProg = (new WeeklyProgram($this->em, $this->companyId))->generateForPublish($from, $to);
 
             // 3. Görev geçmişi: "planla açıldı"
             $conn->executeStatement("
@@ -112,10 +117,17 @@ final class PlanPublisher
     /** Hesap yeni açılan personele, KATİP kaydının bekleyen (atanmamış) plan görevlerini verir. Dönüş: atanan görev sayısı */
     public static function assignPending(EntityManagerInterface $em, int $staffId, Personel $personel): int
     {
-        return $em->getConnection()->executeStatement("
+        $conn = $em->getConnection();
+        $n = $conn->executeStatement("
             UPDATE t SET t.PERSONEL_ID = ?, t.STATUS = 'ASSIGNED', t.ASSIGNED_AT = SYSDATETIME()
               FROM sht_task t JOIN sht_plan_visit v ON v.VISIT_ID = t.PLAN_VISIT_ID
              WHERE v.STAFF_ID = ? AND t.STATUS = 'NEW' AND t.PERSONEL_ID IS NULL",
+            [$personel->getPersonelId(), $staffId]);
+        // Haftalık çizelgeden üretilmiş bekleyen görevler
+        return $n + $conn->executeStatement("
+            UPDATE t SET t.PERSONEL_ID = ?, t.STATUS = 'ASSIGNED', t.ASSIGNED_AT = SYSDATETIME()
+              FROM sht_task t JOIN sht_weekly_program w ON w.PROGRAM_ID = t.PROGRAM_ID
+             WHERE w.STAFF_ID = ? AND t.STATUS = 'NEW' AND t.PERSONEL_ID IS NULL",
             [$personel->getPersonelId(), $staffId]);
     }
 

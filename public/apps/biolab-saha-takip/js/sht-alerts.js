@@ -29,7 +29,9 @@
         WAY:     { label: 'Yola çıktı',           icon: 'fa-car-side',     cls: 'info' },
         ARRIVE:  { label: 'Vardı',                icon: 'fa-map-pin',      cls: 'info' },
         FINISH:  { label: 'Tamamladı',            icon: 'fa-check',        cls: 'info' },
-        SHIFT:   { label: 'Mesai başladı / bitti', icon: 'fa-user-clock',  cls: 'info' }
+        SHIFT:   { label: 'Mesai başladı / bitti', icon: 'fa-user-clock',  cls: 'info' },
+        SHIFTFAR: { label: 'Mesai bitiş konumu (uzak)', icon: 'fa-route', cls: 'late' },
+        HOMEAWAY: { label: 'Mesai konumu (ev dışı)', icon: 'fa-home',       cls: 'late' }
     };
     var PAGES = {
         REQUEST: './plan_talep/planTalep-1.0.0.html',
@@ -140,9 +142,10 @@
 
     function itemHtml(it, unread) {
         var t = TYPES[it.type] || { icon: 'fa-bell', cls: '' };
-        return '<button type="button" class="sa-item ' + t.cls + (unread ? ' unread' : '') + '" data-id="' + it.id + '">'
-            + '<i class="fas ' + t.icon + ' sa-ico"></i>'
-            + '<span class="sa-txt"><b>' + esc(it.title) + '</b><span>' + esc(it.body) + '</span><small>' + esc(when(it.at)) + '</small></span>'
+        var done = it.resolved ? ' resolved' : '';
+        return '<button type="button" class="sa-item ' + t.cls + done + (unread ? ' unread' : '') + '" data-id="' + it.id + '">'
+            + '<i class="fas ' + (it.resolved ? 'fa-check-circle' : t.icon) + ' sa-ico"></i>'
+            + '<span class="sa-txt"><b>' + esc(it.title) + (it.resolved ? ' · giderildi' : '') + '</b><span>' + esc(it.body) + '</span><small>' + esc(when(it.at)) + '</small></span>'
             + '</button>';
     }
 

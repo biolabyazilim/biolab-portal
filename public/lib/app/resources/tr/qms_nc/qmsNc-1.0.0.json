@@ -730,5 +730,10 @@
     "EVALUATED_REJECTED": "Kayıt geçersiz sayıldı.",
     "EVALUATED_DUPLICATE": "Kayıt iptal edildi (mükerrer).",
     "VERIFY_WAITING_NOTE_MONITOR": "Kalite, izlem sonucuna (sorun tekrar etti mi) karar verir. Hedef: %s",
-    "XL_OVERDUE": "Geciken"
+    "XL_OVERDUE": "Geciken",
+    "NO_CHANGE": "Risk ve etki bölümünde değişiklik yok.",
+    "ERR_EVAL_FIRST": "Önce kalite değerlendirmesini (etki, düzeltme sonucu, karar) kaydedin; kabul bundan sonra yapılır.",
+    "ATTACH_FOR_ACTION": "Faaliyet",
+    "ERR_NO_RESPONSE": "Sunucudan yanıt alınamadı. İşleminiz kaydedilmiş olabilir; Tamam'a basınca ekran yenilenir, lütfen sonucu kontrol edin.",
+    "ERR_SESSION_EXPIRED": "Oturum süreniz doldu (20 dakika işlem yapılmadı). Tamam'a basınca giriş sayfası açılır; girdiğiniz bilgiler kaydedilmedi, giriş yaptıktan sonra işlemi tekrarlayın."
 }

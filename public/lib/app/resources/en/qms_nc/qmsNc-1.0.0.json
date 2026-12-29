@@ -730,5 +730,10 @@
     "EVALUATED_REJECTED": "The record was marked invalid.",
     "EVALUATED_DUPLICATE": "The record was cancelled (duplicate).",
     "VERIFY_WAITING_NOTE_MONITOR": "Quality decides on the monitoring result (did the problem recur). Target: %s",
-    "XL_OVERDUE": "Overdue"
+    "XL_OVERDUE": "Overdue",
+    "NO_CHANGE": "There is no change in the risk and impact section.",
+    "ERR_EVAL_FIRST": "Save the quality evaluation (impact, correction result, decision) first; acceptance comes after that.",
+    "ATTACH_FOR_ACTION": "Action",
+    "ERR_NO_RESPONSE": "No response from the server. Your action may have been saved; the screen refreshes when you press OK, please check the result.",
+    "ERR_SESSION_EXPIRED": "Your session has expired (20 minutes of inactivity). Press OK to open the login page; what you entered was not saved, please repeat the action after signing in."
 }

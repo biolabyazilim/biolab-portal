@@ -150,8 +150,8 @@ switch ($query) {
     case "setAssessment":
         $execType = ET_SAVE;
         qmsNcWrite($db, $lang, function () use ($nc, $actor) {
-            $nc->saveAssessment($actor, (int) ($_POST["NC_ID"] ?? 0), qmsNcAssessment($_POST));
-            return null;
+            $changed = $nc->saveAssessment($actor, (int) ($_POST["NC_ID"] ?? 0), qmsNcAssessment($_POST));
+            return ($_POST["DRY_RUN"] ?? "") === "Y" ? array("changed" => $changed) : null;
         }, $lang["ASSESSMENT_SAVED"]);
         break;
 
@@ -584,6 +584,7 @@ function qmsNcAssessment(array $post): array
         "severity"        => $post["SEVERITY"] ?? null,
         "changeReason"    => $post["CHANGE_REASON"] ?? null,
         "contradictionReason" => $post["CONTRADICTION_REASON"] ?? null,
+        "dryRun"          => ($post["DRY_RUN"] ?? "") === "Y",
     );
 }
 

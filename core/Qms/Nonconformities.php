@@ -271,7 +271,7 @@ final class Nonconformities
             }
         }
         $rows = $this->em->createQuery("
-            SELECT n.ncId, n.ncNo, n.title, n.source, n.severity, n.status, n.detectedDate, n.dueDate, n.roundNo, n.overdueAt, n.stopAnalysisFl, n.restartAt, n.urgentFl, n.decision, n.rejectKind,
+            SELECT n.ncId, n.ncNo, n.title, n.source, n.severity, n.status, n.detectedDate, n.dueDate, n.verifyDueDate, n.roundNo, n.overdueAt, n.stopAnalysisFl, n.restartAt, n.urgentFl, n.decision, n.rejectKind,
                    IDENTITY(n.department) departmentId, dp.departmentName, rp.userId reporterId, rp.fullName reporterName,
                    ow.userId ownerId, ow.fullName ownerName, lc.locationName, t1.topicName rootName, elc.locationName eventLocationName, edp.departmentName eventDepartmentName
               FROM QMS\CAPA\Nonconformity n JOIN n.department dp JOIN n.reporter rp LEFT JOIN n.owner ow LEFT JOIN n.location lc
@@ -324,7 +324,8 @@ final class Nonconformities
             $open = in_array($r['status'], Nonconformity::OPEN_STATUSES, true);
             $lateActions = (int) ($act[$id]['late'] ?? 0);
             $late = $open && ($r['status'] === Nonconformity::ST_ANALYSIS || $r['status'] === Nonconformity::ST_ACTION)
-                && $r['dueDate'] !== null && $r['dueDate'] < $this->today;
+                && $r['dueDate'] !== null && $r['dueDate'] < $this->today
+                || ($open && $r['status'] === Nonconformity::ST_VERIFY && $r['verifyDueDate'] !== null && $r['verifyDueDate'] < $this->today);   // doğrulama / izlem hedef tarihi geçti
             $row = [
                 'ncId' => $id, 'ncNo' => $r['ncNo'], 'title' => $r['title'], 'source' => $r['source'], 'severity' => $r['severity'],
                 'status' => $r['status'], 'round' => (int) $r['roundNo'], 'departmentId' => (int) $r['departmentId'],
@@ -461,6 +462,7 @@ final class Nonconformities
         $attachments = array_map(fn (NcAttachment $a): array => [
             'id' => (int) $a->getAttachmentId(), 'name' => $a->getFileName(), 'size' => $a->getFileSize(), 'mime' => $a->getMimeType(),
             'byName' => !$showName && (int) $a->getCreatedBy()?->getUserId() === $reporterId ? $reporterOrg : $a->getCreatedBy()?->getFullName(), 'at' => $a->getCreatedAt()?->format('d.m.Y H:i'),
+            'actionText' => $a->getAction() !== null && !$a->getAction()->isDeleted() ? mb_substr($a->getAction()->getDescription(), 0, 90) : null,
             'canDelete' => $open && self::mayDeleteAttachment($actor, $nc, $a),
         ], $this->em->getRepository(NcAttachment::class)->findBy(['nc' => $nc, 'recordFl' => 1], ['attachmentId' => 'ASC']));
         $openActions = count(array_filter($actions, fn (array $a): bool => $a['status'] === 'OPEN' && $a['round'] === $nc->getRoundNo()));
@@ -501,8 +503,9 @@ final class Nonconformities
             'documents' => $documents,
             'attachments' => $attachments,
             'refs' => $refs,
-            'overdue' => $open && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true)
-                && $nc->getDueDate() !== null && $nc->getDueDate() < $this->today,
+            'overdue' => ($open && in_array($status, [Nonconformity::ST_ANALYSIS, Nonconformity::ST_ACTION], true)
+                && $nc->getDueDate() !== null && $nc->getDueDate() < $this->today)
+                || ($open && $status === Nonconformity::ST_VERIFY && $nc->getVerifyDueDate() !== null && $nc->getVerifyDueDate() < $this->today),
             'capaOpened' => self::capaOpened($nc->getDecision(), $status), 'rejectKind' => $nc->getRejectKind(),
             'highRisk' => $nc->getSeverity() === 'CRITICAL' || $nc->getRiskHarm() === 'HIGH' || $nc->getRiskRecurrence() === 'HIGH',
             'monitoring' => $this->isMonitoring($nc), 'monitorCriteria' => $nc->getMonitorCriteria(),
@@ -769,6 +772,9 @@ final class Nonconformities
             if ($nc->getDecision() === 'FOLLOWUP') {
                 throw new \InvalidArgumentException('FOLLOWUP_USE_MONITOR');   // İzlem gerekli kararı DÖF akışına girmez; "İzleme al" kullanılır
             }
+            if ($nc->getImpactStatus() === null || $nc->getCorrectionOkFl() === null || $nc->getDecision() === null) {
+                throw new \InvalidArgumentException('EVAL_FIRST');   // kabul, kalite değerlendirmesi kaydedildikten sonra yapılır
+            }
             $owner = $this->companyUser($actor['company'], (int) $ownerId, 'OWNER');
             $due = $this->date($dueDate, 'DUE_DATE');
             if ($due < $this->today) {
@@ -955,7 +961,8 @@ final class Nonconformities
      *
      * @param array<string,mixed> $data harm, recurrence, impact, processes, measures, stop, stopReason, restartAt (Y-m-d\TH:i), patientInformed, patientInformer
      */
-    public function saveAssessment(array $actor, int $ncId, array $data): void
+    /** @return bool değişiklik oldu mu ($data['dryRun'] iken: yalnızca değişir mi, hiçbir şey yazılmaz) */
+    public function saveAssessment(array $actor, int $ncId, array $data): bool
     {
         $nc = $this->find($actor['company'], $ncId);
         if ($nc === null || !$this->canSee($actor, $nc)) {
@@ -972,6 +979,16 @@ final class Nonconformities
         }
         if (empty($data['harm']) || empty($data['recurrence'])) {   // etki düzeyi sorusu kalktı (kritiklikle aynı şeyi ölçüyordu)
             throw new \InvalidArgumentException('RISK_REQUIRED');
+        }
+        if (!empty($data['dryRun'])) {   // ekran: kabulden sonra değişiklik yoksa gerekçe / çelişki sorulmaz
+            $probe = fn (Nonconformity $n): array => ['severity' => $n->getSeverity(), 'harm' => $n->getRiskHarm(), 'recurrence' => $n->getRiskRecurrence(),
+                'stop' => $n->getStopAnalysisFl(), 'patientInformed' => $n->getPatientInformedFl(), 'processes' => $n->getAffectedProcesses(), 'measures' => $n->getMeasures()];
+            $was = $probe($nc);
+            $nc->setSeverity((string) $data['severity']);
+            $nc->setAssessment($this->assessmentData($data, true, $nc));
+            $changed = self::diffText($was, $probe($nc)) !== '';
+            $this->em->refresh($nc);
+            return $changed;
         }
         // Çelişki: hasta zararı ya da tekrar riski Yüksek iken kritiklik A (Düşük) ise gerekçe zorunlu
         $contraReason = null;
@@ -1006,7 +1023,7 @@ final class Nonconformities
         }
         if (!$hadRestart && $nc->getRestartAt() !== null) {
             $this->record($nc, 'RESTARTED', $nc->getRestartAt()->format('d.m.Y H:i'), ['restartAt' => $nc->getRestartAt()->format('Y-m-d H:i')], 'UPDATE');
-        }
+        }        return $diff !== '' || $changeReason !== null;
     }
 
     /** Revize edilecek mevcut dokümanı (documentId) ya da yeni hazırlanacak dokümanı (docName) kayda ekler. */
@@ -1264,7 +1281,7 @@ final class Nonconformities
         if ($nc->getRiskHarm() === null || $nc->getRiskRecurrence() === null || $nc->getSeverity() === null) {
             throw new \InvalidArgumentException('RISK_REQUIRED');   // risk bölümü kaydedilmeden kalite değerlendirmesi kaydedilemez
         }
-        $changeReason = $nc->getStatus() !== Nonconformity::ST_REPORTED ? self::reasonText($data['changeReason'] ?? '', 'CHANGE_REASON') : null;
+        $changeReason = ($nc->getStatus() !== Nonconformity::ST_REPORTED && $nc->getEvaluatedAt() !== null) ? self::reasonText($data['changeReason'] ?? '', 'CHANGE_REASON') : null;   // ilk değerlendirme gerekçesiz; sonraki değişiklikler gerekçeli
         // Benzer olay / önceki kayıtlar kullanıcıdan alınmaz: aynı türde son 12 aydaki kayıtlardan sistem yazar (tür seçili değilse gelen değer kalır)
         $sim = $this->similar($nc);
         if ($nc->getTopic() !== null) {
@@ -1303,7 +1320,7 @@ final class Nonconformities
      *
      * @param array<string,mixed> $files
      */
-    public function addAttachments(array $actor, int $ncId, array $files): int
+    public function addAttachments(array $actor, int $ncId, array $files, ?NcAction $action = null): int
     {
         $list = $this->normalizeFiles($files);
         if ($list === []) {
@@ -1353,7 +1370,7 @@ final class Nonconformities
                 if (!$existed) {
                     $created[] = $stored;
                 }
-                $this->em->persist(new NcAttachment($nc, $f['name'], $stored, $mime, (int) $f['size'], $hash));
+                $this->em->persist((new NcAttachment($nc, $f['name'], $stored, $mime, (int) $f['size'], $hash))->setAction($action));
             }
             $this->em->flush();
         } catch (\Throwable $e) {
@@ -1374,7 +1391,7 @@ final class Nonconformities
     private static function mayDeleteAttachment(array $actor, Nonconformity $nc, NcAttachment $a): bool
     {
         return self::isQuality($actor)
-            || ($nc->getStatus() === Nonconformity::ST_RETURNED && (int) $nc->getReporter()->getUserId() === $actor['id'] && (int) $a->getCreatedBy()?->getUserId() === $actor['id']);
+            || (in_array($nc->getStatus(), [Nonconformity::ST_REPORTED, Nonconformity::ST_RETURNED], true) && (int) $nc->getReporter()->getUserId() === $actor['id'] && (int) $a->getCreatedBy()?->getUserId() === $actor['id']);
     }
 
     public function deleteAttachment(array $actor, int $attachmentId, ?string $reason = null): void
@@ -1787,7 +1804,7 @@ final class Nonconformities
             throw new \InvalidArgumentException('EVIDENCE_REQUIRED');   // kanıt dosyası yüklenir ya da "kanıt dosyası yok" işaretlenir (açıklamada nedeni yazılır)
         }
         if ($hasFiles) {
-            $this->addAttachments($actor, (int) $nc->getNcId(), $files);
+            $this->addAttachments($actor, (int) $nc->getNcId(), $files, $action);   // kanıt dosyası bu faaliyete bağlanır
         }
         $action->complete($this->em->getReference(AppUser::class, $actor['id']), $note . (!$hasFiles ? ' [Kanıt dosyası yok]' : ''), new \DateTimeImmutable());
         $this->em->flush();

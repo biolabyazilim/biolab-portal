@@ -77,6 +77,9 @@ class Customer
     #[ORM\Column(length: 200, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $tariffName = null;            // TARIFF_NAME (yalnız adı; fiyat tutulmaz)
 
+    #[ORM\Column(type: 'decimal', precision: 6, scale: 3, nullable: true)]
+    private ?string $tariffFactor = null;          // TARIFF_FACTOR (ör. MYÖZEL*1.1 → 1.1)
+
     #[ORM\Column(length: 250, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $officialTitle = null;  // OFFICIAL_TITLE (resmi unvan)
 
@@ -103,6 +106,9 @@ class Customer
 
     #[ORM\Column(length: 20, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $taxNo = null;  // TAX_NO
+
+    #[ORM\Column(length: 100, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
+    private ?string $taxOffice = null;  // TAX_OFFICE
 
     #[ORM\Column(length: 150, nullable: true, options: ['collation' => 'Turkish_CI_AS'])]
     private ?string $authorizedName = null;  // AUTHORIZED_NAME
@@ -170,6 +176,8 @@ class Customer
     public function setEmail(?string $v): self         { $this->email = $v; return $this; }
     public function getBranch(): ?string               { return $this->branch; }
     public function setBranch(?string $v): self        { $this->branch = $v; return $this; }
+    public function getTariffFactor(): ?string { return $this->tariffFactor; }
+    public function setTariffFactor(?string $v): self { $this->tariffFactor = $v; return $this; }
     public function getTariffName(): ?string           { return $this->tariffName; }
     public function setTariffName(?string $v): self    { $this->tariffName = $v; return $this; }
     public function getOfficialTitle(): ?string { return $this->officialTitle; }
@@ -188,6 +196,8 @@ class Customer
     public function setLastVisitDate(?\DateTimeImmutable $v): self { $this->lastVisitDate = $v; return $this; }
     public function getSocialMedia(): ?string { return $this->socialMedia; }
     public function setSocialMedia(?string $v): self { $this->socialMedia = $v; return $this; }
+    public function getTaxOffice(): ?string { return $this->taxOffice; }
+    public function setTaxOffice(?string $v): self { $this->taxOffice = $v; return $this; }
     public function getTaxNo(): ?string { return $this->taxNo; }
     public function setTaxNo(?string $v): self { $this->taxNo = $v; return $this; }
     public function getAuthorizedName(): ?string { return $this->authorizedName; }

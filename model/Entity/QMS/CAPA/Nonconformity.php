@@ -496,7 +496,7 @@ class Nonconformity
     {
         $impact = self::choice($d['impact'] ?? null, self::IMPACT_KINDS, 'IMPACT');
         $note = self::optional($d['impactNote'] ?? null, self::TEXT_MAX, 'IMPACT_NOTE');
-        if ($impact !== null && ($note === null || mb_strlen($note) < 10)) {   // etki seçildiyse açıklaması zorunlu
+        if ($impact !== null && $impact !== 'NONE' && ($note === null || mb_strlen($note) < 10)) {   // etki var seçildiyse açıklaması zorunlu ("Etki yok" iken zorunlu değil)
             throw new \InvalidArgumentException('IMPACT_NOTE_REQUIRED');
         }
         $ok = self::choice($d['correctionOk'] ?? null, ['Y', 'N'], 'CORRECTION_OK');

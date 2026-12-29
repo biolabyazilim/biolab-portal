@@ -198,6 +198,10 @@ class Task
     #[ORM\JoinColumn(name: 'PLAN_VISIT_ID', referencedColumnName: 'VISIT_ID', nullable: true)]
     private ?PlanVisit $planVisit = null;              // PLAN_VISIT_ID → sht_plan_visit
 
+    /** Personelin haftalık çalışma çizelgesinden üretildiyse çizelge (sht_weekly_program; yeniden yüklemede başlamamışlar değişir). core/Sht/WeeklyProgram */
+    #[ORM\Column(name: 'PROGRAM_ID', type: 'integer', nullable: true)]
+    private ?int $programId = null;                    // PROGRAM_ID (FK migration'da)
+
     public function __construct(Customer $customer, string $title)
     {
         $this->customer = $customer;

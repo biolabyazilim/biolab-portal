@@ -75,6 +75,7 @@ $.DLNFrame = {
         $t.initModalSelect('#VISIT_TYPE', 'getVISIT_TYPE', 'code', 'name', 'Seçin', true);
         $t.initModalSelect('#SUBJECT', 'getSUBJECT', 'code', 'name', 'Seçin', true);
         $t.initModalSelect('#FEEDBACK_TYPE', 'getFEEDBACK_TYPE', 'code', 'name', 'Yok', true);
+        $t.initModalSelect('#TARIFF_NAME', 'getTARIFF_NAME', 'tariffName', 'tariffName', 'Seçin', true);
         $t.initGridList();
     },
 
@@ -195,7 +196,7 @@ $.DLNFrame = {
         $('#FEEDBACK_TYPE').val(x.feedbackType || '').trigger('change');
         $('#REP_USER_ID').val(x.repUserId || '').trigger('change').prop('disabled', !$t.data.isManager);
         $('#CONTACT_PHONE').val(x.contactPhone || '');
-        $('#TARIFF_NAME').val(x.tariffName || '');
+        $t.pick($('#TARIFF_NAME'), x.tariffName, x.tariffName);
         $('#NOTE').val(x.note || '');
         $('#THEIR_ATTENDEES').val(x.theirAttendees || '');
         $('#OUR_ATTENDEES').val(x.ourAttendees || '');

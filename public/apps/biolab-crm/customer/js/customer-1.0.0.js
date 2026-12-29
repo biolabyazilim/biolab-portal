@@ -74,6 +74,11 @@ $.DLNFrame = {
         $t.initSelect('#CUSTOMER_TYPE', 'getCUSTOMER_TYPE', 'customerType', 'customerTypeName', 'Seçin', false);
         $t.initSelect('#REP_USER_ID', 'getREP_USER_ID', 'userId', 'fullName', 'Atanmamış', true);
         $t.initSelect('.js-flag', 'getFLAG', 'flag', 'flagName', 'Seçin', true);
+        $('#TARIFF_NAME').slb({
+            field: { value: 'tariffName', text: 'tariffName', disabledFL: 'activeFl' },
+            select2: { placeholder: 'Seçin', allowClear: true, dropdownParent: $('#modalCustomer') },
+            ajax: { url: proxyPath + modulePath + 'getTARIFF_NAME' }
+        });
         $t.initGridList();
     },
 
@@ -118,7 +123,10 @@ $.DLNFrame = {
                 { label: 'Yetkili adı', name: 'c_authorizedName', index: 'c.authorizedName', width: 140, formatter: esc },
                 { label: 'Hekim / kişi', name: 'contactCount', index: 'contactCount', width: 90, align: 'center', sortable: false },
                 { label: 'Vergi no', name: 'c_taxNo', index: 'c.taxNo', width: 100, formatter: esc },
-                { label: 'Tarife', name: 'c_tariffName', index: 'c.tariffName', width: 130, formatter: esc },
+                { label: 'Vergi dairesi', name: 'c_taxOffice', index: 'c.taxOffice', width: 130, formatter: esc },
+                { label: 'Tarife', name: 'c_tariffName', index: 'c.tariffName', width: 130, formatter: function (v, o, row) {
+                    return esc(v && row['c_tariffFactor'] ? v + '*' + Number(row['c_tariffFactor']) : v);
+                } },
                 { label: 'İskonto %', name: 'c_discountRate', index: 'c.discountRate', width: 90, formatter: esc },
                 { label: 'Borç limiti', name: 'c_creditLimit', index: 'c.creditLimit', width: 100, formatter: esc },
                 { label: 'Geliş tipi', name: 'c_arrivalType', index: 'c.arrivalType', width: 100, formatter: esc },
@@ -207,9 +215,16 @@ $.DLNFrame = {
         $('#CUSTOMER_TYPE').val(v.customerType || '').trigger('change');
         $('#REP_USER_ID').val(v.repUserId || '').trigger('change').prop('disabled', !isManager);
         $('#BRANCH_NAME').val(v.branch || '');
-        $('#TARIFF_NAME').val(v.tariffName || '');
+        // Listede olmayan eski yazım kaybolmasın diye seçeneğe eklenir
+        const $tariff = $('#TARIFF_NAME');
+        if (v.tariffName && !$tariff.find('option').filter(function () { return this.value === v.tariffName; }).length) {
+            $tariff.append(new Option(v.tariffName, v.tariffName));
+        }
+        $tariff.val(v.tariffName || '').trigger('change');
+        $('#TARIFF_FACTOR').val(v.tariffFactor || '');
         $('#SOCIAL_MEDIA').val(v.socialMedia || '');
         $('#TAX_NO').val(v.taxNo || '');
+        $('#TAX_OFFICE').val(v.taxOffice || '');
         $('#AUTHORIZED_NAME').val(v.authorizedName || '');
         $('#CREDIT_LIMIT').val(v.creditLimit || '');
         $('#DISCOUNT_RATE').val(v.discountRate || '');
@@ -244,7 +259,7 @@ $.DLNFrame = {
         if (!$.trim($('#CUSTOMER_NAME').val())) { $t.error('Müşteri adını girin.'); return; }
         if (!$('#CUSTOMER_TYPE').val()) { $t.error('Tür seçin.'); return; }
         const data = { ACTIVE_FL: $('#ACTIVE_FL').prop('checked') ? 'Y' : 'N' };
-        ['CUSTOMER_ID', 'CUSTOMER_NAME', 'CUSTOMER_CODE', 'CUSTOMER_TYPE', 'REP_USER_ID', 'BRANCH_NAME', 'TARIFF_NAME', 'OFFICIAL_TITLE', 'MOBILE_PHONE', 'SOCIAL_MEDIA', 'TAX_NO', 'AUTHORIZED_NAME', 'CREDIT_LIMIT', 'DISCOUNT_RATE', 'CUSTOMER_GROUP', 'HAS_STAFF', 'HAS_SALE', 'HAS_OFFER', 'HAS_CONTRACT', 'HAS_PRODUCT', 'BLACKLISTED', 'COUNTRY', 'ARRIVAL_TYPE', 'CITY', 'DISTRICT',
+        ['CUSTOMER_ID', 'CUSTOMER_NAME', 'CUSTOMER_CODE', 'CUSTOMER_TYPE', 'REP_USER_ID', 'BRANCH_NAME', 'TARIFF_NAME', 'TARIFF_FACTOR', 'OFFICIAL_TITLE', 'MOBILE_PHONE', 'SOCIAL_MEDIA', 'TAX_NO', 'TAX_OFFICE', 'AUTHORIZED_NAME', 'CREDIT_LIMIT', 'DISCOUNT_RATE', 'CUSTOMER_GROUP', 'HAS_STAFF', 'HAS_SALE', 'HAS_OFFER', 'HAS_CONTRACT', 'HAS_PRODUCT', 'BLACKLISTED', 'COUNTRY', 'ARRIVAL_TYPE', 'CITY', 'DISTRICT',
             'PHONE', 'EMAIL', 'ADDRESS', 'NOTE'].forEach(function (id) { data[id] = $('#' + id).val() || ''; });
         const isNew = !data.CUSTOMER_ID;
 

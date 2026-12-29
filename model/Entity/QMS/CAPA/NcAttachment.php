@@ -55,6 +55,10 @@ class NcAttachment
     #[ORM\Column(length: 64, options: ['fixed' => true])]
     private string $sha256;                        // SHA256
 
+    #[ORM\ManyToOne(targetEntity: NcAction::class)]
+    #[ORM\JoinColumn(name: 'ACTION_ID', referencedColumnName: 'ACTION_ID', nullable: true, onDelete: 'SET NULL')]
+    private ?NcAction $action = null;              // ACTION_ID → qms_nc_action (kanıt dosyası hangi faaliyete ait; yoksa kayda genel ek)
+
     public function __construct(Nonconformity $nc, string $fileName, string $storedPath, string $mimeType, int $fileSize, string $sha256)
     {
         $this->nc         = $nc;
@@ -72,4 +76,6 @@ class NcAttachment
     public function getMimeType(): string    { return $this->mimeType; }
     public function getFileSize(): int       { return $this->fileSize; }
     public function getSha256(): string      { return $this->sha256; }
+    public function getAction(): ?NcAction   { return $this->action; }
+    public function setAction(?NcAction $a): self { $this->action = $a; return $this; }
 }

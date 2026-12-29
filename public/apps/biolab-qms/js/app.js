@@ -88,8 +88,8 @@
                     lastId = Math.max(lastId || 0, res.lastId | 0);
                 })
                 .fail(function (xhr) {
-                    // Oturum kapandı (çıkış ya da 20 dk işlemsizlik): yoklama durur; ekranlar girişe yönlendirir
-                    if (xhr.status === 401) { stopped = true; setBadge(0); }
+                    // Oturum kapandı (çıkış ya da 20 dk işlemsizlik): yoklama durur, kullanıcı girişe yönlendirilir
+                    if (xhr.status === 401) { stopped = true; setBadge(0); toLogin(); }   // süre dolunca ekranlar beklenmeden girişe döner
                 })
                 .always(function () { busy = false; schedule(); });
         }

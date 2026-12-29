@@ -70,8 +70,10 @@ final class CustomerImport
             if ($c->getCustomerCode() !== null) { $byCode[$c->getCustomerCode()] = $c; }
             else { $byName[self::key($c->getCustomerName()) . '|' . self::key((string) $c->getCity())] = $c; }
         }
+        $tariffs = array_column($this->em->createQuery('SELECT t.tariffName FROM BIO\CRM\Tariff t WHERE t.recordFl > 0')->getArrayResult(), 'tariffName');
         $users = [];
-        foreach ($this->em->createQuery('SELECT u.userId, u.fullName FROM ' . AppUser::class . ' u WHERE u.recordFl > 0')->getArrayResult() as $u) {
+        foreach ($this->em->createQuery("SELECT u.userId, u.fullName FROM BIO\MNG\UserRole ur JOIN ur.user u JOIN ur.role r
+                      WHERE IDENTITY(ur.company) = :C AND r.roleCode = 'CRM_REP' AND u.recordFl > 0")->setParameter('C', $this->companyId)->getArrayResult() as $u) {
             $users[self::key($u['fullName'])] = (int) $u['userId'];
         }
 
@@ -112,9 +114,13 @@ final class CustomerImport
             if ($v = $r['İlk Kayıt Sahibi'] ?? $r['Kayıt Sahibi'] ?? null) { $c->setRegisteredBy(mb_substr($v, 0, 100)); }
             if ($v = self::date($r['Son Görüşme Tarihi'] ?? null)) { $c->setLastVisitDate($v); }
             if ($v = $r['Branş'] ?? null) { $c->setBranch(mb_substr(self::BRANCHES[self::key($v)] ?? $v, 0, 100)); }
-            if ($v = $r['Fiyat Listesi'] ?? null) { $c->setTariffName(mb_substr($v, 0, 200)); }
+            if ($v = $r['Fiyat Listesi'] ?? null) {
+                [$tariff, $factor] = TariffText::split($v, $tariffs);
+                $c->setTariffName(mb_substr($tariff, 0, 200))->setTariffFactor($factor);
+            }
             if (($v = $r['Sosyal Medya'] ?? null) !== null) { $c->setSocialMedia(mb_substr($v, 0, 100)); }
             if (($v = $r['Vergi No'] ?? null) !== null) { $c->setTaxNo(mb_substr($v, 0, 20)); }
+            if (($v = $r['Vergi Dairesi'] ?? null) !== null) { $c->setTaxOffice(mb_substr($v, 0, 100)); }
             if (($v = $r['Yetkili 1 Adı'] ?? null) !== null) { $c->setAuthorizedName(mb_substr($v, 0, 150)); }
             if (is_numeric($v = $r['Maksimum Borç Limiti'] ?? null)) { $c->setCreditLimit((string) $v); }
             if (is_numeric($v = $r['İskonto Oranı'] ?? null)) { $c->setDiscountRate((string) $v); }
@@ -142,7 +148,7 @@ final class CustomerImport
         }
 
         $notes = [];
-        foreach ($noRep as $rep => $n) { $notes[] = "Temsilci \"$rep\" portal kullanıcısı değil: $n firma temsilcisiz kalacak."; }
+        foreach ($noRep as $rep => $n) { $notes[] = "Temsilci \"$rep\" satış uzmanı olarak tanımlı değil: $n firma temsilcisiz kalacak."; }
         if ($badMail) { $notes[] = "$badMail firmada e-posta alanı tek adres değil: ilk geçerli adres alınır, alanın tamamı nota yazılır."; }
         if ($skip) { $notes[] = "$skip satırda Firma No / adı boş ya da tekrar ediyor: atlanacak."; }
         return ['title' => 'Firmalar', 'newCount' => $new, 'updateCount' => $update, 'skipCount' => $skip, 'notes' => $notes];
