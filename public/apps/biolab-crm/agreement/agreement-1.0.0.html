@@ -78,6 +78,9 @@
         .crm-tools .form-control { width: 76px; }
         .crm-tools label { margin: 0; font-size: 12px; color: var(--hb-muted); }
         .crm-qty { width: 90px; }
+        #busyOverlay { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(255, 255, 255, .78); color: #1f4e79; font-weight: 600; }
+        #busyOverlay[hidden] { display: none; }
+        #busyOverlay i { font-size: 46px; }
     </style>
     <!-- Biolab ortak tema: en son yüklenir -->
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -115,6 +118,7 @@
             <button type="button" class="btn btn-outline-secondary crm-manager" id="btnFromTariff" title="Tarifesi olan müşterilere anlaşma aç" hidden><i class="fas fa-magic"></i> Tarifelerden oluştur</button>
             <button type="button" class="btn btn-outline-success crm-manager" id="btnTemplate" hidden><i class="fas fa-download"></i> Hacim şablonu</button>
             <button type="button" class="btn btn-outline-success crm-manager" id="btnImport" hidden><i class="fas fa-upload"></i> Hacim yükle</button>
+            <button type="button" class="btn btn-success crm-manager" id="btnPatients" hidden><i class="fas fa-user-injured"></i> Hasta listesi yükle</button>
             <button type="button" class="btn btn-outline-success crm-manager" id="btnExport" title="Analizi Excel'e aktar (ekrandaki filtrelerle)" hidden><i class="fas fa-file-excel"></i> İndir</button>
         </div>
 
@@ -125,6 +129,11 @@
     </div>
 </div>
 
+<div id="busyOverlay" role="status" aria-live="polite" hidden>
+    <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
+    <span id="busyText"></span>
+</div>
+
 <div class="modal fade" id="modalImport" tabindex="-1" role="dialog" aria-labelledby="modalImportTitle">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div class="modal-content">
@@ -133,7 +142,7 @@
                 <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body">
-                <p class="crm-sub">Aylık hacim dosyasını (.xlsx) seçin: <strong>Firma No, Ay, Numune, Tetkik, Ciro</strong>. Hazır liste için önce "Hacim şablonu"nu indirin.
+                <p class="crm-sub">Aylık hacim dosyasını (.xlsx) seçin: <strong>Firma No, Ay, Hasta</strong>. Hazır liste için önce "Hacim şablonu"nu indirin.
                     Önce ön izleme gösterilir; "Aktar" demeden hiçbir şey kaydedilmez.</p>
                 <input type="file" id="IMPORT_FILE" accept=".xlsx" class="form-control-file">
                 <div id="importPreview" class="mt-3"></div>
@@ -141,6 +150,39 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-dismiss="modal">Kapat</button>
                 <button type="button" id="btnImportRun" class="btn btn-primary" disabled><i class="fas fa-upload"></i> Aktar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalPatients" tabindex="-1" role="dialog" aria-labelledby="modalPatientsTitle">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalPatientsTitle">Hasta listesi yükle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="crm-sub">Laboratuvar listesini (.xlsx) seçin: <strong>Tarih, Hasta No, Barkodlar, Kurum, Doktor</strong>. Hasta adı okunmaz ve saklanmaz; barkodu boş satır sayılmaz.
+                    "Aktar" demeden hasta kaydı yazılmaz.</p>
+                <input type="file" id="PATIENT_FILE" accept=".xlsx" class="form-control-file">
+                <div id="patientPreview" class="mt-3"></div>
+                <section id="matchPanel" class="crm-panel mt-3" hidden>
+                    <h6 class="crm-panel-title"><i class="fas fa-link"></i> Eşleşmeyen adlar <span id="unmatchedInfo" class="crm-sub"></span></h6>
+                    <div class="form-row align-items-end">
+                        <div class="form-group col-md-5"><label for="MAP_NAME">Listedeki ad</label><select id="MAP_NAME" class="form-control"></select></div>
+                        <div class="form-group col-md-4"><label for="MAP_CUSTOMER_ID">CRM müşterisi</label><select id="MAP_CUSTOMER_ID" class="form-control"></select></div>
+                        <div class="form-group col-md-3 d-flex" style="gap:6px">
+                            <button type="button" id="btnMap" class="btn btn-primary flex-fill">Bağla</button>
+                            <button type="button" id="btnMapIgnore" class="btn btn-light border" title="Bu ad temsilciye yazılmasın">Sayma</button>
+                        </div>
+                    </div>
+                    <p class="crm-sub mb-0">Bir kez yapılan eşleştirme sonraki listelerde de geçerlidir.</p>
+                </section>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Kapat</button>
+                <button type="button" id="btnPatientRun" class="btn btn-primary" disabled><i class="fas fa-upload"></i> Aktar</button>
             </div>
         </div>
     </div>
@@ -242,7 +284,7 @@
                 </section>
                 <section class="crm-panel" id="volumePanel">
                     <h6 class="crm-panel-title"><i class="fas fa-chart-bar"></i> Aylık hacim</h6>
-                    <table class="crm-contacts"><thead><tr><th>Ay</th><th class="text-right">Numune</th><th class="text-right">Tetkik</th><th class="text-right">Ciro</th></tr></thead><tbody id="volumeRows"></tbody></table>
+                    <table class="crm-contacts"><thead><tr><th>Ay</th><th class="text-right">Hasta</th></tr></thead><tbody id="volumeRows"></tbody></table>
                     <p id="volumeEmpty" class="crm-sub">Bu müşteri için hacim verisi yok.</p>
                 </section>
                 <section class="crm-panel" id="visitPanel">
@@ -273,7 +315,8 @@
 <script src="../../../lib/app/js/zippedPlugins.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
-<script src="js/agreement-1.0.0.js?v=1.4.0"></script>
+<script src="../js/minimize-1.0.0.js?v=1.0.0"></script>
+<script src="js/agreement-1.0.0.js?v=2.1.0"></script>
 <script src="../js/speech-1.0.0.js?v=1.0.1"></script>
 </body>
 </html>

@@ -182,6 +182,7 @@ $.DLNFrame = {
     },
 
     openVisit: function (v) {
+        if (crmDraft.busy('#modalVisit', function () { $.DLNFrame.openVisit(v); })) { return; }
         const $t = $.DLNFrame;
         const x = v || {};
         const now = new Date();

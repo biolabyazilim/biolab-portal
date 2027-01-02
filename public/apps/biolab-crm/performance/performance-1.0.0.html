@@ -107,26 +107,25 @@
 <p id="monthInfo" class="crm-sub"></p>
 <div id="tab-team" class="crm-tab">
 <div class="crm-stats">
-    <div class="crm-stat"><b id="tRevenue">–</b><span>Ekip cirosu / hedef</span></div>
-    <div class="crm-stat"><b id="tTests">–</b><span>Tetkik / hedef</span></div>
+    <div class="crm-stat"><b id="tPatients">–</b><span>Hasta / hedef</span></div>
     <div class="crm-stat"><b id="tVisits">–</b><span>Ziyaret / hedef</span></div>
 </div>
 <section class="crm-panel">
     <h6 class="crm-panel-title"><i class="fas fa-users"></i> Temsilciler</h6>
-    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Temsilci</th><th class="text-right">Puan</th><th class="text-right">Müşteri</th><th class="text-right">Ciro / hedef</th><th class="text-right">Tetkik / hedef</th><th class="text-right">Ziyaret / hedef</th><th class="text-right">30 gün kapsama</th><th class="text-right">Düşen + uyuyan</th><th class="text-right">Kaybedilen</th></tr></thead><tbody id="teamRows"></tbody></table></div>
+    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Temsilci</th><th class="text-right">Puan</th><th class="text-right">Müşteri</th><th class="text-right">Hasta / hedef</th><th class="text-right">Ziyaret / hedef</th><th class="text-right">30 gün kapsama</th><th class="text-right">Düşen + uyuyan</th><th class="text-right">Kaybedilen</th></tr></thead><tbody id="teamRows"></tbody></table></div>
     <p id="teamEmpty" class="crm-sub">Satış uzmanı kullanıcısı ya da ziyaret kaydı yok.</p>
 </section>
 <div class="form-row">
 <div class="col-lg-6">
 <section class="crm-panel">
     <h6 class="crm-panel-title"><i class="fas fa-arrow-up"></i> En çok artan</h6>
-    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Müşteri</th><th class="text-right">Ay tetkik</th><th class="text-right">Ortalama</th><th class="text-right">Değişim</th></tr></thead><tbody id="upRows"></tbody></table></div>
+    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Müşteri</th><th class="text-right">Ay hasta</th><th class="text-right">Ortalama</th><th class="text-right">Değişim</th></tr></thead><tbody id="upRows"></tbody></table></div>
 </section>
 </div>
 <div class="col-lg-6">
 <section class="crm-panel">
     <h6 class="crm-panel-title"><i class="fas fa-arrow-down"></i> En çok azalan</h6>
-    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Müşteri</th><th class="text-right">Ay tetkik</th><th class="text-right">Ortalama</th><th class="text-right">Değişim</th></tr></thead><tbody id="downRows"></tbody></table></div>
+    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Müşteri</th><th class="text-right">Ay hasta</th><th class="text-right">Ortalama</th><th class="text-right">Değişim</th></tr></thead><tbody id="downRows"></tbody></table></div>
 </section>
 </div>
 </div>
@@ -164,10 +163,9 @@
 <section class="crm-panel" id="targetPanel" hidden>
     <h6 class="crm-panel-title"><i class="fas fa-flag"></i> Seçili ayın hedefi</h6>
     <div class="form-row align-items-end">
-        <div class="form-group col-md-3"><label for="REVENUE_TARGET">Ciro hedefi</label><input type="number" min="0" id="REVENUE_TARGET" class="form-control"></div>
-        <div class="form-group col-md-3"><label for="TEST_TARGET">Tetkik hedefi</label><input type="number" min="0" id="TEST_TARGET" class="form-control"></div>
-        <div class="form-group col-md-3"><label for="VISIT_TARGET">Ziyaret hedefi</label><input type="number" min="0" id="VISIT_TARGET" class="form-control"></div>
-        <div class="form-group col-md-3"><button type="button" id="btnTarget" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Kaydet</button></div>
+        <div class="form-group col-md-4"><label for="PATIENT_TARGET">Hasta hedefi</label><input type="number" min="0" id="PATIENT_TARGET" class="form-control"></div>
+        <div class="form-group col-md-4"><label for="VISIT_TARGET">Ziyaret hedefi</label><input type="number" min="0" id="VISIT_TARGET" class="form-control"></div>
+        <div class="form-group col-md-4"><button type="button" id="btnTarget" class="btn btn-primary btn-block"><i class="fas fa-save"></i> Kaydet</button></div>
     </div>
 </section>
 </div>
@@ -200,6 +198,6 @@
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
 <script src="../../../lib/plugins/chart.js-2.9.3/Chart.min.js"></script>
-<script src="js/performance-1.0.0.js?v=1.0.0"></script>
+<script src="js/performance-1.0.0.js?v=1.2.0"></script>
 </body>
 </html>

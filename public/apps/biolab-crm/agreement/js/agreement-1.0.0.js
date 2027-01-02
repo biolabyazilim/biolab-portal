@@ -85,18 +85,33 @@ $.DLNFrame = {
         });
         $('#IMPORT_FILE').on('change', function () { $t.sendImport(false); });
         $('#btnImportRun').on('click', function () { $t.sendImport(true); });
+
+        $('#btnPatients').on('click', function () {
+            $('#PATIENT_FILE').val('');
+            $('#patientPreview').empty();
+            $('#matchPanel').prop('hidden', true);
+            $('#btnPatientRun').prop('disabled', true);
+            $('#modalPatients').modal('show');
+        });
+        $('#PATIENT_FILE').on('change', function () { $t.sendPatients(false); });
+        $('#btnPatientRun').on('click', function () { $t.sendPatients(true); });
+        $('#btnMap').on('click', function () { $t.mapName(false); });
+        $('#btnMapIgnore').on('click', function () { $t.mapName(true); });
     },
 
     start: function () {
         const $t = $.DLNFrame;
         $t.initSelect('#F_HEALTH', 'getHEALTH', 'code', 'name', { placeholder: 'Tüm analiz durumları', allowClear: true });
-        $t.initSelect('#F_STATUS', 'getSTATUS', 'code', 'name', { placeholder: 'Aktif + kaybedilen', allowClear: true });
+        $t.initSelect('#F_STATUS', 'getSTATUS', 'code', 'name', { placeholder: 'Tüm kayıtlar', allowClear: true });
         $t.initSelect('#F_REP_USER_ID', 'getREP_USER_ID', 'userId', 'fullName', { placeholder: 'Tüm temsilciler', allowClear: true });
         $t.initModalSelect('#CUSTOMER_ID', 'getCUSTOMER_ID', 'customerId', 'customerName', 'Müşteri adı yazın', true);
         $t.initModalSelect('#PAYER', 'getPAYER', 'code', 'name', 'Seçin', true);
         $t.initModalSelect('#STATUS', 'getSTATUS', 'code', 'name', 'Seçin', false);
         $t.initModalSelect('#LOST_REASON', 'getLOST_REASON', 'code', 'name', 'Seçin', true);
         $t.initModalSelect('#TARIFF_NAME', 'getTARIFF_NAME', 'tariffName', 'tariffName', 'Seçin', true);
+        $t.initSelect('#MAP_CUSTOMER_ID', 'getCUSTOMER_ID', 'customerId', 'customerName',
+            { placeholder: 'Müşteri adı yazın', allowClear: true, dropdownParent: $('#modalPatients') });
+        $('#MAP_NAME').select2({ placeholder: 'Ad seçin', width: '100%', dropdownParent: $('#modalPatients') });
         $t.initGridList();
     },
 
@@ -136,7 +151,7 @@ $.DLNFrame = {
                 { label: 'Firma No', name: 'code', width: 75, sortable: false, formatter: esc },
                 { label: 'Müşteri', name: 'name', width: 260, formatter: esc },
                 { label: 'Analiz', name: 'healthName', width: 130, formatter: health },
-                { label: 'Son ay tetkik', name: 'last', width: 95, align: 'right', formatter: esc },
+                { label: 'Son ay hasta', name: 'last', width: 95, align: 'right', formatter: esc },
                 { label: 'Ortalama', name: 'average', width: 80, align: 'right', formatter: esc },
                 { label: 'Değişim', name: 'change', width: 75, align: 'right', formatter: change },
                 { label: 'Son görüşme', name: 'days', width: 140, formatter: days },
@@ -154,9 +169,12 @@ $.DLNFrame = {
             rowNum: 25,
             rowList: [25, 50, 100],
             onSelectRow: function (rowid) {
+                // Eksi kimlik: anlaşması olmayan müşteri → o müşteri seçili yeni anlaşma
+                if (Number(rowid) < 0) { $t.openForCustomer(-Number(rowid), $('#jqGrid').jqGrid('getCell', rowid, 'name')); return; }
                 $t.post('getSelectedId', { AGREEMENT_ID: rowid }, function (result) { $t.openAgreement(result['records']); });
             },
             loadComplete: function (data) {
+                $t.busy(false);
                 if (!data || data['resCode'] === undefined) { return; }
                 if (Number(data['resCode']) !== 0) { $t.error(data['resMsg'] || 'Liste alınamadı.'); return; }
                 const o = data['resObject'] || {};
@@ -171,7 +189,7 @@ $.DLNFrame = {
                 $('#lastMonth').text(o.lastMonth ? 'Hacim verisi: son ay ' + o.lastMonth
                     : 'Henüz hacim yüklenmedi. Düşen / uyuyan müşteriler hacim yüklenince hesaplanır.');
             },
-            loadError: function () { $t.error('Sunucuya ulaşılamadı. Sayfayı yenileyin.'); }
+            loadError: function () { $t.busy(false); $t.error('Sunucuya ulaşılamadı. Sayfayı yenileyin.'); }
         });
     },
 
@@ -186,13 +204,28 @@ $.DLNFrame = {
         };
     },
 
+    // Yükleme göstergesi: metin verilirse açılır, false ise kapanır
+    busy: function (text) {
+        $('#busyText').text(text || '');
+        $('#busyOverlay').prop('hidden', !text);
+    },
+
     reloadGrid: function (resetPage) {
         const param = { postData: $.DLNFrame.filterData() };
         if (resetPage) { param.page = 1; }
         $('#jqGrid').jqGrid('setGridParam', param).trigger('reloadGrid');
     },
 
+    openForCustomer: function (id, name) {
+        const $t = $.DLNFrame;
+        $t.openAgreement(null);
+        const $customer = $('#CUSTOMER_ID');
+        if (!$customer.find('option[value="' + id + '"]').length) { $customer.append(new Option($('<span>').html(name).text(), id)); }
+        $customer.val(id).trigger('change').trigger('select2:select');
+    },
+
     openAgreement: function (a) {
+        if (crmDraft.busy('#modalAgreement', function () { $.DLNFrame.openAgreement(a); })) { return; }
         const $t = $.DLNFrame;
         const x = a || {};
         const $customer = $('#CUSTOMER_ID');
@@ -227,7 +260,7 @@ $.DLNFrame = {
 
         const $volumes = $('#volumeRows').empty();
         (x.volumes || []).forEach(function (v) {
-            $('<tr>').append([v.month, v.sample, v.test, v.revenue === null ? '' : Number(v.revenue).toLocaleString('tr-TR')]
+            $('<tr>').append([v.month, v.patient]
                 .map(function (c, i) { return $('<td>').toggleClass('text-right', i > 0).text(c); })).appendTo($volumes);
         });
         $('#volumePanel, #visitPanel').prop('hidden', !a);
@@ -380,6 +413,82 @@ $.DLNFrame = {
         });
     },
 
+    mapName: function (ignore) {
+        const $t = $.DLNFrame;
+        const name = $('#MAP_NAME').val();
+        const customerId = $('#MAP_CUSTOMER_ID').val();
+        if (!name) { $t.error('Eşleştirilecek adı seçin.'); return; }
+        if (!ignore && !customerId) { $t.error('Müşteri seçin.'); return; }
+        $t.post('setNameMap', { NAME: name, CUSTOMER_ID: ignore ? '' : customerId, IGNORE: ignore ? 'Y' : 'N' }, function (result) {
+            $t.info(result['resMsg']);
+            $('#MAP_CUSTOMER_ID').val(null).trigger('change');
+            $t.sendPatients(false);
+        });
+    },
+
+    // Ön izleme ve aktarım aynı dosyayı gönderir; sunucuda dosya saklanmaz
+    sendPatients: function (commit) {
+        const $t = $.DLNFrame;
+        const file = $('#PATIENT_FILE')[0].files[0];
+        $('#btnPatientRun').prop('disabled', true);
+        if (!file) { $('#patientPreview').empty(); return; }
+        const fd = new FormData();
+        fd.append('FILE', file, file.name);
+        fd.append('COMMIT', commit ? 'Y' : 'N');
+        $('#patientPreview').html('<i class="fas fa-circle-notch fa-spin"></i> ' + (commit ? 'Aktarılıyor…' : 'Okunuyor…'));
+        $t.busy(commit ? 'Aktarılıyor, liste hazırlanıyor…' : 'Dosya okunuyor…');
+        $.ajaxq('frame', {
+            url: proxyPath + modulePath + 'setPatientImport',
+            type: 'POST',
+            dataType: 'json',
+            data: fd,
+            processData: false,
+            contentType: false,
+            success: function (result) {
+                // Aktarım başarılıysa gösterge liste gelene kadar kalır
+                if (!commit || !result || Number(result['resCode']) !== 0) { $t.busy(false); }
+                if (!result || Number(result['resCode']) !== 0) {
+                    $('#patientPreview').empty();
+                    $t.error((result && result['resMsg']) || 'Dosya okunamadı.');
+                    return;
+                }
+                if (commit) {
+                    $('#modalPatients').modal('hide');
+                    $t.info(result['resMsg']);
+                    $t.reloadGrid(true);
+                    return;
+                }
+                $t.showPatients(result['resObject']);
+            },
+            error: function () { $t.busy(false); $('#patientPreview').empty(); $t.error('Sunucuya ulaşılamadı.'); }
+        });
+    },
+
+    showPatients: function (p) {
+        const num = function (v) { return Number(v).toLocaleString('tr-TR'); };
+        const $box = $('#patientPreview').empty();
+        $('<p class="mb-2">').append($('<strong>').text(p.from + ' – ' + p.to + ': '),
+            document.createTextNode(num(p.patientCount) + ' hasta · ' + num(p.newCount) + ' yeni kayıt')).appendTo($box);
+        const $body = $('<tbody>');
+        p.reps.forEach(function (r) { $('<tr>').append($('<td>').text(r.name), $('<td class="text-right">').text(num(r.patients))).appendTo($body); });
+        $('<table class="crm-contacts">').append('<thead><tr><th>Temsilci</th><th class="text-right">Hasta</th></tr></thead>', $body).appendTo($box);
+        const notes = [];
+        if (!p.newCount) { notes.push('Bu listedeki kayıtların hepsi daha önce aktarılmış; aktarılacak yeni kayıt yok.'); }
+        if (p.noBarcodeRows) { notes.push(num(p.noBarcodeRows) + ' satır barkodu boş olduğu için sayılmadı.'); }
+        if (p.ignoredRows) { notes.push(num(p.ignoredRows) + ' satır "Sayma" denen adlara ait.'); }
+        if (p.badRows) { notes.push(num(p.badRows) + ' satırda tarih ya da hasta no okunamadı.'); }
+        if (p.partial) { notes.push('Liste ayın tamamını kapsamıyor: eksik ay, analizde düşüş gibi görünebilir.'); }
+        const $ul = $('<ul class="crm-sub mb-0 mt-2">').appendTo($box);
+        notes.forEach(function (n) { $('<li>').text(n).appendTo($ul); });
+
+        const $names = $('#MAP_NAME').empty().append(new Option('', ''));
+        p.unmatched.forEach(function (u) { $names.append(new Option(u.name + ' · ' + num(u.patients) + ' hasta', u.name)); });
+        $names.val('').trigger('change');
+        $('#unmatchedInfo').text('(' + num(p.unmatchedCount) + ' ad)');
+        $('#matchPanel').prop('hidden', !p.unmatchedCount);
+        $('#btnPatientRun').prop('disabled', p.newCount === 0);
+    },
+
     // commit false: yalnız ön izleme. Dosya aktarırken yeniden gönderilir (sunucuda geçici kopya tutulmaz).
     sendImport: function (commit) {
         const $t = $.DLNFrame;
@@ -390,6 +499,7 @@ $.DLNFrame = {
         fd.append('FILE', file, file.name);
         fd.append('COMMIT', commit ? 'Y' : 'N');
         $('#importPreview').html('<i class="fas fa-circle-notch fa-spin"></i> ' + (commit ? 'Aktarılıyor…' : 'Okunuyor…'));
+        $t.busy(commit ? 'Aktarılıyor, liste hazırlanıyor…' : 'Dosya okunuyor…');
         $.ajaxq('frame', {
             url: proxyPath + modulePath + 'setImport',
             type: 'POST',
@@ -398,6 +508,8 @@ $.DLNFrame = {
             processData: false,
             contentType: false,
             success: function (result) {
+                // Aktarım başarılıysa gösterge liste gelene kadar kalır
+                if (!commit || !result || Number(result['resCode']) !== 0) { $t.busy(false); }
                 if (!result || Number(result['resCode']) !== 0) {
                     $('#importPreview').empty();
                     $t.error((result && result['resMsg']) || 'Dosya okunamadı.');
@@ -417,7 +529,7 @@ $.DLNFrame = {
                 p.notes.forEach(function (n) { $('<li>').text(n).appendTo($ul); });
                 $('#btnImportRun').prop('disabled', p.newCount + p.updateCount === 0);
             },
-            error: function () { $('#importPreview').empty(); $t.error('Sunucuya ulaşılamadı.'); }
+            error: function () { $t.busy(false); $('#importPreview').empty(); $t.error('Sunucuya ulaşılamadı.'); }
         });
     }
 };

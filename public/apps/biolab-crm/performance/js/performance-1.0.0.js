@@ -108,13 +108,12 @@ $.DLNFrame = {
     renderTeam: function (o) {
         const $t = $.DLNFrame;
         const s = o.total;
-        $('#tRevenue').text($t.ratio(s.revenue, s.revenueTarget));
-        $('#tTests').text($t.ratio(s.tests, s.testTarget));
+        $('#tPatients').text($t.ratio(s.patients, s.patientTarget));
         $('#tVisits').text($t.ratio(s.visits, s.visitTarget));
 
         const $rows = $('#teamRows').empty();
         o.reps.forEach(function (r) {
-            $t.row([r.name, $t.num(r.score), r.portfolio, $t.ratio(r.revenue, r.revenueTarget), $t.ratio(r.tests, r.testTarget),
+            $t.row([r.name, $t.num(r.score), r.portfolio, $t.ratio(r.patients, r.patientTarget),
                 $t.ratio(r.visits, r.visitTarget), r.portfolio ? '%' + Math.round(r.covered / r.portfolio * 100) : '–', r.falling, r.lost])
                 .attr('data-key', r.key).appendTo($rows);
         });
@@ -151,16 +150,15 @@ $.DLNFrame = {
         });
         $('#cVisits').text($t.ratio(r.visits, r.visitTarget) + ' · ekip ortalaması ' + o.teamVisits);
 
-        const useRevenue = o.series.some(function (x) { return x.revenue !== null || x.revenueTarget !== null; });
-        $('#chartTitle').text(useRevenue ? 'Aylık ciro ve hedef' : 'Aylık tetkik ve hedef');
+        $('#chartTitle').text('Aylık hasta ve hedef');
         if ($t.data.chart) { $t.data.chart.destroy(); }
         $t.data.chart = new Chart(document.getElementById('cChart'), {
             type: 'bar',
             data: {
                 labels: o.series.map(function (x) { return x.month; }),
                 datasets: [
-                    { type: 'line', label: 'Hedef', data: o.series.map(function (x) { return useRevenue ? x.revenueTarget : x.testTarget; }), borderColor: '#d98200', fill: false },
-                    { label: 'Gerçekleşen', data: o.series.map(function (x) { return useRevenue ? x.revenue : x.tests; }), backgroundColor: '#1f4e79' }
+                    { type: 'line', label: 'Hedef', data: o.series.map(function (x) { return x.patientTarget; }), borderColor: '#d98200', fill: false },
+                    { label: 'Gerçekleşen', data: o.series.map(function (x) { return x.patients; }), backgroundColor: '#1f4e79' }
                 ]
             },
             options: { maintainAspectRatio: false, scales: { yAxes: [{ ticks: { beginAtZero: true } }] } }
@@ -181,8 +179,7 @@ $.DLNFrame = {
         if (!o.focus.length && !o.reminders.length) { $focus.append($('<li class="crm-sub">').text('Bekleyen konu yok.')); }
 
         const target = o.series[o.series.length - 1];
-        $('#REVENUE_TARGET').val(target.revenueTarget === null ? '' : target.revenueTarget);
-        $('#TEST_TARGET').val(target.testTarget === null ? '' : target.testTarget);
+        $('#PATIENT_TARGET').val(target.patientTarget === null ? '' : target.patientTarget);
         $('#VISIT_TARGET').val(r.visitTarget === null ? '' : r.visitTarget);
         $('#targetPanel').prop('hidden', !o.isManager || r.key.indexOf('u:') !== 0).data('month', o.month);
     },
@@ -190,8 +187,8 @@ $.DLNFrame = {
     saveTarget: function () {
         const $t = $.DLNFrame;
         $t.post('setTarget', {
-            REP_KEY: $t.data.repKey, MONTH: $('#targetPanel').data('month'), REVENUE_TARGET: $('#REVENUE_TARGET').val(),
-            TEST_TARGET: $('#TEST_TARGET').val(), VISIT_TARGET: $('#VISIT_TARGET').val()
+            REP_KEY: $t.data.repKey, MONTH: $('#targetPanel').data('month'),
+            PATIENT_TARGET: $('#PATIENT_TARGET').val(), VISIT_TARGET: $('#VISIT_TARGET').val()
         }, function (result) {
             $t.info(result['resMsg']);
             $t.load();
@@ -205,7 +202,6 @@ $.DLNFrame = {
     initGridList: function () {
         const $t = $.DLNFrame;
         const esc = function (v) { return $('<span>').text(v === null || v === undefined ? '' : v).html(); };
-        const money = function (v) { return v === null || v === undefined || v === '' ? '' : esc(Number(v).toLocaleString('tr-TR')); };
         const badge = function (v, o, row) { return '<span class="crm-badge h-' + esc(row['class']) + '">' + esc(v) + '</span>'; };
         $t.data.gridReady = true;
         $('#jqGrid').jqg({
@@ -221,11 +217,9 @@ $.DLNFrame = {
                 { label: 'Sınıf', name: 'className', width: 110, formatter: badge },
                 { label: 'Puan', name: 'score', width: 60, align: 'right', formatter: esc },
                 { label: 'Potansiyel tetkik', name: 'potential', width: 115, align: 'right', formatter: esc },
-                { label: 'Ay tetkik', name: 'last', width: 80, align: 'right', formatter: esc },
+                { label: 'Ay hasta', name: 'last', width: 80, align: 'right', formatter: esc },
                 { label: 'Ortalama', name: 'average', width: 80, align: 'right', formatter: esc },
                 { label: 'Değişim %', name: 'change', width: 80, align: 'right', formatter: esc },
-                { label: 'Ay ciro', name: 'revenue', width: 100, align: 'right', formatter: money },
-                { label: '12 ay ciro', name: 'yearRevenue', width: 110, align: 'right', formatter: money },
                 { label: 'Temsilci', name: 'rep', width: 140, formatter: esc },
                 { label: 'Son görüşme', name: 'lastVisit', width: 100, sortable: false, formatter: esc }
             ],

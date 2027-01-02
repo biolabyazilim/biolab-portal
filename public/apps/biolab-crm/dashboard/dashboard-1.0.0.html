@@ -60,38 +60,63 @@
         .crm-contacts th { color: #5b6b7f; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
         .crm-contacts .btn-link { padding: 0 4px; }
         @media (max-width: 767px) { .crm-wrap { padding: 12px; } }
-        .crm-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
-        .crm-stat { padding: 12px 16px; background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; }
-        .crm-stat b { display: block; font-size: 24px; line-height: 1.2; color: var(--hb-navy); }
-        .crm-stat span { font-size: 12px; color: var(--hb-muted); }
-        .crm-page textarea.form-control { height: auto; }
-        .crm-filter-bar > [class*="col"] { min-width: 150px; }
-        @media (max-width: 767px) { .crm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        .crm-page .crm-manager[hidden] { display: none; }
-        .h-SLEEPING, .h-LOST { background: #fdecec; color: #a12626; }
-        .h-DROPPING { background: #fff2e0; color: #9a5800; }
-        .h-GROWING, .h-NEW { background: #e7f6ec; color: #1f7a3f; }
-        .h-NO_DATA { background: #eef1f5; color: #5b6b7f; }
-        .crm-down { color: #a12626; font-weight: 600; }
-        .crm-up { color: #1f7a3f; font-weight: 600; }
-        .crm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-        .crm-tools .form-control { width: 76px; }
-        .crm-tools label { margin: 0; font-size: 12px; color: var(--hb-muted); }
-        .crm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
-        .crm-tabs button.active { background: var(--hb-navy); border-color: var(--hb-navy); color: #fff; }
-        .crm-month { width: 190px; margin-left: auto; }
-        .crm-table { overflow-x: auto; }
-        .crm-table table { margin: 0; }
-        .crm-table td, .crm-table th { white-space: nowrap; }
-        #teamRows tr { cursor: pointer; }
-        #teamRows tr:hover { background: #f4f8fd; }
-        .crm-score { font-size: 56px; font-weight: 700; line-height: 1; color: var(--hb-navy); }
-        .crm-bar { height: 8px; border-radius: 4px; background: #e9edf3; overflow: hidden; }
-        .crm-bar i { display: block; height: 100%; background: var(--hb-navy); }
-        .crm-chart { position: relative; height: 260px; margin-bottom: 12px; }
+        /* Pano */
+        .db-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; padding: 20px 24px; border-radius: 16px; color: #fff; background: linear-gradient(120deg, #163a5c 0%, #1f4e79 45%, #2b7a9e 100%); }
+        .db-hero h2 { margin: 0; font-size: 22px; font-weight: 700; color: #fff; }
+        .db-hero p { margin: 2px 0 0; opacity: .85; font-size: 13px; }
+        .db-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .crm-page .db-actions .btn { background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .3); color: #fff; }
+        .crm-page .db-actions .btn:hover { background: #fff; color: #163a5c; }
+        .db-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+        .db-kpi { display: flex; gap: 14px; align-items: flex-start; width: 100%; padding: 16px 18px; text-align: left; background: #fff; border: 1px solid #e4e9f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: transform .15s, box-shadow .15s; cursor: pointer; }
+        .db-kpi:hover, .db-kpi:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(16, 24, 40, .1); }
+        .db-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: #e8f1f9; color: #1f4e79; }
+        .db-kpi.is-warn .db-icon { background: #fdecea; color: #b42318; }
+        .db-body { min-width: 0; flex: 1; }
+        .db-body b { display: block; font-size: 28px; line-height: 1.15; color: #16283d; }
+        .db-body span { display: block; font-size: 12px; color: var(--hb-muted); }
+        .db-bar { height: 6px; margin-top: 8px; border-radius: 99px; background: #e9eef5; overflow: hidden; }
+        .db-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: #1f4e79; transition: width .8s ease; }
         .crm-warnings { margin-bottom: 14px; padding: 10px 16px; border-radius: 12px; background: #fff6e5; border: 1px solid #f3d9a4; color: #7a4b00; font-size: 13px; }
-        .crm-list { padding-left: 18px; font-size: 13px; }
-        .crm-list li { margin-bottom: 4px; }
+        .crm-wrap .form-row > [class*="col"] { display: flex; flex-direction: column; }
+        .crm-wrap .form-row .crm-panel { flex: 1; }
+        .crm-wrap .crm-panel { border-radius: 16px; padding-bottom: 14px; }
+        .db-chart { position: relative; height: 240px; }
+        .db-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #eef1f5; }
+        .db-row:last-child { border-bottom: 0; }
+        .db-avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #e8f1f9; color: #1f4e79; font-weight: 700; font-size: 13px; }
+        .db-main { flex: 1; min-width: 0; }
+        .db-main strong { display: block; font-size: 13px; }
+        .db-score { flex: none; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .db-score em { width: 36px; height: 36px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 700; font-size: 13px; }
+        .db-empty { text-align: center; padding: 22px 8px; color: var(--hb-muted); font-size: 13px; }
+        .db-empty i { display: block; margin-bottom: 8px; font-size: 26px; opacity: .35; }
+        /* Radar dikkat çeksin: bordo başlık bandı */
+        #radarPanel { overflow: hidden; border-color: #e7c3c8; }
+        .db-radar-head { margin: -14px -16px 0; padding: 12px 16px; background: linear-gradient(120deg, #6b0f1a 0%, #9b1c2e 100%); }
+        .db-radar-head .crm-panel-title { color: #fff; font-size: 14px; }
+        .crm-page .db-radar-head .db-chips .btn { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .35); color: #fff; }
+        .crm-page .db-radar-head .db-chips .btn.active { background: #fff; border-color: #fff; color: #7a1221; }
+        .db-chips { display: flex; gap: 6px; }
+        .crm-page .db-chips .btn { height: 30px; padding: 0 12px; border-radius: 99px; border: 1px solid #d5dce6; background: #fff; color: #33475b; font-size: 12px; }
+        .crm-page .db-chips .btn.active { background: #1f4e79; border-color: #1f4e79; color: #fff; }
+        .db-row .btn { flex: none; }
+        .db-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+        .db-filters .form-control { width: auto; flex: 1 1 160px; max-width: 260px; }
+        .db-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+        .db-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+        .db-grid .db-row { gap: 8px; padding: 7px 10px; border: 1px solid #e9eef5; border-radius: 10px; min-width: 0; }
+        .db-grid .db-row:last-child { border: 1px solid #e9eef5; }
+        .db-grid .db-main strong, .db-grid .db-main span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .db-grid .db-empty { grid-column: 1 / -1; }
+        .db-days { flex: none; min-width: 46px; text-align: center; padding: 3px 6px; border-radius: 8px; background: #fdecea; color: #b42318; font-weight: 800; font-size: 15px; line-height: 1.1; }
+        .db-days small { display: block; font-size: 10px; font-weight: 600; }
+        .db-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+        @media (max-width: 575px) { .db-grid { grid-template-columns: 1fr; } .db-filters .form-control { max-width: 100%; } }
+        .db-tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #fdecea; color: #b42318; }
+        @media (max-width: 991px) { .db-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 575px) { .db-kpis { grid-template-columns: 1fr; } .db-actions { width: 100%; } .db-actions .btn { flex: 1 1 40%; } .crm-page .db-actions .btn { height: auto; min-height: 44px; white-space: nowrap; } }
+        @media (prefers-reduced-motion: reduce) { .db-kpi, .db-bar i { transition: none; } }
     </style>
     <!-- Biolab ortak tema: en son yüklenir -->
     <link rel="stylesheet" href="../../../lib/app/css/biolab-theme.css?v=1.0.1">
@@ -101,35 +126,78 @@
 <div class="autoheight">
 <div class="container-fluid crm-wrap">
 <h1 class="sr-only" data-tr="PAGE_TITLE">Pano</h1>
-<div class="crm-stats">
-    <div class="crm-stat"><b id="sRevenue">–</b><span id="sRevenueSub">Ciro</span></div>
-    <div class="crm-stat"><b id="sAgreements">–</b><span id="sAgreementsSub">Aktif anlaşma</span></div>
-    <div class="crm-stat"><b id="sVisits">–</b><span>Bu ay ziyaret / hedef</span></div>
-    <div class="crm-stat"><b id="sRisk">–</b><span id="sRemindersSub">Riskli müşteri</span></div>
+<header class="db-hero">
+    <div><h2 id="hello">Merhaba</h2><p id="today"></p></div>
+    <div class="db-actions">
+        <button type="button" class="btn" data-page="plan"><i class="fas fa-calendar-plus"></i> Ziyaret planı</button>
+        <button type="button" class="btn" data-page="customer"><i class="fas fa-users"></i> Müşteriler</button>
+        <button type="button" class="btn" data-page="agreement"><i class="fas fa-file-signature"></i> Anlaşmalar</button>
+        <button type="button" class="btn" id="btnRefresh" title="Yenile" aria-label="Yenile"><i class="fas fa-sync-alt"></i></button>
+    </div>
+</header>
+<div class="db-kpis">
+    <button type="button" class="db-kpi" id="kVisits" data-page="visit"><span class="db-icon"><i class="fas fa-route"></i></span><span class="db-body"><b id="sVisits">–</b><span id="sVisitsSub"></span><span class="db-bar" id="sVisitsBar" hidden><i></i></span></span></button>
+    <button type="button" class="db-kpi" id="kAgreements" data-page="agreement"><span class="db-icon"><i class="fas fa-file-signature"></i></span><span class="db-body"><b id="sAgreements">–</b><span id="sAgreementsSub"></span><span class="db-bar" id="sAgreementsBar" hidden><i></i></span></span></button>
+    <button type="button" class="db-kpi" id="kPatients" data-page="performance"><span class="db-icon"><i class="fas fa-user-friends"></i></span><span class="db-body"><b id="sPatients">–</b><span id="sPatientsSub"></span><span class="db-bar" id="sPatientsBar" hidden><i></i></span></span></button>
+    <button type="button" class="db-kpi" id="kRisk" data-page="agreement"><span class="db-icon"><i class="fas fa-exclamation-triangle"></i></span><span class="db-body"><b id="sRisk">–</b><span id="sRiskSub"></span><span class="db-bar" id="sRiskBar" hidden><i></i></span></span></button>
 </div>
 <div id="warnings" class="crm-warnings" hidden></div>
-<section class="crm-panel">
-    <h6 class="crm-panel-title"><i class="fas fa-chart-bar"></i> <span id="chartTitle">Aylık satış</span></h6>
-    <div class="crm-chart"><canvas id="chart"></canvas></div>
-    <p id="chartEmpty" class="crm-sub" hidden>Grafik, hacim yüklenince oluşur.</p>
+<section class="crm-panel" id="radarPanel">
+    <div class="db-radar-head d-flex flex-wrap justify-content-between align-items-center" style="gap:8px">
+        <h6 class="crm-panel-title mb-0"><i class="fas fa-satellite-dish"></i> Radar · sessiz kalan müşteriler</h6>
+        <div class="db-chips" id="radarChips" role="group" aria-label="Sessizlik süresi"></div>
+    </div>
+    <div class="db-filters">
+        <input type="search" id="radarSearch" class="form-control" placeholder="Müşteri ara" aria-label="Müşteri ara" autocomplete="off">
+        <select id="radarRep" class="form-control" aria-label="Temsilci"></select>
+        <select id="radarCity" class="form-control" aria-label="Şehir"></select>
+        <label class="db-check"><input type="checkbox" id="radarAgreement"> Yalnız anlaşmalı</label>
+    </div>
+    <div id="radar" class="db-grid"></div>
+    <div class="db-pager">
+        <span id="radarNever" class="crm-sub"></span>
+        <span class="d-flex align-items-center" style="gap:8px">
+            <button type="button" id="radarPrev" class="btn btn-light border" aria-label="Önceki sayfa"><i class="fas fa-chevron-left"></i></button>
+            <span id="radarPage" class="crm-sub" aria-live="polite"></span>
+            <button type="button" id="radarNext" class="btn btn-light border" aria-label="Sonraki sayfa"><i class="fas fa-chevron-right"></i></button>
+        </span>
+    </div>
 </section>
+<div class="form-row">
+<div class="col-lg-8">
+<section class="crm-panel">
+    <h6 class="crm-panel-title"><i class="fas fa-chart-bar"></i> Haftalık ziyaret · son 12 hafta</h6>
+    <div class="db-chart"><canvas id="weekChart" aria-label="Haftalık gerçekleşen ziyaret sayıları" role="img"></canvas></div>
+</section>
+</div>
+<div class="col-lg-4">
+<section class="crm-panel">
+    <h6 class="crm-panel-title"><i class="fas fa-comments"></i> Bu ay konuşulan konular</h6>
+    <div id="subjects"></div>
+</section>
+</div>
+</div>
 <div class="form-row">
 <div class="col-lg-7">
 <section class="crm-panel">
-    <h6 class="crm-panel-title"><i class="fas fa-exclamation-triangle"></i> Öncelikli riskli müşteriler</h6>
-    <ul id="risk" class="crm-list"></ul>
+    <h6 class="crm-panel-title"><i class="fas fa-users"></i> Temsilciler · bu ay</h6>
+    <div id="repRows"></div>
 </section>
 </div>
 <div class="col-lg-5">
 <section class="crm-panel">
     <h6 class="crm-panel-title"><i class="fas fa-calendar-day"></i> Bugünün randevuları</h6>
-    <ul id="appointments" class="crm-list"></ul>
+    <div id="appointments"></div>
 </section>
 </div>
 </div>
-<section class="crm-panel">
-    <h6 class="crm-panel-title"><i class="fas fa-users"></i> Temsilcilerin bu ayki durumu</h6>
-    <div class="crm-table"><table class="crm-contacts"><thead><tr><th>Temsilci</th><th class="text-right">Ziyaret / hedef</th><th class="text-right">Ciro / hedef</th><th class="text-right">Puan</th></tr></thead><tbody id="repRows"></tbody></table></div>
+<section class="crm-panel" id="riskPanel" hidden>
+    <h6 class="crm-panel-title"><i class="fas fa-exclamation-triangle"></i> Öncelikli riskli müşteriler</h6>
+    <div id="risk"></div>
+</section>
+<section class="crm-panel" id="salesPanel" hidden>
+    <h6 class="crm-panel-title"><i class="fas fa-chart-line"></i> <span id="chartTitle">Aylık satış</span></h6>
+    <div class="db-chart"><canvas id="chart" role="img" aria-label="Aylık satış, son 12 ay ve bir önceki yıl"></canvas></div>
 </section>
 </div>
 </div>
@@ -148,6 +216,6 @@
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/i18n/grid.locale-tr.js"></script>
 <script src="../../../lib/plugins/jqGrid-4.6.0/js/jquery.jqGrid.min.js"></script>
 <script src="../../../lib/plugins/chart.js-2.9.3/Chart.min.js"></script>
-<script src="js/dashboard-1.0.0.js?v=1.0.0"></script>
+<script src="js/dashboard-1.0.0.js?v=2.4.0"></script>
 </body>
 </html>

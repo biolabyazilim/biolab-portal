@@ -7,7 +7,7 @@ use BIO\MNG\AppUser;
 use Doctrine\ORM\Mapping as ORM;
 use Biolab\Model\Common\AuditTrait;
 
-/** Temsilcinin bir aylık hedefi (ciro, tetkik, ziyaret). Boş alan = o kalemde hedef yok. */
+/** Temsilcinin bir aylık hedefi (ciro, hasta, ziyaret). Boş alan = o kalemde hedef yok. */
 #[ORM\Entity]
 #[ORM\Table(name: 'crm_target')]
 #[ORM\UniqueConstraint(name: 'UQ_crm_target', columns: ['REP_USER_ID', 'PERIOD'])]
@@ -31,7 +31,7 @@ class Target
     private ?string $revenueTarget = null;
 
     #[ORM\Column(type: 'integer', nullable: true)]
-    private ?int $testTarget = null;
+    private ?int $patientTarget = null;
 
     #[ORM\Column(type: 'integer', nullable: true)]
     private ?int $visitTarget = null;
@@ -46,8 +46,8 @@ class Target
     public function getPeriod(): \DateTimeImmutable { return $this->period; }
     public function getRevenueTarget(): ?string { return $this->revenueTarget; }
     public function setRevenueTarget(?string $v): self { $this->revenueTarget = $v; return $this; }
-    public function getTestTarget(): ?int { return $this->testTarget; }
-    public function setTestTarget(?int $v): self { $this->testTarget = $v; return $this; }
+    public function getPatientTarget(): ?int { return $this->patientTarget; }
+    public function setPatientTarget(?int $v): self { $this->patientTarget = $v; return $this; }
     public function getVisitTarget(): ?int { return $this->visitTarget; }
     public function setVisitTarget(?int $v): self { $this->visitTarget = $v; return $this; }
 }
