@@ -16,7 +16,7 @@ final class CustomerHealth
     private const BASE_MONTHS = 6;
 
     /**
-     * @param array<string,int> $volume ay (Y-m) => tetkik sayısı (müşterinin)
+     * @param array<string,int> $volume ay (Y-m) => hasta sayısı (müşterinin)
      * @param list<string> $months şirkette verisi olan aylar (artan); sonuncusu "son ay"
      * @return array{code:string, last:?int, average:?float, change:?float}
      */

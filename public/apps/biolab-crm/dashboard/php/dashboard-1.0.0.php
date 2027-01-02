@@ -4,7 +4,7 @@
  *
  *   getDashboard → üst sayaçlar, 12 ay satış (bu yıl / geçen yıl), uyarılar, günün randevuları, temsilci durumu
  *
- * Satış (ciro, tetkik, puan) yüklenen son ayın, ziyaret sayıları içinde bulunulan ayındır.
+ * Satış (hasta, puan) yüklenen son ayın, ziyaret sayıları içinde bulunulan ayındır.
  * Yetki: satış müdürü hepsini, uzman yalnız kendi müşterilerini ve ziyaretlerini görür.
  */
 
@@ -42,8 +42,7 @@ switch ($query) {
             $totals = array();
             foreach ($data["volume"] as $months) {
                 foreach ($months as $m => $v) {
-                    $totals[$m]["tests"] = ($totals[$m]["tests"] ?? 0) + $v[0];
-                    if ($v[1] !== null) { $totals[$m]["revenue"] = ($totals[$m]["revenue"] ?? 0) + $v[1]; }
+                    $totals[$m]["patients"] = ($totals[$m]["patients"] ?? 0) + $v[0];
                 }
             }
             $series = array();
@@ -52,8 +51,8 @@ switch ($query) {
                 $d = $end->modify("-$i month");
                 $m = $d->format("Y-m");
                 $p = $d->modify("-1 year")->format("Y-m");
-                $series[] = array("month" => $d->format("m.y"), "tests" => $totals[$m]["tests"] ?? null, "revenue" => $totals[$m]["revenue"] ?? null,
-                    "prevTests" => $totals[$p]["tests"] ?? null, "prevRevenue" => $totals[$p]["revenue"] ?? null);
+                $series[] = array("month" => $d->format("m.y"), "patients" => $totals[$m]["patients"] ?? null,
+                    "prevPatients" => $totals[$p]["patients"] ?? null);
             }
 
             $risk = array();
@@ -95,12 +94,12 @@ switch ($query) {
                 $values = array_filter(array_column($reps, $field), static fn ($x): bool => $x !== null);
                 return $values ? array_sum($values) : null;
             };
-            $revenue = $totals[$dataMonth]["revenue"] ?? null;
-            $previous = $totals[$end->modify("-1 month")->format("Y-m")]["revenue"] ?? null;
+            $patients = $totals[$dataMonth]["patients"] ?? null;
+            $previous = $totals[$end->modify("-1 month")->format("Y-m")]["patients"] ?? null;
 
             // Panonun eksik veri yüzünden yanıltmaması için söylenecekler
             $warnings = array();
-            if ($data["lastVolume"] === null) { $warnings[] = "Hacim hiç yüklenmedi: ciro, düşen ve uyuyan müşteriler hesaplanamıyor."; }
+            if ($data["lastVolume"] === null) { $warnings[] = "Hacim hiç yüklenmedi: düşen ve uyuyan müşteriler hesaplanamıyor."; }
             elseif ($data["lastVolume"] < date("Y-m", strtotime("first day of last month"))) { $warnings[] = "Son yüklenen hacim " . substr($dataMonth, 5) . "." . substr($dataMonth, 0, 4) . ": geçen ayın hacmini yükleyin."; }
             if ($isManager && !$data["agreements"]) { $warnings[] = "Anlaşma kaydı yok: Anlaşmalar ekranından açın."; }
             if ($isManager && $noRep > 0) { $warnings[] = "$noRep anlaşmalı / hacimli müşterinin temsilcisi atanmamış."; }
@@ -109,15 +108,61 @@ switch ($query) {
             $rows = array();
             foreach ($activity as $key => $r) {
                 $rows[] = array("name" => $r["name"], "visits" => $r["visits"], "visitTarget" => $r["visitTarget"],
-                    "revenue" => $sales[$key]["revenue"] ?? null, "revenueTarget" => $sales[$key]["revenueTarget"] ?? null, "score" => $sales[$key]["score"] ?? null);
+                    "patients" => $sales[$key]["patients"] ?? null, "patientTarget" => $sales[$key]["patientTarget"] ?? null, "score" => $sales[$key]["score"] ?? null);
             }
             usort($rows, static fn (array $a, array $b): int => ($b["visits"] <=> $a["visits"]) ?: strcmp($a["name"], $b["name"]));
 
+            // Son 12 haftanın gerçekleşen ziyaretleri ve bu ayın konu dağılımı
+            $monday = new \DateTimeImmutable("monday this week");
+            $weeks = array();
+            for ($i = 11; $i >= 0; $i--) {
+                $w = $monday->modify("-$i week");
+                $weeks[$w->format("Y-m-d")] = array("label" => $w->format("d.m"), "count" => 0);
+            }
+            $subjects = array();
+            foreach ($data["visits"] as $v) {
+                if ($v["visitDate"] === null) { continue; }
+                $key = $v["visitDate"]->modify("monday this week")->format("Y-m-d");
+                if (isset($weeks[$key])) { $weeks[$key]["count"]++; }
+                if ($v["visitDate"]->format("Y-m") === $now) {
+                    $name = $v["subject"] ?: "Konu girilmemiş";
+                    $subjects[$name] = ($subjects[$name] ?? 0) + 1;
+                }
+            }
+            arsort($subjects);
+
+            // Radar: görüşülmüş ama sessiz kalmış ve takvimde ileri tarihli planı olmayan müşteriler
+            $lastVisit = array();
+            foreach ($data["visits"] as $v) {
+                if ($v["visitDate"] !== null && (!isset($lastVisit[$v["customerId"]]) || $v["visitDate"] > $lastVisit[$v["customerId"]])) { $lastVisit[$v["customerId"]] = $v["visitDate"]; }
+            }
+            $upcoming = array_flip(array_column($db->createQuery("
+                SELECT IDENTITY(v.customer) AS id FROM BIO\CRM\Visit v JOIN v.customer c
+                 WHERE IDENTITY(c.company) = :C AND v.recordFl > 0 AND v.status = 'PLANNED' AND v.visitDate >= :T
+            ")->setParameters(array("C" => $companyId, "T" => new \DateTimeImmutable("today")))->getArrayResult(), "id"));
+            $radar = array();
+            $never = 0;
+            foreach ($data["customers"] as $id => $c) {
+                if (($data["agreements"][$id] ?? null) === "LOST" || isset($upcoming[$id])) { continue; }
+                $last = max($lastVisit[$id] ?? null, $c["lastVisitDate"]);
+                if ($last === null) { $never++; continue; }
+                $days = crmpDays($last);
+                if ($days < $data["visitDays"]) { continue; }
+                $radar[] = array("id" => $id, "name" => $c["customerName"], "rep" => $c["fullName"], "city" => $c["city"], "days" => $days,
+                    "last" => $last->format("d.m.Y"), "agreement" => ($data["agreements"][$id] ?? null) === "ACTIVE");
+            }
+            // Anlaşmalı olanlar önce, sonra en uzun süredir sessiz olan
+            usort($radar, static fn (array $a, array $b): int => ($b["agreement"] <=> $a["agreement"]) ?: ($b["days"] <=> $a["days"]));
+
             $resObject = array(
+                "radar" => $radar, "neverVisited" => $never, "radarDays" => $data["visitDays"],
+                "userName" => (string) $db->find(\BIO\MNG\AppUser::class, $userId)?->getFullName(),
+                "weeks" => array_values($weeks),
+                "subjects" => array_map(static fn (string $k, int $x): array => array("name" => $k, "count" => $x), array_keys($subjects), array_values($subjects)),
                 "dataMonth" => substr($dataMonth, 5) . "." . substr($dataMonth, 0, 4),
                 "cards" => array(
-                    "revenue" => $revenue, "revenueTarget" => $sum($sales, "revenueTarget"),
-                    "revenueChange" => $previous ? round(($revenue - $previous) / $previous * 100) : null,
+                    "patients" => $patients, "patientTarget" => $sum($sales, "patientTarget"),
+                    "patientChange" => $previous ? round(($patients - $previous) / $previous * 100) : null,
                     "agreements" => count(array_keys($data["agreements"], "ACTIVE", true)), "lost" => count(array_keys($data["agreements"], "LOST", true)),
                     "visits" => $visits, "visitTarget" => $sum($activity, "visitTarget"), "risk" => count($risk), "reminders" => $reminders,
                 ),

@@ -9,12 +9,12 @@ use Biolab\Core\Mlyt\XlsxReader;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Aylık hacim yükleme. Sütunlar: Firma No, Ay (AA.YYYY), Numune, Tetkik, Ciro (isteğe bağlı).
+ * Aylık hacim yükleme. Sütunlar: Firma No, Ay (AA.YYYY), Hasta.
  * Aynı firma + ay yeniden yüklenirse değiştirilir; aynı dosyada tekrar eden satırlar toplanır.
  */
 final class VolumeImport
 {
-    public const HEADERS = ['Firma No', 'Firma Adı', 'Ay', 'Numune', 'Tetkik', 'Ciro'];
+    public const HEADERS = ['Firma No', 'Firma Adı', 'Ay', 'Hasta'];
 
     public function __construct(private EntityManagerInterface $em, private int $companyId) {}
 
@@ -26,7 +26,7 @@ final class VolumeImport
         if (!$sheet) { throw new \Exception('Dosya boş.'); }
         $head = [];
         foreach (array_shift($sheet) as $col => $name) { $head[trim($name)] ??= $col; }
-        if (!isset($head['Firma No'], $head['Ay'], $head['Tetkik'])) { throw new \Exception('Dosya tanınmadı: "Firma No", "Ay" ve "Tetkik" sütunları gerekli. Şablonu indirip doldurun.'); }
+        if (!isset($head['Firma No'], $head['Ay'], $head['Hasta'])) { throw new \Exception('Dosya tanınmadı: "Firma No", "Ay" ve "Hasta" sütunları gerekli. Şablonu indirip doldurun.'); }
 
         $customers = [];
         foreach ($this->em->createQuery('SELECT c FROM ' . Customer::class . ' c WHERE IDENTITY(c.company) = :C AND c.recordFl > 0 AND c.customerCode IS NOT NULL')
@@ -38,14 +38,13 @@ final class VolumeImport
         $skip = $noCustomer = $badMonth = 0;
         foreach ($sheet as $row) {
             $get = static fn (string $n): string => trim((string) ($row[$head[$n] ?? -1] ?? ''));
-            if ($get('Firma No') === '' || ($get('Tetkik') === '' && $get('Numune') === '' && $get('Ciro') === '')) { $skip++; continue; }
+            if ($get('Firma No') === '' || ($get('Hasta') === '' && $get('Ciro') === '')) { $skip++; continue; }
             if (!isset($customers[$get('Firma No')])) { $noCustomer++; $skip++; continue; }
             $month = self::month($get('Ay'));
             if ($month === null) { $badMonth++; $skip++; continue; }
             $key = $get('Firma No') . '|' . $month;
-            $data[$key] ??= ['code' => $get('Firma No'), 'month' => $month, 'sample' => 0, 'test' => 0, 'revenue' => null];
-            $data[$key]['sample'] += (int) $get('Numune');
-            $data[$key]['test'] += (int) $get('Tetkik');
+            $data[$key] ??= ['code' => $get('Firma No'), 'month' => $month, 'patient' => 0, 'revenue' => null];
+            $data[$key]['patient'] += (int) $get('Hasta');
             if (is_numeric($get('Ciro'))) { $data[$key]['revenue'] += (float) $get('Ciro'); }
         }
 
@@ -65,7 +64,7 @@ final class VolumeImport
             } else {
                 $update++;
             }
-            $v->setSampleCount($d['sample'])->setTestCount($d['test'])->setRevenue($d['revenue'] === null ? null : number_format($d['revenue'], 2, '.', ''));
+            $v->setPatientCount($d['patient'])->setRevenue($d['revenue'] === null ? null : number_format($d['revenue'], 2, '.', ''));
         }
 
         $notes = [];

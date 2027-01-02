@@ -10,6 +10,7 @@
  *   setCreateFromTariff→ tarifesi olup anlaşması olmayan müşterilere aktif anlaşma açar
  *   getExcelList       → filtrelenmiş analiz .xlsx           getVolumeTemplate → hacim yükleme şablonu
  *   setImport          → aylık hacim Excel'i; COMMIT=Y değilse yalnız ön izleme
+ *   setPatientImport   → hasta listesi Excel'i (COMMIT=Y değilse ön izleme)   setNameMap → ad eşleştirme
  *
  * Yetki: satış müdürü hepsini görür ve değiştirir. Uzman yalnız kendi müşterilerinin anlaşmalarını GÖRÜR.
  */
@@ -40,7 +41,7 @@ $userId    = (int) $_SESSION["USER_ID"];
 $isManager = in_array("CRM_MANAGER", (new \Biolab\Core\Auth\FormAccess($db))->roleCodes($userId, $companyId), true);
 $onlyRep   = $isManager ? null : $userId;
 
-if (!$isManager && in_array($query, array("setAgreementDelete", "setCreateFromTariff", "setImport", "getExcelList", "getVolumeTemplate"), true)) {
+if (!$isManager && in_array($query, array("setAgreementDelete", "setCreateFromTariff", "setImport", "setPatientImport", "setNameMap", "getExcelList", "getVolumeTemplate"), true)) {
     $execType = ET_CUSTOM;
     $resCode = 30;
     $resMsg = "Bu işlemi yalnız satış müdürü yapar.";
@@ -146,8 +147,7 @@ switch ($query) {
                 "startDate" => $a->getStartDate()?->format("Y-m-d"), "status" => $a->getStatus(), "lostDate" => $a->getLostDate()?->format("Y-m-d"),
                 "lostReason" => $a->getLostReason(), "competitor" => $a->getCompetitor(), "note" => $a->getNote(),
                 "email" => $c->getEmail(), "taxNo" => $c->getTaxNo(), "taxOffice" => $c->getTaxOffice(),
-                "volumes" => array_map(static fn (Volume $v): array => array("month" => $v->getPeriod()->format("m.Y"), "sample" => $v->getSampleCount(),
-                    "test" => $v->getTestCount(), "revenue" => $v->getRevenue()), $volumes),
+                "volumes" => array_map(static fn (Volume $v): array => array("month" => $v->getPeriod()->format("m.Y"), "patient" => $v->getPatientCount()), $volumes),
                 "visits" => array_map(static fn ($v): array => array("date" => $v->getVisitDate()?->format("d.m.Y"), "rep" => $v->getRepName(),
                     "note" => $v->getNote()), $visits),
             );
@@ -367,7 +367,7 @@ switch ($query) {
                 list($rows) = crmaAnalysis($db, $companyId, $onlyRep);
                 $columns = array("Firma No" => array("code", 12), "Firma Adı" => array("name", 45), "Şehir" => array("city", 14),
                     "Temsilci" => array("rep", 22), "Tarife" => array("tariff", 20), "Durum" => array("healthName", 18),
-                    "Son Ay Tetkik" => array("last", 14), "Ortalama Tetkik" => array("average", 16), "Değişim %" => array("change", 11),
+                    "Son Ay Hasta" => array("last", 14), "Ortalama Hasta" => array("average", 16), "Değişim %" => array("change", 11),
                     "Son Görüşme" => array("lastVisit", 13), "Ziyaretsiz Gün" => array("days", 14), "Kayıp Nedeni" => array("reason", 26));
                 $s = $w->sheet("Analiz", array_column($columns, 1));
                 $s->row(array_keys($columns), \Biolab\Core\Mlyt\XlsxWriter::HEADER);
@@ -381,7 +381,7 @@ switch ($query) {
                      WHERE IDENTITY(c.company) = :COMPANY_ID AND a.recordFl > 0 AND c.recordFl > 0 AND a.status = 'ACTIVE' ORDER BY c.customerName
                 ")->setParameter("COMPANY_ID", $companyId)->getArrayResult();
                 $month = (new \DateTimeImmutable("first day of last month"))->format("m.Y");
-                $s = $w->sheet("Hacim", array(12, 45, 10, 10, 10, 14));
+                $s = $w->sheet("Hacim", array(12, 45, 10, 10));
                 $s->row(\Biolab\Core\Crm\VolumeImport::HEADERS, \Biolab\Core\Mlyt\XlsxWriter::HEADER);
                 foreach ($list as $c) { $s->row(array($c["customerCode"], $c["customerName"], $month), \Biolab\Core\Mlyt\XlsxWriter::TEXT); }
                 $s->freeze(1);
@@ -391,6 +391,45 @@ switch ($query) {
             $resObject = array("url" => "/api/pdf.php?t=" . $token, "fileName" => $fileName);
             $resCode = 0;
             $resMsg = "Excel hazır";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setPatientImport":
+        $execType = ET_CUSTOM;
+        try{
+            $upload = $_FILES["FILE"] ?? null;
+            if ($upload === null || $upload["error"] !== UPLOAD_ERR_OK) { $resCode = 10; $resMsg = "Dosya yüklenemedi. En çok " . ini_get("upload_max_filesize") . "."; break; }
+            if (strtolower(pathinfo((string) $upload["name"], PATHINFO_EXTENSION)) !== "xlsx") { $resCode = 10; $resMsg = "Yalnız .xlsx dosyası yüklenebilir."; break; }
+            set_time_limit(300);
+            $commit = ($_POST["COMMIT"] ?? "") === "Y";
+            $resObject = (new \Biolab\Core\Crm\PatientImport($db, $companyId))->run($upload["tmp_name"], $commit);
+            $resCode = 0;
+            $resMsg = $commit ? $resObject["newCount"] . " yeni hasta kaydı aktarıldı" : "Ön izleme hazır";
+        }catch(Exception $exMain){
+            $resCode = 100;
+            $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
+        }
+        break;
+
+    case "setNameMap":
+        $execType = ET_CUSTOM;
+        try{
+            $key = \Biolab\Core\Crm\PatientImport::key((string) ($_POST["NAME"] ?? ""));
+            if ($key === "") { $resCode = 10; $resMsg = "Eşleştirilecek adı seçin."; break; }
+            $customer = null;
+            if (($_POST["IGNORE"] ?? "") !== "Y") {
+                $customer = $db->find(Customer::class, (int) ($_POST["CUSTOMER_ID"] ?? 0));
+                if ($customer === null || (int) $customer->getCompany()->getCompanyId() !== $companyId) { $resCode = 10; $resMsg = "Müşteri seçin."; break; }
+            }
+            $map = $db->getRepository(\BIO\CRM\NameMap::class)->findOneBy(array("companyId" => $companyId, "nameKey" => $key));
+            if ($map === null) { $map = new \BIO\CRM\NameMap($companyId, $key); $db->persist($map); }
+            $map->setCustomer($customer);
+            $db->flush();
+            $resCode = 0;
+            $resMsg = $customer === null ? "Bu ad sayılmayacak" : "Eşleştirildi";
         }catch(Exception $exMain){
             $resCode = 100;
             $resMsg = $exMain->getCode()." Line=".$exMain->getLine()." " . $exMain->getMessage();
@@ -431,10 +470,10 @@ function crmaAnalysis($db, int $companyId, ?int $onlyRep): array
         " . $scope . " AND a.recordFl > 0 ORDER BY c.customerName")->setParameters($params)->getArrayResult();
 
     $volume = $months = array();
-    foreach ($db->createQuery("SELECT IDENTITY(v.customer) AS customerId, v.period, v.testCount FROM BIO\CRM\Volume v JOIN v.customer c" . $scope . " AND v.recordFl > 0")
+    foreach ($db->createQuery("SELECT IDENTITY(v.customer) AS customerId, v.period, v.patientCount FROM BIO\CRM\Volume v JOIN v.customer c" . $scope . " AND v.recordFl > 0")
                  ->setParameters($params)->getArrayResult() as $v) {
         $m = $v["period"]->format("Y-m");
-        $volume[$v["customerId"]][$m] = (int) $v["testCount"];
+        $volume[$v["customerId"]][$m] = (int) $v["patientCount"];
         $months[$m] = true;
     }
     // Temsilci kısıtında da "son ay" şirketin son ayıdır
@@ -449,6 +488,17 @@ function crmaAnalysis($db, int $companyId, ?int $onlyRep): array
     $today = new \DateTimeImmutable("today");
     $rows = array();
     $stats = array("active" => 0, "action" => 0, "falling" => 0, "neglected" => 0, "lost" => 0);
+    // Hasta / hacim verisi olup anlaşma kaydı olmayan müşteriler de listelenir (kimlik eksi müşteri numarasıdır)
+    $without = $db->createQuery("
+        SELECT c.customerId, c.customerCode, c.customerName, c.city, c.lastVisitDate, IDENTITY(c.repUser) AS repId, u.fullName
+          FROM BIO\CRM\Customer c LEFT JOIN c.repUser u
+        " . $scope . " AND EXISTS (SELECT v.volumeId FROM BIO\CRM\Volume v WHERE v.customer = c AND v.recordFl > 0)
+           AND NOT EXISTS (SELECT g.agreementId FROM BIO\CRM\Agreement g WHERE g.customer = c AND g.recordFl > 0)
+        ORDER BY c.customerName")->setParameters($params)->getArrayResult();
+    foreach ($without as $c) {
+        $agreements[] = $c + array("agreementId" => -$c["customerId"], "status" => "NONE", "tariffName" => null, "tariffFactor" => null, "lostReason" => null, "lostDate" => null);
+    }
+
     foreach ($agreements as $a) {
         $lost = $a["status"] === "LOST";
         $h = CustomerHealth::evaluate($volume[$a["customerId"]] ?? array(), $months, $threshold, $lost);
@@ -456,14 +506,14 @@ function crmaAnalysis($db, int $companyId, ?int $onlyRep): array
         $priority = CustomerHealth::priority($h["code"], $days, $visitDays);
         if ($lost) { $stats["lost"]++; }
         else {
-            $stats["active"]++;
+            if ($a["status"] === "ACTIVE") { $stats["active"]++; }
             if ($priority >= 2) { $stats["action"]++; }
             if ($h["code"] === "DROPPING" || $h["code"] === "SLEEPING") { $stats["falling"]++; }
             if ($days === null || $days > $visitDays) { $stats["neglected"]++; }
         }
         $rows[] = array(
             "agreementId" => $a["agreementId"], "code" => $a["customerCode"], "name" => $a["customerName"], "city" => $a["city"],
-            "repId" => (int) $a["repId"], "rep" => $a["fullName"], "tariff" => \Biolab\Core\Crm\TariffText::label($a["tariffName"], $a["tariffFactor"]), "status" => $a["status"],
+            "repId" => (int) $a["repId"], "rep" => $a["fullName"], "tariff" => $a["status"] === "NONE" ? "Anlaşma yok" : \Biolab\Core\Crm\TariffText::label($a["tariffName"], $a["tariffFactor"]), "status" => $a["status"],
             "health" => $h["code"], "healthName" => CustomerHealth::NAMES[$h["code"]], "priority" => $priority,
             "last" => $h["last"], "average" => $h["average"], "change" => $h["change"],
             "lastVisit" => $a["lastVisitDate"]?->format("d.m.Y"), "days" => $days,

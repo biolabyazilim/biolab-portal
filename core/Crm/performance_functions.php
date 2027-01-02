@@ -26,15 +26,15 @@ function crmpData($db, int $companyId, ?int $onlyRep): array
     $run = static fn (string $dql, array $params) => $db->createQuery($dql)->setParameters($params)->getArrayResult();
 
     $customers = array();
-    foreach ($run("SELECT c.customerId, c.customerCode, c.customerName, c.lastVisitDate, IDENTITY(c.repUser) AS repId, u.fullName
+    foreach ($run("SELECT c.customerId, c.customerCode, c.customerName, c.city, c.lastVisitDate, IDENTITY(c.repUser) AS repId, u.fullName
                      FROM BIO\CRM\Customer c LEFT JOIN c.repUser u WHERE IDENTITY(c.company) = :C AND c.recordFl > 0$mine", $p) as $c) {
         $customers[$c["customerId"]] = $c;
     }
     $volume = $months = array();
-    foreach ($run("SELECT IDENTITY(v.customer) AS customerId, v.period, v.testCount, v.revenue FROM BIO\CRM\Volume v JOIN v.customer c
+    foreach ($run("SELECT IDENTITY(v.customer) AS customerId, v.period, v.patientCount, v.revenue FROM BIO\CRM\Volume v JOIN v.customer c
                     WHERE IDENTITY(c.company) = :C AND v.recordFl > 0$mine", $p) as $v) {
         $m = $v["period"]->format("Y-m");
-        $volume[$v["customerId"]][$m] = array((int) $v["testCount"], $v["revenue"] === null ? null : (float) $v["revenue"]);
+        $volume[$v["customerId"]][$m] = array((int) $v["patientCount"], $v["revenue"] === null ? null : (float) $v["revenue"]);
         $months[$m] = true;
     }
     $last = $db->createQuery("SELECT MAX(v.period) FROM BIO\CRM\Volume v JOIN v.customer c WHERE IDENTITY(c.company) = :C AND v.recordFl > 0")
@@ -49,11 +49,11 @@ function crmpData($db, int $companyId, ?int $onlyRep): array
         // Aktif anlaşması olan müşteri, eski kayıp kaydı olsa da kayıp sayılmaz
         $agreements[$a["customerId"]] = ($agreements[$a["customerId"]] ?? null) === "ACTIVE" ? "ACTIVE" : $a["status"];
     }
-    $visits = $run("SELECT IDENTITY(v.customer) AS customerId, v.visitDate, v.repName, IDENTITY(v.repUser) AS repId, u.fullName, v.note, v.reminderDate, v.nextStep
+    $visits = $run("SELECT IDENTITY(v.customer) AS customerId, v.visitDate, v.repName, IDENTITY(v.repUser) AS repId, u.fullName, v.note, v.reminderDate, v.nextStep, v.subject
                       FROM BIO\CRM\Visit v JOIN v.customer c LEFT JOIN v.repUser u
                      WHERE IDENTITY(c.company) = :C AND v.recordFl > 0 AND v.status = 'DONE'" . ($onlyRep === null ? "" : " AND IDENTITY(v.repUser) = :R"), $p);
     $targets = array();
-    foreach ($run("SELECT IDENTITY(t.repUser) AS repId, t.period, t.revenueTarget, t.testTarget, t.visitTarget FROM BIO\CRM\Target t WHERE t.recordFl > 0"
+    foreach ($run("SELECT IDENTITY(t.repUser) AS repId, t.period, t.revenueTarget, t.patientTarget, t.visitTarget FROM BIO\CRM\Target t WHERE t.recordFl > 0"
                   . ($onlyRep === null ? "" : " AND IDENTITY(t.repUser) = :R"), $onlyRep === null ? array() : array("R" => $onlyRep)) as $t) {
         $targets["u:" . $t["repId"]][$t["period"]->format("Y-m")] = $t;
     }
@@ -72,10 +72,10 @@ function crmpMonth(array $data): string
 /** Müşterinin seçilen aydaki durumu (ay ve öncesi verilerle) */
 function crmpHealth(array $data, string $month, int $customerId): array
 {
-    $tests = array_map(static fn (array $v): int => $v[0], array_filter($data["volume"][$customerId] ?? array(), static fn (string $m): bool => $m <= $month, ARRAY_FILTER_USE_KEY));
+    $patients = array_map(static fn (array $v): int => $v[0], array_filter($data["volume"][$customerId] ?? array(), static fn (string $m): bool => $m <= $month, ARRAY_FILTER_USE_KEY));
     $months = array_values(array_filter($data["months"], static fn (string $m): bool => $m <= $month));
     // Ay henüz yüklenmemişse "son ay" yüklenen son aydır
-    return CustomerHealth::evaluate($tests, $months, $data["threshold"], ($data["agreements"][$customerId] ?? null) === "LOST");
+    return CustomerHealth::evaluate($patients, $months, $data["threshold"], ($data["agreements"][$customerId] ?? null) === "LOST");
 }
 
 function crmpDays(?\DateTimeInterface $d): ?int
@@ -86,7 +86,7 @@ function crmpDays(?\DateTimeInterface $d): ?int
 /** @return array<string,array> temsilci satırları (anahtar => ölçüler ve puan), puana göre sıralı */
 function crmpReps(array $data, string $month, ?int $onlyRep): array
 {
-    $blank = static fn (string $name): array => array("name" => $name, "portfolio" => 0, "revenue" => null, "tests" => null, "measured" => 0,
+    $blank = static fn (string $name): array => array("name" => $name, "portfolio" => 0, "revenue" => null, "patients" => null, "measured" => 0,
         "falling" => 0, "fallingVisited" => 0, "lost" => 0, "visits" => 0, "noted" => 0, "covered" => 0, "coveredIds" => array());
     $reps = array();
     foreach ($data["roleUsers"] as $id => $name) {
@@ -110,8 +110,8 @@ function crmpReps(array $data, string $month, ?int $onlyRep): array
         $days = crmpDays($c["lastVisitDate"]);
         if ($days !== null && $days <= 30) { $r["covered"]++; }
         if (isset($data["volume"][$id][$month])) {
-            [$tests, $revenue] = $data["volume"][$id][$month];
-            $r["tests"] += $tests;
+            [$patients, $revenue] = $data["volume"][$id][$month];
+            $r["patients"] += $patients;
             if ($revenue !== null) { $r["revenue"] += $revenue; }
         }
         $code = crmpHealth($data, $month, $id)["code"];
@@ -128,7 +128,7 @@ function crmpReps(array $data, string $month, ?int $onlyRep): array
         $t = $data["targets"][$key][$month] ?? null;
         $r["key"] = $key;
         $r["revenueTarget"] = isset($t["revenueTarget"]) ? (float) $t["revenueTarget"] : null;
-        $r["testTarget"] = $t["testTarget"] ?? null;
+        $r["patientTarget"] = $t["patientTarget"] ?? null;
         $r["visitTarget"] = $t["visitTarget"] ?? null;
         $r += Scorecard::rep($r);
         unset($r["coveredIds"]);
@@ -140,7 +140,7 @@ function crmpReps(array $data, string $month, ?int $onlyRep): array
 
 function crmpTeam(array $data, string $month, array $reps): array
 {
-    $total = array("tests" => null, "revenue" => null, "revenueTarget" => null, "testTarget" => null, "visits" => 0, "visitTarget" => null);
+    $total = array("patients" => null, "revenue" => null, "revenueTarget" => null, "patientTarget" => null, "visits" => 0, "visitTarget" => null);
     $movers = array();
     $effect = array("visited" => array(), "other" => array());
     $visited = array();
@@ -150,7 +150,7 @@ function crmpTeam(array $data, string $month, array $reps): array
     foreach ($data["customers"] as $id => $c) {
         if (!isset($data["volume"][$id])) { continue; }
         if (isset($data["volume"][$id][$month])) {
-            $total["tests"] += $data["volume"][$id][$month][0];
+            $total["patients"] += $data["volume"][$id][$month][0];
             if ($data["volume"][$id][$month][1] !== null) { $total["revenue"] += $data["volume"][$id][$month][1]; }
         }
         $h = crmpHealth($data, $month, $id);
@@ -159,7 +159,7 @@ function crmpTeam(array $data, string $month, array $reps): array
         $effect[isset($visited[$id]) ? "visited" : "other"][] = $h["change"];
     }
     foreach ($reps as $r) {
-        foreach (array("revenueTarget", "testTarget", "visitTarget") as $f) {
+        foreach (array("revenueTarget", "patientTarget", "visitTarget") as $f) {
             if ($r[$f] !== null) { $total[$f] += $r[$f]; }
         }
     }
@@ -184,15 +184,15 @@ function crmpCard(array $data, string $month, array $reps, string $key): array
     $end = new \DateTimeImmutable($month . "-01");
     for ($i = 11; $i >= 0; $i--) {
         $m = $end->modify("-$i month")->format("Y-m");
-        $tests = $revenue = null;
+        $patients = $revenue = null;
         foreach ($data["customers"] as $id => $c) {
             if ($repId === null || (int) $c["repId"] !== $repId || !isset($data["volume"][$id][$m])) { continue; }
-            $tests += $data["volume"][$id][$m][0];
+            $patients += $data["volume"][$id][$m][0];
             if ($data["volume"][$id][$m][1] !== null) { $revenue += $data["volume"][$id][$m][1]; }
         }
         $t = $data["targets"][$key][$m] ?? null;
-        $series[] = array("month" => substr($m, 5) . "." . substr($m, 2, 2), "tests" => $tests, "revenue" => $revenue,
-            "testTarget" => $t["testTarget"] ?? null, "revenueTarget" => isset($t["revenueTarget"]) ? (float) $t["revenueTarget"] : null);
+        $series[] = array("month" => substr($m, 5) . "." . substr($m, 2, 2), "patients" => $patients, "revenue" => $revenue,
+            "patientTarget" => $t["patientTarget"] ?? null, "revenueTarget" => isset($t["revenueTarget"]) ? (float) $t["revenueTarget"] : null);
     }
 
     $portfolio = $focus = array();

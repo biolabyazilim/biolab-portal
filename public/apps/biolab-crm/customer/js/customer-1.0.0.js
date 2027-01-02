@@ -205,6 +205,7 @@ $.DLNFrame = {
     },
 
     openCustomer: function (c) {
+        if (crmDraft.busy('#modalCustomer', function () { $.DLNFrame.openCustomer(c); })) { return; }
         const $t = $.DLNFrame;
         const isManager = $t.data.isManager;
         const v = c || {};

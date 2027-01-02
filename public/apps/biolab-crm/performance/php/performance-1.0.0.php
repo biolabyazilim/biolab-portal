@@ -9,7 +9,7 @@
  *   setTarget             → temsilci aylık hedefi (yalnız satış müdürü)
  *
  * Temsilci anahtarı "u:<USER_ID>"; portalda kullanıcısı olmayan (yalnız görüşmelerde adı geçen) için "n:<ad>".
- * Ciro ve tetkik müşterinin temsilcisine, ziyaret ziyareti yapana yazılır.
+ * Hasta müşterinin temsilcisine, ziyaret ziyareti yapana yazılır.
  * Yetki: satış müdürü hepsini görür. Uzman yalnız kendi karnesini ve kendi müşterilerini görür.
  */
 
@@ -97,9 +97,8 @@ switch ($query) {
                 $resMsg = "Ok";
             } else {
                 $columns = array("Firma No" => array("code", 12), "Firma Adı" => array("name", 45), "Temsilci" => array("rep", 22),
-                    "Sınıf" => array("className", 14), "Puan" => array("score", 8), "Ay Tetkik" => array("last", 11), "Ortalama" => array("average", 11),
-                    "Değişim %" => array("change", 11), "Ay Ciro" => array("revenue", 14), "12 Ay Ciro" => array("yearRevenue", 14),
-                    "Potansiyel Tetkik" => array("potential", 17), "Son Görüşme" => array("lastVisit", 13));
+                    "Sınıf" => array("className", 14), "Puan" => array("score", 8), "Ay Hasta" => array("last", 11), "Ortalama" => array("average", 11),
+                    "Değişim %" => array("change", 11), "Potansiyel Tetkik" => array("potential", 17), "Son Görüşme" => array("lastVisit", 13));
                 $w = new \Biolab\Core\Mlyt\XlsxWriter();
                 $s = $w->sheet("Performans", array_column($columns, 1));
                 $s->row(array_keys($columns), \Biolab\Core\Mlyt\XlsxWriter::HEADER);
@@ -128,15 +127,14 @@ switch ($query) {
                 $resCode = 10; $resMsg = "Hedef yalnız portal kullanıcısı olan satış uzmanına girilir."; break;
             }
             $values = array();
-            foreach (array("REVENUE_TARGET", "TEST_TARGET", "VISIT_TARGET") as $f) {
+            foreach (array("PATIENT_TARGET", "VISIT_TARGET") as $f) {
                 $v = str_replace(",", ".", trim((string) ($_POST[$f] ?? "")));
                 if ($v !== "" && (!is_numeric($v) || $v < 0)) { $resCode = 10; $resMsg = "Hedefler sıfır ya da büyük sayı olmalı."; break 2; }
                 $values[$f] = $v === "" ? null : $v;
             }
             $t = $db->getRepository(Target::class)->findOneBy(array("repUser" => $user, "period" => $month));
             if ($t === null) { $t = new Target($user, $month); $db->persist($t); }
-            $t->setRevenueTarget($values["REVENUE_TARGET"])
-              ->setTestTarget($values["TEST_TARGET"] === null ? null : (int) $values["TEST_TARGET"])
+            $t->setPatientTarget($values["PATIENT_TARGET"] === null ? null : (int) $values["PATIENT_TARGET"])
               ->setVisitTarget($values["VISIT_TARGET"] === null ? null : (int) $values["VISIT_TARGET"]);
             $db->flush();
             $resCode = 0;

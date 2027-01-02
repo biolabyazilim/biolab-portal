@@ -12,16 +12,16 @@ final class Scorecard
     public const PARTS = ['result' => ['Sonuç', 50], 'field' => ['Saha aktivitesi', 30], 'follow' => ['Takip kalitesi', 20]];
 
     /**
-     * @param array{revenue:?float,revenueTarget:?float,tests:?int,testTarget:?int,measured:int,falling:int,
+     * @param array{revenue:?float,revenueTarget:?float,patients:?int,patientTarget:?int,measured:int,falling:int,
      *              visits:int,visitTarget:?int,portfolio:int,covered:int,fallingVisited:int,noted:int} $m
      * @return array{score:?int, result:?int, field:?int, follow:?int} kalemler kendi yüzdesiyle (0-100)
      */
     public static function rep(array $m): array
     {
-        // Sonuç: ciro hedefi, yoksa tetkik hedefi, yoksa düşmeyen müşteri oranı
+        // Sonuç: ciro hedefi, yoksa hasta hedefi, yoksa düşmeyen müşteri oranı
         $result = match (true) {
             !empty($m['revenueTarget']) && $m['revenue'] !== null => $m['revenue'] / $m['revenueTarget'],
-            !empty($m['testTarget']) && $m['tests'] !== null      => $m['tests'] / $m['testTarget'],
+            !empty($m['patientTarget']) && $m['patients'] !== null      => $m['patients'] / $m['patientTarget'],
             $m['measured'] > 0                                    => ($m['measured'] - $m['falling']) / $m['measured'],
             default                                               => null,
         };
